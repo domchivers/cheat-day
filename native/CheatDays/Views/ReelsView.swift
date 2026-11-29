@@ -347,7 +347,8 @@ struct ReelsView: View {
             if !(on && (held || fast)) {
                 // pinched clear, the comment bar and the line stay, as Instagram's do (29 Nov); only what's over the clip goes
                 chrome(p, rx: rx, full: !clean)
-                if clean { backAgain }
+                // (only the page showing: the ones either side, kept ready, each drew one too, and the UI test found three)
+                if clean && on { backAgain }
             }
             if on && paused && !held { pausedButtons }
             if on && (fast || locked) { speedPill }
