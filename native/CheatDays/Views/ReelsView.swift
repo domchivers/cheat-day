@@ -32,6 +32,8 @@ struct ReelsView: View {
     @State private var holdWait: Task<Void, Never>?
     @GestureState private var pinch: CGFloat = 1
     @State private var clean = false
+    /// the strip along the bottom holding the comment bar; the clip stops at its top (the progress line)
+    static let barHeight: CGFloat = 77
     @State private var talking: PostBox?
     @State private var songShown: SongShown?
     @State private var deleting: PostBox?
@@ -250,16 +252,21 @@ struct ReelsView: View {
                     // measured against the phone's whole screen, not what's laid out: inside the status bar and home
                     // bar the page measured 0.52 and the iPhone-shaped post 1 reel showed at 90%, moved down (1.4.82's
                     // ignoresSafeArea alone didn't reach in here, 28 Nov)
+                    // With the comment bar showing, the clip fills the space above its line and is cropped evenly from
+                    // the middle, as Instagram does on screens taller than 9:16 (29 Nov, design/reel-controls/
+                    // reel-fill-mockup: Instagram's post 1 reel sat ~9% bigger and higher than ours). Cleared away
+                    // with a pinch, the whole clip shows on the whole screen.
                     let screen = UIScreen.main.bounds.size
-                    let box = screen.width / max(1, screen.height)
+                    let room = clean ? screen.height : screen.height - Self.barHeight
+                    let box = screen.width / max(1, room)
                     Group {
-                        if abs(box - a) / a < 0.08 {
-                            clip.frame(width: screen.width, height: screen.height)
+                        if abs(box - a) / a < 0.15 {
+                            clip.aspectRatio(a, contentMode: .fill).frame(width: screen.width, height: room).clipped()
                         } else {
-                            clip.aspectRatio(a, contentMode: .fit).frame(width: screen.width, height: screen.height)
+                            clip.aspectRatio(a, contentMode: .fit).frame(width: screen.width, height: room)
                         }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .background { FeedPhoto(src: str(p["photo"]), fill: true).frame(maxWidth: .infinity, maxHeight: .infinity).blur(radius: 24).clipped() }
                 } else {
                     clip.background { FeedPhoto(src: str(p["photo"]), fill: true).frame(maxWidth: .infinity, maxHeight: .infinity).clipped() }
@@ -452,11 +459,11 @@ struct ReelsView: View {
         return ZStack {
             // so the words read over a bright clip
             VStack { Spacer(); LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom).frame(height: 320) }.allowsHitTesting(false)
-            // Under the line along the bottom, the comment bar on frosted glass (28 Nov, design/reel-controls/
-            // reel-bottom-mockup: Instagram's video stops at its line; ours ran on under the bar). Its top is the line.
+            // Under the line along the bottom, the comment bar on its own dark strip: the clip stops at the line, as
+            // Instagram's does (29 Nov, design/reel-controls/reel-fill-mockup). Its top is the line.
             VStack(spacing: 0) {
                 Spacer()
-                Rectangle().fill(.ultraThinMaterial).frame(height: 77)
+                Rectangle().fill(Color(white: 0.05)).frame(height: Self.barHeight)
                     .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5) }
             }
             .allowsHitTesting(false)
