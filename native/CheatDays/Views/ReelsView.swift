@@ -30,7 +30,6 @@ struct ReelsView: View {
     /// everything cleared off it, no play button, until it lifts. Instagram's and TikTok's way.
     @State private var held = false
     @State private var holdWait: Task<Void, Never>?
-    @GestureState private var pinch: CGFloat = 1
     @State private var clean = false
     /// the strip along the bottom holding the comment bar; the clip stops at its top (the progress line)
     static let barHeight: CGFloat = 77
@@ -42,10 +41,10 @@ struct ReelsView: View {
     @State private var talking: PostBox?
     @State private var songShown: SongShown?
     @State private var deleting: PostBox?
-    @State private var slide: CGFloat = 0   // carried to the right by a finger, on the way back out
-    @State private var slideFrom: CGFloat?  // how far the finger had gone when the swipe out was taken up
-    @State private var slideTop: CGFloat = 0   // and how far up or down, so the card follows from there with no jump
-    @State private var slideY: CGFloat = 0     // the card's drift up or down with the finger (half the finger's)
+    /// where the reel is as a card on the way back out (kept in its own object, so the finger moves only the card)
+    @State private var card = CardSlide()
+    /// how far two fingers have it zoomed (the same: only the video showing redraws as they move)
+    @State private var zoom = Zoom()
     struct SongShown: Identifiable { let song: Song; let key: String; var id: String { key } }
     @State private var sharing: PostBox?
     @State private var recipe: PostBox?
@@ -92,7 +91,8 @@ struct ReelsView: View {
         // a finger holding for 2× slides down to lock it, not to the reel before; and once a swipe right is taken up
         // to go back, the pages stop scrolling under it (29 Nov, side by side with Instagram: the reel rode up and
         // down inside the screen with the finger, black bands and the next page's edge showing)
-        .scrollDisabled(fast || slideFrom != nil)
+        // and while two fingers pinch (29 Nov, the owner's recording: a pinch moved the pages and only took now and then)
+        .scrollDisabled(fast || card.taken || zoom.active)
         // no blurred band under the status bar: the system puts one at the top of anything that scrolls, and here it
         // lay across the top of the video
         .noScrollEdgeBlur()
@@ -108,10 +108,9 @@ struct ReelsView: View {
         // A mask laid out on the whole screen, not clipShape: that clipped to the space inside the status bar and home
         // bar, so the reel stopped short of both and, the cover being see-through for this, the Profile's tab bar
         // showed under the comment bar (1.4.87, the owner's screenshot 29 Nov)
-        // (typed helpers, not inline: inline, body's chain went past the type checker's limit, 1.4.88's first push)
-        .mask { CardMask(radius: cardRadius) }
-        .scaleEffect(1 - min(0.12, slide / max(1, UIScreen.main.bounds.width) * 0.3))
-        .offset(x: slide, y: slideY)
+        // Its own modifier reading the card's place (CardSlide): set here, every move of the finger redrew the whole
+        // viewer, every page and player, and the swipe out stuttered (29 Nov, the owner's recording). Now only this moves.
+        .modifier(CardMotion(card: card))
     }
 
     /// The pages, the swipe right that takes them back out, and what changes the sound.
@@ -122,22 +121,27 @@ struct ReelsView: View {
         // was taken with no jump, and goes at 70, or a flick.)
         .simultaneousGesture(DragGesture(minimumDistance: 12)
             .onChanged { v in
-                if slideFrom == nil {
-                    guard holding == nil, !fast, v.startLocation.y < UIScreen.main.bounds.height - 130,
+                if card.from == nil {
+                    guard holding == nil, !fast, !zoom.active, v.startLocation.y < UIScreen.main.bounds.height - 130,
                           v.translation.width > 0, abs(v.translation.width) > abs(v.translation.height) * 1.5 else { return }
-                    slideFrom = v.translation.width
-                    slideTop = v.translation.height
-                    held = false; holdWait?.cancel()
+                    card.from = v.translation.width
+                    card.top = v.translation.height
+                    card.taken = true
+                    if held { held = false }
+                    holdWait?.cancel()
                 }
-                slide = max(0, v.translation.width - (slideFrom ?? 0))
-                slideY = (v.translation.height - slideTop) * 0.5
+                card.x = max(0, v.translation.width - (card.from ?? 0))
+                card.y = (v.translation.height - card.top) * 0.5
             }
             .onEnded { v in
-                guard slideFrom != nil else { return }
+                guard card.from != nil else { return }
                 let flung: Bool = v.predictedEndTranslation.width - v.translation.width > 120
-                if slide > 70 || (slide > 16 && flung) { leave() }
-                else { withAnimation(.snappy(duration: 0.25)) { slide = 0; slideY = 0 } }
-                slideFrom = nil
+                card.from = nil
+                if card.x > 70 || (card.x > 16 && flung) { leave() }
+                else {
+                    withAnimation(.snappy(duration: 0.25)) { card.x = 0; card.y = 0 }
+                    card.taken = false
+                }
             })
         // nothing behind the video but the screen it was opened from, which shows as the video slides away
         .presentationBackground(.clear)
@@ -194,7 +198,8 @@ struct ReelsView: View {
     /// strip hung there for a moment over the tab bar.
     private func leave() {
         paused = true
-        withAnimation(.easeOut(duration: 0.22)) { slide = UIScreen.main.bounds.width + 20 }
+        card.taken = true
+        withAnimation(.easeOut(duration: 0.22)) { card.x = UIScreen.main.bounds.width + 20 }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
             var t = Transaction(); t.disablesAnimations = true
             withTransaction(t) { dismiss() }
@@ -313,8 +318,7 @@ struct ReelsView: View {
             // 0.52 wide to tall, so the iPhone-shaped post 1 reel (0.46) wasn't taken as the page's shape and was shown
             // shrunk to 90% in the middle (28 Nov, side by side with Instagram, which fills the screen with it)
             .ignoresSafeArea()
-            .scaleEffect(on ? min(4, max(1, pinch)) : 1)
-            .animation(.snappy(duration: 0.25), value: pinch == 1)
+            .modifier(ZoomBy(zoom: zoom, on: on))
             Color.clear.contentShape(Rectangle())
                 .onTapGesture { tapped(p, rx: rx) }
                 // held: paused and cleared while the finger stays; a quarter of a second first, so a tap is a tap
@@ -331,7 +335,6 @@ struct ReelsView: View {
                         withAnimation(.easeOut(duration: 0.15)) { held = false }
                     }
                 })
-                .simultaneousGesture(pinchGesture)
                 .accessibilityLabel(paused ? "Play" : "Pause").accessibilityAddTraits(.isButton)
             // the left and right thirds: a tap is a tap as anywhere, but held it plays at 2× instead of pausing
             if on { fastSide(p, rx: rx) }
@@ -358,6 +361,9 @@ struct ReelsView: View {
             }
         }
         .clipped()
+        // the pinch on the whole page, not on each tap zone: there it was only taken where both fingers landed in
+        // the same zone, so it "only sort of works here and there" (29 Nov, the owner's recording)
+        .modifier(PinchWatch(on: on, zoom: zoom, ended: pinched))
     }
 
     /// With everything cleared off: one faint button at the bottom right to bring it back (a pinch does too).
@@ -402,15 +408,15 @@ struct ReelsView: View {
         }
     }
 
-    /// Two fingers: zoom while they're on it; pinched bigger clears the screen, smaller brings it back. On the side
-    /// thirds too, so a pinch that lands on them still works.
-    private var pinchGesture: some Gesture {
-        MagnifyGesture()
-            .updating($pinch) { v, s, _ in s = v.magnification }
-            .onEnded { v in
-                if v.magnification > 1.15, !clean { UIImpactFeedbackGenerator(style: .light).impactOccurred(); withAnimation(.easeOut(duration: 0.2)) { clean = true } }
-                else if v.magnification < 0.87, clean { UIImpactFeedbackGenerator(style: .light).impactOccurred(); withAnimation(.easeOut(duration: 0.2)) { clean = false } }
-            }
+    /// Two fingers let go: pinched bigger clears the screen, and pinched bigger again brings it all back (29 Nov, the
+    /// owner: "once in full screen should go out of it"); smaller brings it back too. A little less movement than
+    /// before counts (1.15 and 0.87 were missed now and then).
+    private func pinched(_ m: CGFloat) {
+        let now: Bool
+        if m > 1.08 { now = !clean } else if m < 0.92 { now = false } else { return }
+        guard now != clean else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        withAnimation(.easeOut(duration: 0.2)) { clean = now }
     }
 
     private func speedZone(_ p: JSON, rx: [JSON]) -> some View {
@@ -436,7 +442,6 @@ struct ReelsView: View {
                         slid = false
                         withAnimation(.easeOut(duration: 0.15)) { fast = false }
                     })
-                .simultaneousGesture(pinchGesture)
                 .accessibilityHidden(true)
     }
 
@@ -503,8 +508,6 @@ struct ReelsView: View {
 
     /// Under the line along the bottom, the comment bar's own dark strip: the clip stops at the line, as Instagram's
     /// does (29 Nov, design/reel-controls/reel-fill-mockup). Its top is the line.
-    /// The reel's corners while it's being swiped back out as a card; square otherwise
-    private var cardRadius: CGFloat { slideFrom != nil || slide > 0 ? 28 : 0 }
     private var deletingShown: Binding<Bool> { Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }) }
 
     private var bottomStrip: some View {
@@ -698,6 +701,68 @@ struct ReelsView: View {
 private struct CardMask: View {
     let radius: CGFloat
     var body: some View { RoundedRectangle(cornerRadius: radius, style: .continuous).ignoresSafeArea() }
+}
+
+/// Where the reels are as a card being swiped back out. Only CardMotion reads x and y, so a finger moving them redraws
+/// the card's place and nothing inside it; the viewer reads only taken (the pages stop scrolling), set as the swipe
+/// starts and ends.
+@Observable final class CardSlide {
+    var x: CGFloat = 0
+    var y: CGFloat = 0
+    var taken = false
+    @ObservationIgnored var from: CGFloat?   // how far the finger had gone when the swipe was taken up
+    @ObservationIgnored var top: CGFloat = 0 // and how far up or down, so the card follows from there with no jump
+}
+
+/// The card: rounded once it's moving, shrinking up to 12% as it goes right, drifting up or down with half the finger's.
+private struct CardMotion: ViewModifier {
+    let card: CardSlide
+    func body(content: Content) -> some View {
+        let moving = card.taken || card.x > 0
+        return content
+            .mask { CardMask(radius: moving ? 28 : 0) }
+            .scaleEffect(1 - min(0.12, card.x / max(1, UIScreen.main.bounds.width) * 0.3))
+            .offset(x: card.x, y: card.y)
+    }
+}
+
+/// How far two fingers have the reel showing zoomed. Only ZoomBy reads scale; the viewer reads active (the pages stop
+/// scrolling while they're on it), set as they land and lift.
+@Observable final class Zoom {
+    var scale: CGFloat = 1
+    var active = false
+}
+
+/// The reel showing, zoomed while two fingers are on it, back with a spring when they lift.
+private struct ZoomBy: ViewModifier {
+    let zoom: Zoom
+    let on: Bool
+    func body(content: Content) -> some View {
+        let s = on ? min(4, max(1, zoom.scale)) : 1
+        return content
+            .scaleEffect(s)
+            .animation(.snappy(duration: 0.25), value: s == 1)
+    }
+}
+
+/// Two fingers anywhere on a reel's page. Its own gesture state here (reset by the system if the pinch is cut short),
+/// handed to the Zoom as it changes; when the fingers lift, how far they went goes to ended.
+private struct PinchWatch: ViewModifier {
+    let on: Bool
+    let zoom: Zoom
+    let ended: (CGFloat) -> Void
+    @GestureState private var pinch: CGFloat = 1
+    func body(content: Content) -> some View {
+        content
+            .simultaneousGesture(MagnifyGesture()
+                .updating($pinch) { v, s, _ in s = v.magnification }
+                .onEnded { v in ended(v.magnification) }, including: on ? .all : .subviews)
+            .onChange(of: pinch) { _, now in
+                zoom.scale = now
+                let active = now != 1
+                if zoom.active != active { zoom.active = active }
+            }
+    }
 }
 
 /// Where a playing video has got to. Its own small thing so that the line showing it can redraw twenty times a

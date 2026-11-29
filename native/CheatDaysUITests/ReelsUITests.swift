@@ -44,6 +44,12 @@ final class ReelsUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(after, b, "the reel started again when pinched clear (\(b)s, then \(after)s)")
         }
 
+        // pinched bigger again: back out of it (29 Nov, the owner)
+        app.pinch(withScale: 2.5, velocity: 4)
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5), "pinching again didn't bring the reel's buttons back")
+        // and cleared again, then the button brings them back
+        app.pinch(withScale: 2.5, velocity: 4)
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "the second pinch didn't clear the screen")
         back.tap()
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5), "the reel's buttons didn't come back")
         if let b = before, let after = seconds(app) {
