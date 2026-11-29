@@ -70,9 +70,15 @@ struct ReelsView: View {
         _current = State(initialValue: startAt)
     }
 
-    var body: some View {
+    // body in three steps (the pages as a card; the swipe back and what it watches; its sheets), each worked out by the
+    // compiler on its own: as one chain it went past the type checker's limit with one modifier more (1.4.88's first
+    // push, 29 Nov). Nothing about what it does changed when it was split.
+    var body: some View { withSheets }
+
+    /// The pages, one reel to each, as a card that the swipe back moves.
+    private var pager: some View {
         let ids = posts.map { str($0["id"]) }
-        ScrollView(.vertical) {
+        return ScrollView(.vertical) {
             LazyVStack(spacing: 0) {
                 ForEach(ids, id: \.self) { id in
                     if let p = posts.first(where: { str($0["id"]) == id }) {
@@ -106,6 +112,11 @@ struct ReelsView: View {
         .mask { CardMask(radius: cardRadius) }
         .scaleEffect(1 - min(0.12, slide / max(1, UIScreen.main.bounds.width) * 0.3))
         .offset(x: slide, y: slideY)
+    }
+
+    /// The pages, the swipe right that takes them back out, and what changes the sound.
+    private var withLife: some View {
+        pager
         // (23 Nov, "not sure if… swiping out of it" feels laggy: it waited for 24 points of movement and then jumped
         // the video those 24 at once, and wanted 90 to go. It takes the finger after 12 now, moves on from where it
         // was taken with no jump, and goes at 70, or a flick.)
@@ -155,6 +166,11 @@ struct ReelsView: View {
             SongPlayer.shared.stop()
             Sound.off()
         }
+    }
+
+    /// And the sheets and alerts it opens, and the note at the top ("Saved to Photos").
+    private var withSheets: some View {
+        withLife
         .sheet(item: $songShown) { s in SongCard(song: s.song, muted: $muted) }
         // deleting asks first: it was one tap in a menu, next to Edit, and there's no getting a post back
         .alert("Delete this post?", isPresented: deletingShown, presenting: deleting) { b in

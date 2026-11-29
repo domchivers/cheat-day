@@ -223,8 +223,10 @@ final class Feed {
     /// A video post's clip (its photo is the first frame, for grids and while it loads).
     static func video(_ p: JSON) -> URL? {
         let v = str(dict(p["extra"])["video"])
+        if v.hasPrefix("file:"), testingReels { return URL(string: v) }   // the reels UI test's clip, made on the phone
         return v.hasPrefix("http") ? URL(string: v) : nil
     }
+    private static let testingReels = ProcessInfo.processInfo.arguments.contains("-uitest-reels")
 
     static func hasPhoto(_ p: JSON) -> Bool { let s = str(p["photo"]); return s.hasPrefix("http") || s.hasPrefix("data:image") }
 

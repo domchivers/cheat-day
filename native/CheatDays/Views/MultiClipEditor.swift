@@ -194,7 +194,13 @@ struct MultiClipEditor: View {
         return starts.indices.contains(i) ? starts[i] : (starts.last ?? 0)
     }
 
-    var body: some View {
+    // body in three steps (the screen; its timers and watchers; its sheets), each worked out by the compiler on its own:
+    // as one chain it sat at the type checker's limit, so any one more modifier failed the build (1.4.21; 29 Nov the
+    // same in ReelsView). Nothing about what it does changed when it was split.
+    var body: some View { withSheets }
+
+    /// The screen itself: the preview, the bars and panels, the progress over them, and the leave-or-save alert.
+    private var stage: some View {
         ZStack {
             behind
             VStack(spacing: 0) {
@@ -252,6 +258,11 @@ struct MultiClipEditor: View {
             Button("Discard", role: .destructive) { discard() }
             Button("Keep editing", role: .cancel) {}
         } message: { Text(opened == nil ? "Keep it as a draft to finish later, or let it go." : "Save the changes to this draft, or leave it as it was.") }
+    }
+
+    /// The screen, with what it starts from and what it does as the edit changes (autosave, captions following).
+    private var withLife: some View {
+        stage
         .onAppear {
             if soundOf == nil, let s = startSoundOf { soundOf = s }
             if let l = startLook, opened == nil { look = l }
@@ -288,6 +299,11 @@ struct MultiClipEditor: View {
             pipPicks = []
             loadOverlay(now)
         }
+    }
+
+    /// And the sheets and pickers it opens, the proxies, and leaving and coming back to the app.
+    private var withSheets: some View {
+        withLife
         .sheet(isPresented: Binding(get: { attachMode != nil }, set: { if !$0 { attachMode = nil } })) {
             AttachPicker(start: attachMode == "workout" ? 2 : (attachMode == "recipe" ? 1 : 0)) { picked($0) }
         }

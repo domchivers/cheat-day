@@ -78,6 +78,7 @@ struct RootView: View {
         else if ProcessInfo.processInfo.arguments.contains("-uitest-editprofile") { EditProfileHarness() }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-review") { ReviewHarness() }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-feed") { FeedHarness() }
+        else if ProcessInfo.processInfo.arguments.contains("-uitest-reels") { ReelsHarness() }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-cards") { CardsHarness() }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-checkin-step") { CheckInHarness(acting: true) }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-checkin") { CheckInHarness(acting: false) }
