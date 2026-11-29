@@ -44,6 +44,8 @@ struct ReelsView: View {
     @State private var deleting: PostBox?
     @State private var slide: CGFloat = 0   // carried to the right by a finger, on the way back out
     @State private var slideFrom: CGFloat?  // how far the finger had gone when the swipe out was taken up
+    @State private var slideTop: CGFloat = 0   // and how far up or down, so the card follows from there with no jump
+    @State private var slideY: CGFloat = 0     // the card's drift up or down with the finger (half the finger's)
     struct SongShown: Identifiable { let song: Song; let key: String; var id: String { key } }
     @State private var sharing: PostBox?
     @State private var recipe: PostBox?
@@ -81,8 +83,10 @@ struct ReelsView: View {
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging)
-        // a finger holding for 2× slides down to lock it, not to the reel before
-        .scrollDisabled(fast)
+        // a finger holding for 2× slides down to lock it, not to the reel before; and once a swipe right is taken up
+        // to go back, the pages stop scrolling under it (29 Nov, side by side with Instagram: the reel rode up and
+        // down inside the screen with the finger, black bands and the next page's edge showing)
+        .scrollDisabled(fast || slideFrom != nil)
         // no blurred band under the status bar: the system puts one at the top of anything that scrolls, and here it
         // lay across the top of the video
         .noScrollEdgeBlur()
@@ -93,7 +97,11 @@ struct ReelsView: View {
         .background(Color.black.ignoresSafeArea())
         // A swipe to the right goes back, as the X does: the video follows the finger, and past a third of a hand's
         // width (or flicked) it's left. Not from the line along the bottom, where a finger moves through the video.
-        .offset(x: slide)
+        // The whole reel goes as one card, as Instagram's does: it shrinks a little, rounds its corners and follows
+        // the finger both ways, with what it was opened from behind it; the video and everything on it stay put inside.
+        .clipShape(RoundedRectangle(cornerRadius: slideFrom != nil || slide > 0 ? 28 : 0, style: .continuous))
+        .scaleEffect(1 - min(0.12, slide / max(1, UIScreen.main.bounds.width) * 0.3))
+        .offset(x: slide, y: slideY)
         // (23 Nov, "not sure if… swiping out of it" feels laggy: it waited for 24 points of movement and then jumped
         // the video those 24 at once, and wanted 90 to go. It takes the finger after 12 now, moves on from where it
         // was taken with no jump, and goes at 70, or a flick.)
@@ -103,14 +111,17 @@ struct ReelsView: View {
                     guard holding == nil, !fast, v.startLocation.y < UIScreen.main.bounds.height - 130,
                           v.translation.width > 0, abs(v.translation.width) > abs(v.translation.height) * 1.5 else { return }
                     slideFrom = v.translation.width
+                    slideTop = v.translation.height
                     held = false; holdWait?.cancel()
                 }
                 slide = max(0, v.translation.width - (slideFrom ?? 0))
+                slideY = (v.translation.height - slideTop) * 0.5
             }
             .onEnded { v in
+                guard slideFrom != nil else { return }
                 let flung: Bool = v.predictedEndTranslation.width - v.translation.width > 120
-                if slideFrom != nil && (slide > 70 || (slide > 16 && flung)) { leave() }
-                else { withAnimation(.snappy(duration: 0.2)) { slide = 0 } }
+                if slide > 70 || (slide > 16 && flung) { leave() }
+                else { withAnimation(.snappy(duration: 0.25)) { slide = 0; slideY = 0 } }
                 slideFrom = nil
             })
         // nothing behind the video but the screen it was opened from, which shows as the video slides away
@@ -308,15 +319,19 @@ struct ReelsView: View {
             if on, !list(dict(p["extra"])["live"]).isEmpty { liveStickers(p) }
             // paused: everything stays where it was, with sound and play in the middle (as Instagram has it; it
             // used to clear the name, caption and buttons away, which read as something having gone wrong)
+            // the dark strip under the line, always: the clip stops at the line whatever's showing over it
+            bottomStrip
             if !(on && (held || fast)) {
-                if !clean { chrome(p, rx: rx) } else { backAgain }
+                // pinched clear, the comment bar and the line stay, as Instagram's do (29 Nov); only what's over the clip goes
+                chrome(p, rx: rx, full: !clean)
+                if clean { backAgain }
             }
             if on && paused && !held { pausedButtons }
             if on && (fast || locked) { speedPill }
             if on && !held {
-                // just above the comment bar; lower when that's cleared away
+                // the top of the strip under the comment bar
                 VStack { Spacer(); ReelBar(head: head, holding: $holding) }
-                    .padding(.bottom, !clean && !fast ? 68 : 22)
+                    .padding(.bottom, 68)
             }
             if burst == id {
                 HeartBurst().transition(.identity)
@@ -338,7 +353,7 @@ struct ReelsView: View {
                 .buttonStyle(.plain).accessibilityLabel("Bring everything back")
             }
         }
-        .padding(.trailing, 14).padding(.bottom, 60)   // above the line, not under it
+        .padding(.trailing, 14).padding(.bottom, Self.barHeight + 12)   // just above the line, as Instagram's
         .transition(.opacity)
     }
 
@@ -466,22 +481,29 @@ struct ReelsView: View {
 
     // MARK: what's over the clip
 
-    private func chrome(_ p: JSON, rx: [JSON]) -> some View {
+    /// Under the line along the bottom, the comment bar's own dark strip: the clip stops at the line, as Instagram's
+    /// does (29 Nov, design/reel-controls/reel-fill-mockup). Its top is the line.
+    private var bottomStrip: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            Rectangle().fill(Color(white: 0.05)).frame(height: Self.barHeight)
+                .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5) }
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// What's over the clip. Not full (pinched clear): only the comment bar, everything above it gone but kept in its
+    /// place, so the bar doesn't move.
+    private func chrome(_ p: JSON, rx: [JSON], full: Bool) -> some View {
         let id = str(p["id"]), kind = str(p["kind"])
         let comments = feed.comments.filter { str($0["post_id"]) == id }.count
         let hearted = rx.contains { str($0["emoji"]) == "❤️" && str($0["user_id"]) == feed.me }
         return ZStack {
             // so the words read over a bright clip
-            VStack { Spacer(); LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom).frame(height: 320) }.allowsHitTesting(false)
-            // Under the line along the bottom, the comment bar on its own dark strip: the clip stops at the line, as
-            // Instagram's does (29 Nov, design/reel-controls/reel-fill-mockup). Its top is the line.
+            VStack { Spacer(); LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom).frame(height: 320) }
+                .allowsHitTesting(false).opacity(full ? 1 : 0)
             VStack(spacing: 0) {
-                Spacer()
-                Rectangle().fill(Color(white: 0.05)).frame(height: Self.barHeight)
-                    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5) }
-            }
-            .allowsHitTesting(false)
-            VStack(spacing: 0) {
+                Group {
                 HStack {
                     Button { leave() } label: {
                         Image(systemName: "chevron.left").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white).shadow(radius: 3)
@@ -534,6 +556,8 @@ struct ReelsView: View {
                     }
                 }
                 .padding(.horizontal, 14).padding(.bottom, 26)   // room for the line under it
+                }
+                .opacity(full ? 1 : 0).allowsHitTesting(full).accessibilityHidden(!full)
                 HStack(spacing: 8) {
                     Button { talking = PostBox(post: p) } label: {
                         Text("Add a comment…").font(.subheadline).foregroundStyle(.white.opacity(0.6)).frame(maxWidth: .infinity, alignment: .leading)
