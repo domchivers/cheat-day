@@ -102,7 +102,8 @@ struct ReelsView: View {
         // A mask laid out on the whole screen, not clipShape: that clipped to the space inside the status bar and home
         // bar, so the reel stopped short of both and, the cover being see-through for this, the Profile's tab bar
         // showed under the comment bar (1.4.87, the owner's screenshot 29 Nov)
-        .mask { RoundedRectangle(cornerRadius: slideFrom != nil || slide > 0 ? 28 : 0, style: .continuous).ignoresSafeArea() }
+        // (typed helpers, not inline: inline, body's chain went past the type checker's limit, 1.4.88's first push)
+        .mask { CardMask(radius: cardRadius) }
         .scaleEffect(1 - min(0.12, slide / max(1, UIScreen.main.bounds.width) * 0.3))
         .offset(x: slide, y: slideY)
         // (23 Nov, "not sure if… swiping out of it" feels laggy: it waited for 24 points of movement and then jumped
@@ -156,7 +157,7 @@ struct ReelsView: View {
         }
         .sheet(item: $songShown) { s in SongCard(song: s.song, muted: $muted) }
         // deleting asks first: it was one tap in a menu, next to Edit, and there's no getting a post back
-        .alert("Delete this post?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { b in
+        .alert("Delete this post?", isPresented: deletingShown, presenting: deleting) { b in
             Button("Delete", role: .destructive) { Task { await feed.delete(b.post) }; dismiss() }
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("It will be gone for good, along with its likes and comments.") }
@@ -486,6 +487,10 @@ struct ReelsView: View {
 
     /// Under the line along the bottom, the comment bar's own dark strip: the clip stops at the line, as Instagram's
     /// does (29 Nov, design/reel-controls/reel-fill-mockup). Its top is the line.
+    /// The reel's corners while it's being swiped back out as a card; square otherwise
+    private var cardRadius: CGFloat { slideFrom != nil || slide > 0 ? 28 : 0 }
+    private var deletingShown: Binding<Bool> { Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }) }
+
     private var bottomStrip: some View {
         VStack(spacing: 0) {
             Spacer()
@@ -671,6 +676,12 @@ struct ReelsView: View {
         }
         .shadow(color: .black.opacity(0.35), radius: 3)
     }
+}
+
+/// The card shape a reel is cut to, laid out on the whole screen (status bar and home bar included)
+private struct CardMask: View {
+    let radius: CGFloat
+    var body: some View { RoundedRectangle(cornerRadius: radius, style: .continuous).ignoresSafeArea() }
 }
 
 /// Where a playing video has got to. Its own small thing so that the line showing it can redraw twenty times a
