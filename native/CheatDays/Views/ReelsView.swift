@@ -34,6 +34,11 @@ struct ReelsView: View {
     @State private var clean = false
     /// the strip along the bottom holding the comment bar; the clip stops at its top (the progress line)
     static let barHeight: CGFloat = 77
+    /// A clip close to the shape of the space above the comment bar fills it, cropped evenly; one further off is shown whole
+    static func fills(aspect a: Double, in room: CGSize) -> Bool {
+        guard a > 0, room.height > 0 else { return false }
+        return abs(Double(room.width / room.height) - a) / a < 0.15
+    }
     @State private var talking: PostBox?
     @State private var songShown: SongShown?
     @State private var deleting: PostBox?
@@ -254,19 +259,15 @@ struct ReelsView: View {
                     // ignoresSafeArea alone didn't reach in here, 28 Nov)
                     // With the comment bar showing, the clip fills the space above its line and is cropped evenly from
                     // the middle, as Instagram does on screens taller than 9:16 (29 Nov, design/reel-controls/
-                    // reel-fill-mockup: Instagram's post 1 reel sat ~9% bigger and higher than ours). Cleared away
-                    // with a pinch, the whole clip shows on the whole screen.
+                    // reel-fill-mockup: Instagram's post 1 reel sat ~9% bigger and higher than ours). Pinched clear,
+                    // it stays exactly where it was: 1.4.86 re-sized it for the whole screen, which shrank a 9:16 clip
+                    // back to the old shown-whole look, and its if/else built a new player that started again from
+                    // the beginning (29 Nov, the owner's recording). One view chain, so the player is never rebuilt.
                     let screen = UIScreen.main.bounds.size
-                    let room = clean ? screen.height : screen.height - Self.barHeight
-                    let box = screen.width / max(1, room)
-                    Group {
-                        if abs(box - a) / a < 0.15 {
-                            clip.aspectRatio(a, contentMode: .fill).frame(width: screen.width, height: room).clipped()
-                        } else {
-                            clip.aspectRatio(a, contentMode: .fit).frame(width: screen.width, height: room)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    let room = screen.height - Self.barHeight
+                    clip.aspectRatio(a, contentMode: Self.fills(aspect: a, in: CGSize(width: screen.width, height: room)) ? .fill : .fit)
+                        .frame(width: screen.width, height: room).clipped()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .background { FeedPhoto(src: str(p["photo"]), fill: true).frame(maxWidth: .infinity, maxHeight: .infinity).blur(radius: 24).clipped() }
                 } else {
                     clip.background { FeedPhoto(src: str(p["photo"]), fill: true).frame(maxWidth: .infinity, maxHeight: .infinity).clipped() }
@@ -299,14 +300,9 @@ struct ReelsView: View {
                         withAnimation(.easeOut(duration: 0.15)) { held = false }
                     }
                 })
-                .simultaneousGesture(MagnifyGesture()
-                    .updating($pinch) { v, s, _ in s = v.magnification }
-                    .onEnded { v in
-                        if v.magnification > 1.15, !clean { UIImpactFeedbackGenerator(style: .light).impactOccurred(); withAnimation(.easeOut(duration: 0.2)) { clean = true } }
-                        else if v.magnification < 0.87, clean { UIImpactFeedbackGenerator(style: .light).impactOccurred(); withAnimation(.easeOut(duration: 0.2)) { clean = false } }
-                    })
+                .simultaneousGesture(pinchGesture)
                 .accessibilityLabel(paused ? "Play" : "Pause").accessibilityAddTraits(.isButton)
-            // the right third: a tap is a tap as anywhere, but held it plays at 2× instead of pausing
+            // the left and right thirds: a tap is a tap as anywhere, but held it plays at 2× instead of pausing
             if on { fastSide(p, rx: rx) }
             // a workout sticker on the video opens its workout, over the taps that pause it (as on the feed)
             if on, !list(dict(p["extra"])["live"]).isEmpty { liveStickers(p) }
@@ -360,11 +356,29 @@ struct ReelsView: View {
         }
     }
 
-    /// The right third of the screen. Held a quarter of a second: 2× while the finger stays, everything cleared off.
-    /// Slid down 60 points while held: locked at 2× (or, locked already, back to normal), once per hold.
+    /// The left and right thirds of the screen (the left too since 29 Nov, the owner's ask; the middle still holds to
+    /// pause). Held a quarter of a second: 2× while the finger stays, everything cleared off. Slid down 60 points
+    /// while held: locked at 2× (or, locked already, back to normal), once per hold.
     private func fastSide(_ p: JSON, rx: [JSON]) -> some View {
         HStack(spacing: 0) {
+            speedZone(p, rx: rx)
             Spacer(minLength: 0)
+            speedZone(p, rx: rx)
+        }
+    }
+
+    /// Two fingers: zoom while they're on it; pinched bigger clears the screen, smaller brings it back. On the side
+    /// thirds too, so a pinch that lands on them still works.
+    private var pinchGesture: some Gesture {
+        MagnifyGesture()
+            .updating($pinch) { v, s, _ in s = v.magnification }
+            .onEnded { v in
+                if v.magnification > 1.15, !clean { UIImpactFeedbackGenerator(style: .light).impactOccurred(); withAnimation(.easeOut(duration: 0.2)) { clean = true } }
+                else if v.magnification < 0.87, clean { UIImpactFeedbackGenerator(style: .light).impactOccurred(); withAnimation(.easeOut(duration: 0.2)) { clean = false } }
+            }
+    }
+
+    private func speedZone(_ p: JSON, rx: [JSON]) -> some View {
             Color.clear.contentShape(Rectangle())
                 .frame(width: UIScreen.main.bounds.width / 3)
                 .padding(.vertical, 110)   // not the back button at the top, nor the line and comment bar at the bottom
@@ -387,8 +401,8 @@ struct ReelsView: View {
                         slid = false
                         withAnimation(.easeOut(duration: 0.15)) { fast = false }
                     })
+                .simultaneousGesture(pinchGesture)
                 .accessibilityHidden(true)
-        }
     }
 
     /// "2× ▸▸" while held, with how to keep it; "2× 🔒" once locked, a tap to put it back to normal.
