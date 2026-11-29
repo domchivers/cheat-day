@@ -170,6 +170,9 @@ enum FoodReference {
         // a made dish isn't the plain food it's made of: "Chicken, shredded, poached" was counted as "Chicken burger,
         // homemade" (4.9 g protein in 40 g where the AI's 11.5 fit, 26 Nov). Only when they didn't say that dish. A souvlaki,
         // skewer, gyros, shawarma or doner is a kebab ("Lamb souvlaki" stays "Lamb, kebab, marinated…": the receipt test)
+        // kaya is coconut, egg and sugar, not a milk custard: "Pandan kaya custard" was counted as plain custard,
+        // 156 kcal/100 g where kaya is about 250 (29 Nov). Any other entry is passed over for the app's own Kaya.
+        if has(s, #"\b(kaya|srikaya|sangkaya)\b"#) && !has(e, #"\b(kaya|srikaya|sangkaya|coconut jam)\b"#) { return true }
         let skewered: Bool = has(s, #"\b(souvlaki|skewers?|shish|gyros?|doner|döner|shawarma|yakitori|satay)\b"#)
         for dish in ["burger", "sandwich", "wrap", "pie", "nugget", "schnitzel", "patty", "patties", "pizza", "lasagne", "lasagna",
                      "kebab", "taco", "burrito", "dumpling", "pasty", "quiche", "risotto", "sushi", "rissole", "meatball",

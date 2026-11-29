@@ -30,6 +30,17 @@ final class AsiaTablesTests: XCTestCase {
         XCTAssertEqual(FoodTable.ingredients.find("Berbere")?.name, "Berbere")
     }
 
+    /// 29 Nov: the café's pandan kaya toast had its kaya counted as plain custard (78 kcal for 50 g)
+    func testPandanKayaIsKayaNotCustard() {
+        for n in ["Pandan kaya custard", "Pandan kaya", "Kaya custard", "Sangkaya"] {
+            XCTAssertEqual(FoodTable.ingredients.find(n)?.name, "Kaya", n)
+        }
+        XCTAssertTrue(FoodReference.differentDish("Pandan kaya custard", "Custard, vanilla, commercial"))
+        XCTAssertFalse(FoodReference.differentDish("Pandan kaya custard", "Kaya"))
+        XCTAssertFalse(FoodReference.differentDish("Kaya toast", "Kaya toast"))
+        XCTAssertFalse(FoodReference.differentDish("Custard", "Custard, vanilla, commercial"), "plain custard is still custard")
+    }
+
     func testAWesternFoodStillFindsNothingOdd() {
         // strict fallback tables: a plain food doesn't pick up an Asian dish made with it
         XCTAssertNil(FoodTable.taiwan.find("Pork, loin, grilled").flatMap { $0.name.contains("bun") ? $0 : nil })
