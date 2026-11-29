@@ -99,7 +99,10 @@ struct ReelsView: View {
         // width (or flicked) it's left. Not from the line along the bottom, where a finger moves through the video.
         // The whole reel goes as one card, as Instagram's does: it shrinks a little, rounds its corners and follows
         // the finger both ways, with what it was opened from behind it; the video and everything on it stay put inside.
-        .clipShape(RoundedRectangle(cornerRadius: slideFrom != nil || slide > 0 ? 28 : 0, style: .continuous))
+        // A mask laid out on the whole screen, not clipShape: that clipped to the space inside the status bar and home
+        // bar, so the reel stopped short of both and, the cover being see-through for this, the Profile's tab bar
+        // showed under the comment bar (1.4.87, the owner's screenshot 29 Nov)
+        .mask { RoundedRectangle(cornerRadius: slideFrom != nil || slide > 0 ? 28 : 0, style: .continuous).ignoresSafeArea() }
         .scaleEffect(1 - min(0.12, slide / max(1, UIScreen.main.bounds.width) * 0.3))
         .offset(x: slide, y: slideY)
         // (23 Nov, "not sure if… swiping out of it" feels laggy: it waited for 24 points of movement and then jumped
