@@ -92,7 +92,7 @@ struct ReelsView: View {
         // to go back, the pages stop scrolling under it (29 Nov, side by side with Instagram: the reel rode up and
         // down inside the screen with the finger, black bands and the next page's edge showing)
         // and while two fingers pinch (29 Nov, the owner's recording: a pinch moved the pages and only took now and then)
-        .scrollDisabled(fast || card.taken || zoom.active)
+        .scrollDisabled(fast || card.taken || zoom.active || holding != nil)   // scrubbing the line holds the page still too
         // no blurred band under the status bar: the system puts one at the top of anything that scrolls, and here it
         // lay across the top of the video
         .noScrollEdgeBlur()
@@ -122,7 +122,7 @@ struct ReelsView: View {
         .simultaneousGesture(DragGesture(minimumDistance: 12)
             .onChanged { v in
                 if card.from == nil {
-                    guard holding == nil, !fast, !zoom.active, v.startLocation.y < UIScreen.main.bounds.height - 130,
+                    guard holding == nil, !fast, !zoom.active, v.startLocation.y < UIScreen.main.bounds.height - 150,
                           v.translation.width > 0, abs(v.translation.width) > abs(v.translation.height) * 1.5 else { return }
                     card.from = v.translation.width
                     card.top = v.translation.height
@@ -344,6 +344,12 @@ struct ReelsView: View {
             // used to clear the name, caption and buttons away, which read as something having gone wrong)
             // the dark strip under the line, always: the clip stops at the line whatever's showing over it
             bottomStrip
+            if on && !held {
+                // the top of the strip under the comment bar. Under the buttons since 30 Nov: its finger's place grew
+                // upwards and reaches the bring-back button's corner, and a button should win where they meet.
+                VStack { Spacer(); ReelBar(head: head, holding: $holding) }
+                    .padding(.bottom, 68)
+            }
             if !(on && (held || fast)) {
                 // pinched clear, the comment bar and the line stay, as Instagram's do (29 Nov); only what's over the clip goes
                 chrome(p, rx: rx, full: !clean)
@@ -352,11 +358,6 @@ struct ReelsView: View {
             }
             if on && paused && !held { pausedButtons }
             if on && (fast || locked) { speedPill }
-            if on && !held {
-                // the top of the strip under the comment bar
-                VStack { Spacer(); ReelBar(head: head, holding: $holding) }
-                    .padding(.bottom, 68)
-            }
             if burst == id {
                 HeartBurst().transition(.identity)
             }
@@ -792,14 +793,19 @@ struct ReelBar: View {
                     Capsule().fill(.white.opacity(0.28)).frame(height: tall)
                     Capsule().fill(.white.opacity(holding == nil ? 0.85 : 1)).frame(width: max(tall, w * CGFloat(min(1, now / length))), height: tall)
                 }
-                .frame(maxHeight: .infinity, alignment: .center)
+                .frame(height: 18)
+                .frame(maxHeight: .infinity, alignment: .bottom)
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { v in holding = Double(min(1, max(0, v.location.x / max(1, w)))) * length }
                     .onEnded { _ in holding = nil })
                 .animation(.easeOut(duration: 0.15), value: holding == nil)
             }
-            .frame(height: 18)   // a finger's worth to catch, though the line is two points
+            // 30 Nov, the owner: "hard to scrub… swiping back… not registering" half the time. The finger's place
+            // was 18 points round the line, so one landing a little above it missed, and sideways that's the swipe
+            // back. Now 44 tall, all of the extra above the line (which stays where it was), and the swipe back
+            // leaves the bottom 150 alone.
+            .frame(height: 44)
         }
         .padding(.horizontal, 12)
         .accessibilityLabel("How far through").accessibilityValue(clock(now) + " of " + clock(length))

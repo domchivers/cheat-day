@@ -64,6 +64,35 @@ final class ReelsUITests: XCTestCase {
         shot(app, "reels-swiped-back")
     }
 
+    /// Scrubbing the line from a finger landing a little above it (30 Nov, the owner: hard to scrub, the swipe back took
+    /// it half the time): the reel stays, and plays on from where the finger let go.
+    func testReelsScrubFromAboveTheLine() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest-reels"]
+        app.launch()
+        let open = app.buttons["openReels"]
+        guard open.waitForExistence(timeout: 30) else { return XCTFail("no Open reels") }
+        open.tap()
+        let comment = app.buttons["Add a comment…"]
+        XCTAssertTrue(comment.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 2)
+        let bar = app.descendants(matching: .any)["How far through"]
+        XCTAssertTrue(bar.exists, "no line along the bottom")
+        let before = seconds(app) ?? 0
+        // the line is 9 points up from the bottom of its place; 28 up is outside where it used to catch a finger
+        let f = bar.frame, origin = app.coordinate(withNormalizedOffset: .zero)
+        let start = origin.withOffset(CGVector(dx: f.minX + f.width * 0.1, dy: f.maxY - 28))
+        let end = origin.withOffset(CGVector(dx: f.minX + f.width * 0.85, dy: f.maxY - 28))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        Thread.sleep(forTimeInterval: 1)
+        shot(app, "reels-scrubbed")
+        XCTAssertTrue(comment.exists, "the reel went: the swipe back took the scrub")
+        XCTAssertFalse(open.isHittable, "back on the Profile: the swipe back took the scrub")
+        if let after = seconds(app) {
+            XCTAssertGreaterThanOrEqual(after, 12, "scrubbing to 85% didn't move the reel on (\(before)s before, \(after)s after)")
+        } else { XCTFail("no time on the line after scrubbing") }
+    }
+
     /// Swiped up to the second reel and down again: each lands whole on its page, not part way between two.
     func testReelsPageWhole() {
         let app = XCUIApplication()
