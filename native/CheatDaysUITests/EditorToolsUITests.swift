@@ -26,9 +26,13 @@ final class EditorToolsUITests: XCTestCase {
         // Music sits past the edge: swipe the row along to it
         let music = app.buttons["Music"]
         // (asked only once it's on the screen: off it, 1.4.97's isHittable threw instead of saying no)
+        // (swiped by where the row is, not on Text: once it's gone off the screen, a swipe on it can't be made)
+        let rowY: CGFloat = text.frame.midY
+        let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
         var tries = 0
         while !music.exists || music.frame.maxX > app.frame.maxX, tries < 4 {
-            text.swipeLeft()
+            origin.withOffset(CGVector(dx: app.frame.maxX - 40, dy: rowY))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 60, dy: rowY)))
             tries += 1
             Thread.sleep(forTimeInterval: 0.6)
         }
