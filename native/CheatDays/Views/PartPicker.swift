@@ -55,6 +55,9 @@ struct PartPicker: View {
             }
         }
         .onDisappear { player.pause() }
+        // stopped with the phone locked or the app behind, and on again when it's back (30 Nov)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in player.pause() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in if grabbed == nil { player.play() } }
     }
 
     /// The frames along the whole video, dim outside the window, the window white-edged: drag it along.

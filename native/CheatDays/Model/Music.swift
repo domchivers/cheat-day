@@ -169,6 +169,22 @@ enum Music {
     @ObservationIgnored private var edge: Any?    // watches for the end of the part that plays
     @ObservationIgnored private var base = 0.0    // where in the file that part starts
     @ObservationIgnored private var span = 0.0    // how long it is (0: the whole file)
+    /// 30 Nov, the owner: sound still heard with the phone locked. A song on a post (or being heard in a picker) stops
+    /// where it is when the phone locks or the app goes behind, and carries on when it's back, if it was going.
+    @ObservationIgnored private var pausedAway = false
+    @ObservationIgnored private var awayWatch: [NSObjectProtocol] = []
+    private init() {
+        let c = NotificationCenter.default
+        awayWatch.append(c.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, let p = self.player, p.rate != 0 else { return }
+            p.pause(); self.pausedAway = true
+        })
+        awayWatch.append(c.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.pausedAway else { return }
+            self.pausedAway = false
+            self.player?.play()
+        })
+    }
 
     func toggle(_ song: Song, key: String) { if playing == key { stop() } else { play(song, key: key) } }
 
@@ -284,7 +300,7 @@ enum Music {
         edge = nil; player = nil
         if let end { NotificationCenter.default.removeObserver(end) }
         end = nil; playing = nil
-        carried = false
+        carried = false; pausedAway = false
         old?.pause()
         // a video being edited still wants sound
         if !loud { Sound.off() }

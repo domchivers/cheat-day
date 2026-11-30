@@ -473,7 +473,27 @@ struct LoopingVideo: UIViewRepresentable {
         var watch: Any?              // the player's own clock, watched for `tick`
         weak var watched: AVPlayer?
         func unwatch() { if let watch, let watched { watched.removeTimeObserver(watch) }; watch = nil; watched = nil }
-        deinit { if let ender { NotificationCenter.default.removeObserver(ender) }; unwatch(); fader?.invalidate() }
+        // 30 Nov, the owner: "lock phone can still hear sound from the app". Only the reels screen stopped on a lock
+        // (1.4.82); a video on the feed, a story or a post played on. Every clip now stops where it is when the phone
+        // locks or the app goes behind, and carries on when it's back, if it was playing.
+        private var away: [NSObjectProtocol] = []
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            let c = NotificationCenter.default
+            away.append(c.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.playerLayer.player?.pause()
+            })
+            away.append(c.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                guard let self, self.playing, self.held == nil, self.window != nil, let p = self.playerLayer.player, p.rate == 0 else { return }
+                p.play()   // at its defaultRate
+            })
+        }
+        required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+        deinit {
+            if let ender { NotificationCenter.default.removeObserver(ender) }
+            away.forEach { NotificationCenter.default.removeObserver($0) }
+            unwatch(); fader?.invalidate()
+        }
     }
 
     /// How much smaller than the clip its frames are drawn while it plays with a look (1 for as they are).
@@ -518,7 +538,8 @@ struct LoopingVideo: UIViewRepresentable {
         // only told to play when it isn't: told again on every redraw, it hitched
         // (the speed it plays at once told to play: a pooled player kept the last clip's otherwise)
         if let p = v.playerLayer.player, p.defaultRate != rate { p.defaultRate = rate }
-        if paused { v.playerLayer.player?.pause() }
+        // (not while the phone's locked or the app's behind: a redraw then mustn't start it again)
+        if paused || UIApplication.shared.applicationState == .background { v.playerLayer.player?.pause() }
         else if let p = v.playerLayer.player, p.rate == 0 || p.rate != rate { p.rate = rate }
     }
 
