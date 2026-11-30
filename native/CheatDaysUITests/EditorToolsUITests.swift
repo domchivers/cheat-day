@@ -12,19 +12,32 @@ final class EditorToolsUITests: XCTestCase {
         app.launchArguments = ["-uitest-clips"]
         app.launch()
         let text = app.buttons["Text"]
+        // (now and then the first launch comes up on sign-in, as if without its argument, as FeedScrollUITests
+        // has seen since 1.4.9; 1.4.97 here too: launched again, and said in the log)
+        if !text.waitForExistence(timeout: 25), app.buttons["Sign in"].exists {
+            print("EditorToolsUITests: came up on sign-in without -uitest-clips; launching again")
+            app.terminate()
+            app.launch()
+        }
         guard text.waitForExistence(timeout: 40) else { return XCTFail("the editor's tool row never showed") }
         Thread.sleep(forTimeInterval: 1.5)
         shot(app, "editor-tools")
 
         // Music sits past the edge: swipe the row along to it
         let music = app.buttons["Music"]
+        // (asked only once it's on the screen: off it, 1.4.97's isHittable threw instead of saying no)
         var tries = 0
-        while !(music.exists && music.isHittable), tries < 3 {
+        while !music.exists || music.frame.maxX > app.frame.maxX, tries < 4 {
             text.swipeLeft()
             tries += 1
             Thread.sleep(forTimeInterval: 0.6)
         }
-        guard music.isHittable else { return XCTFail("couldn't reach Music in the tool row") }
+        guard music.exists, music.frame.maxX <= app.frame.maxX else { return XCTFail("couldn't bring Music on to the screen") }
+        // once swiped, the row runs to the left edge too (30 Nov: both edges)
+        let leftmost: CGFloat = app.buttons.allElementsBoundByIndex
+            .filter { (b: XCUIElement) -> Bool in abs(b.frame.midY - music.frame.midY) < 10 && b.frame.width > 40 }
+            .map { (b: XCUIElement) -> CGFloat in b.frame.minX }.min() ?? 0
+        XCTAssertLessThan(leftmost, 1, "swiped along, the tool row stops short of the screen's left edge")
         shot(app, "editor-tools-swiped")
         music.tap()
 
