@@ -9,6 +9,8 @@ struct SongChooser: View {
     @Binding var picked: Song?
     /// The sheet grown, for more of the list (30 Nov): scrolled along, or the bar dragged up; down again, back.
     @Binding var tall: Bool
+    /// How far a finger has the sheet moved, while it's moving (up, more; down, less).
+    @Binding var lift: CGFloat
     let hearing: () -> Void
     let left: () -> Void
     /// The bar's arrow: put the picked song on the video (as the sheet's tick does).
@@ -17,6 +19,7 @@ struct SongChooser: View {
     @State private var tab = SongSearch.forYou
     @State private var saved: [String] = SongShelf.saved
     @State private var used: [String] = SongShelf.used
+    @State private var grewAt = Date.distantPast
 
     private var player: SongPlayer { SongPlayer.shared }
 
@@ -35,7 +38,9 @@ struct SongChooser: View {
         Capsule().fill(ProInk.off).frame(width: 36, height: 5)
             .frame(maxWidth: .infinity).frame(height: 20)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 6).onEnded { (v: DragGesture.Value) in grow(v.translation.height < 0) })
+            .gesture(DragGesture(minimumDistance: 4)
+                .onChanged { (v: DragGesture.Value) in lift = -v.translation.height }
+                .onEnded { (v: DragGesture.Value) in settle(-v.predictedEndTranslation.height) })
             .onTapGesture { grow(!tall) }
             .accessibilityElement()
             .accessibilityLabel(tall ? "Show less" : "Show more songs")
@@ -44,12 +49,35 @@ struct SongChooser: View {
 
     private func grow(_ on: Bool) {
         guard on != tall else { return }
-        withAnimation(.snappy) { tall = on }
+        if on { grewAt = Date() }
+        withAnimation(.snappy) { tall = on; lift = 0 }
+    }
+
+    /// A finger let go: far enough (or flicked) one way, it goes that way; otherwise back as it was.
+    private func settle(_ up: CGFloat) {
+        let on: Bool = tall ? up > -80 : up > 70
+        if on && !tall { grewAt = Date() }
+        withAnimation(.snappy) { tall = on; lift = 0 }
+    }
+
+    /// Up the list at rest: the sheet comes with the finger from the first move, the list itself still till it's grown.
+    private var lifting: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { (v: DragGesture.Value) in
+                guard !tall, abs(v.translation.height) > abs(v.translation.width) else { return }
+                lift = max(0, -v.translation.height)
+            }
+            .onEnded { (v: DragGesture.Value) in
+                guard !tall else { return }
+                settle(-v.predictedEndTranslation.height)
+            }
     }
 
     /// The list moved: scrolled along, the sheet grows; pulled down past its top, it comes back down.
     private func scrolled(_ y: CGFloat) {
-        if y < -24 { grow(true) } else if y > 44 { grow(false) }
+        // (only the pull down, and not in the moment it grows: 30 Nov it dropped back just after growing)
+        guard tall, y > 60, Date().timeIntervalSince(grewAt) > 0.6 else { return }
+        grow(false)
     }
 
     private var search: some View {
@@ -110,10 +138,15 @@ struct SongChooser: View {
             .padding(.horizontal, 16)
         }
         .coordinateSpace(name: "songList")
+        // at rest the sheet moves, not the list; grown, the list scrolls
+        .scrollDisabled(!tall)
+        .simultaneousGesture(lifting)
+        // a gap under the tabs, so the first title never sits against them
+        .contentMargins(.top, 8, for: .scrollContent)
         // songs going up under the tabs fade out there, not cut off in a line (30 Nov)
         .mask(alignment: .top) {
             VStack(spacing: 0) {
-                LinearGradient(colors: [Color.black.opacity(0), Color.black], startPoint: .top, endPoint: .bottom).frame(height: 18)
+                LinearGradient(colors: [Color.black.opacity(0), Color.black], startPoint: .top, endPoint: .bottom).frame(height: 34)
                 Color.black
             }
         }

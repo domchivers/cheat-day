@@ -138,6 +138,7 @@ struct MultiClipEditor: View {
     @State private var stripZoomFrom: CGFloat?
     @State private var songPicked: Song?                  // the song picked in the chooser, with its part
     @State private var songsTall = false                  // the songs sheet grown, its list scrolled (30 Nov)
+    @State private var songsLift: CGFloat = 0             // how far a finger has it moved, as it moves
     @State private var toolWide: CGFloat = 0              // a tool's width: five and a half across (30 Nov)
     @State private var press = VoicePress()               // the record button's
     @State private var countdown = false                  // a tap counts down 3 seconds first
@@ -880,7 +881,9 @@ struct MultiClipEditor: View {
     /// The songs sheet: a little taller than the others for its search, and most of the screen once its list is
     /// scrolled (30 Nov, the owner: "the window can be bigger once you scroll"), the video small above.
     private var songsHeight: CGFloat {
-        songsTall ? min(560, UIScreen.main.bounds.height * 0.6) : 330
+        let most: CGFloat = min(560, UIScreen.main.bounds.height * 0.6)
+        // (with the finger, from the first swipe: 30 Nov, "a delay in swiping it up")
+        return min(most, max(330, (songsTall ? most : 330) + songsLift))
     }
 
     private func panelDone(_ open: Panel) {
@@ -895,6 +898,7 @@ struct MultiClipEditor: View {
         player.pause(); playing = false
         songPicked = nil
         songsTall = false
+        songsLift = 0
         withAnimation(.snappy) { panel = .songs }
     }
 
@@ -969,7 +973,7 @@ struct MultiClipEditor: View {
         case .effects: liveEffects
         case .soundItem: if let k = sounds.firstIndex(where: { (s: EditSound) -> Bool in s.id == selectedSound }) { liveSoundItem(k) }
         case .beats: liveMusic
-        case .songs: SongChooser(picked: $songPicked, tall: $songsTall, hearing: { hearAlone() }, left: { songsLeft() }, use: { panelDone(.songs) })
+        case .songs: SongChooser(picked: $songPicked, tall: $songsTall, lift: $songsLift, hearing: { hearAlone() }, left: { songsLeft() }, use: { panelDone(.songs) })
         case .captions: captionsPanel
         case .captionList: liveList
         default: EmptyView()
@@ -1952,10 +1956,10 @@ struct MultiClipEditor: View {
         .buttonStyle(.plain).disabled(!on).opacity(on ? 1 : 0.3)
     }
 
-    /// A row of tools that scrolls, faded at its right edge so it's clear there are more.
+    /// A row of tools that scrolls, edge to edge, the last one in view cut in half so it's clear there are more.
     private func toolRow<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 0) { content() }.padding(.trailing, 12)
+            HStack(spacing: 0) { content() }.padding(.leading, Self.toolInset).padding(.trailing, 12)
                 .background {
                     GeometryReader { (g: GeometryProxy) in
                         Color.clear.preference(key: ToolsLeft.self, value: g.frame(in: .named("toolRow")).minX)
@@ -1965,24 +1969,19 @@ struct MultiClipEditor: View {
         .coordinateSpace(name: "toolRow")
         // (30 Nov, the owner: the seventh tool faded to nothing, it looked like the end; now half of one shows, cut)
         .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.width } action: { (w: CGFloat) in
-            let each: CGFloat = max(52, (w / 5.5).rounded(.down))
+            let each: CGFloat = max(52, ((w - Self.toolInset) / 5.5).rounded(.down))
             if abs(each - toolWide) > 0.5 { toolWide = each }
         }
         .onPreferenceChange(ToolsLeft.self) { (x: CGFloat) in
             let scrolled: Bool = x < -2
             if scrolled != toolsScrolled { toolsScrolled = scrolled }
         }
-        .mask(Self.toolFade(left: toolsScrolled))
+        // (30 Nov, the owner: cut at the sheet's margin one side, faded the other; now both run to the screen's edges)
+        .padding(.horizontal, -Self.toolInset)
     }
 
-    /// The tool row's edges: a fade at the left once it's slid along; none at the right (30 Nov: the half tool there
-    /// is cut by the edge, so it's seen there are more).
-    private static func toolFade(left: Bool) -> LinearGradient {
-        let f: CGFloat = 0.105
-        let stops: [Gradient.Stop] = [.init(color: left ? .clear : .black, location: 0), .init(color: .black, location: left ? f : 0),
-                                      .init(color: .black, location: 1)]
-        return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
-    }
+    /// The sheet's side margin, the tool rows reaching past it to the screen's edges.
+    private static let toolInset: CGFloat = 14
 
     // MARK: trim and sound
 
