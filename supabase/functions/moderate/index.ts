@@ -83,6 +83,10 @@ Deno.serve(async (req) => {
 
   // ---- before it's posted
   if (body.action === "check") {
+    // the app's own accounts post anything (30 Nov, the owner: its Cheat Days page was stopped as "an app that
+    // isn't…"). Secret TRUSTED_POSTERS: their sign-in emails, separated by commas; kept out of this public file.
+    const trusted = (Deno.env.get("TRUSTED_POSTERS") || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
+    if (user.email && trusted.includes(user.email.toLowerCase())) return json({ verdict: "ok", rule: "", why: "", seen: "", trusted: true });
     const text = String(body.text || ""), image = typeof body.image === "string" && body.image.length < 1_500_000 ? body.image : null;
     if (!text.trim() && !image) return json({ verdict: "ok", rule: "", why: "", seen: "" });
     const v = await ask(user.id, String(body.kind || "post").slice(0, 20), text, image);
