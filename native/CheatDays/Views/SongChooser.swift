@@ -1,21 +1,27 @@
 import AVFoundation
 import SwiftUI
 
-/// Choosing a song in the editor's sheet (design/editor-panels-mockup.html, 3): looked for or by mood, heard as
-/// it's picked, and the part of it dragged along its wave.
+/// Choosing a song in the editor's sheet (design/editor-panels-mockup.html, 3), in the way of Instagram's since 30 Nov
+/// (design/song-picker-insta-mockup.html, the owner's screenshot): a search pill, pill tabs (For you, Saved, the
+/// moods), each song's cover, the app's save mark on each, and a bar along the bottom for the one picked. Heard as it's
+/// picked, and the part of it dragged along its wave, as before.
 struct SongChooser: View {
     @Binding var picked: Song?
     let hearing: () -> Void
     let left: () -> Void
+    /// The bar's arrow: put the picked song on the video (as the sheet's tick does).
+    let use: () -> Void
     @State private var words = ""
-    @State private var mood = SongSearch.all
+    @State private var tab = SongSearch.forYou
+    @State private var saved: [String] = SongShelf.saved
+    @State private var used: [String] = SongShelf.used
 
     private var player: SongPlayer { SongPlayer.shared }
 
     var body: some View {
         VStack(spacing: 0) {
             search
-            moods
+            tabs
             list
         }
         .onDisappear { leave() }
@@ -23,8 +29,8 @@ struct SongChooser: View {
 
     private var search: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(ProInk.quiet)
-            TextField("Search songs", text: $words).font(.system(size: 14)).autocorrectionDisabled()
+            Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(ProInk.quiet)
+            TextField("Search songs", text: $words).font(.system(size: 15)).autocorrectionDisabled()
             if !words.isEmpty {
                 Button { words = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(ProInk.quiet).frame(width: 30, height: 36)
@@ -32,44 +38,51 @@ struct SongChooser: View {
                 .buttonStyle(.plain).accessibilityLabel("Clear the search")
             }
         }
-        .frame(height: 40)
-        .overlay(alignment: .bottom) { Rectangle().fill(ProInk.rule).frame(height: 0.5) }
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+        .background(Color(white: 0.17), in: Capsule())
         .padding(.horizontal, 16)
     }
 
-    private var moods: some View {
-        let names: [String] = [SongSearch.all] + Music.moods
+    private var tabs: some View {
+        let names: [String] = [SongSearch.forYou, SongSearch.saved] + Music.moods
         let searching: Bool = !words.trimmingCharacters(in: .whitespaces).isEmpty
         return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 18) {
-                ForEach(names, id: \.self) { (name: String) in moodTab(name, on: name == mood && !searching) }
+            HStack(spacing: 8) {
+                ForEach(names, id: \.self) { (name: String) in tabPill(name, on: name == tab && !searching) }
             }
             .padding(.horizontal, 16)
         }
-        .frame(height: 34)
+        .frame(height: 48)
     }
 
-    private func moodTab(_ name: String, on: Bool) -> some View {
+    private func tabPill(_ name: String, on: Bool) -> some View {
         Button {
             words = ""
-            mood = name
+            tab = name
         } label: {
-            Text(name).font(.system(size: 14, weight: on ? .semibold : .regular))
-                .foregroundStyle(on ? Color.white : ProInk.quiet)
-                .frame(height: 34).contentShape(Rectangle())
+            Text(name).font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(on ? Color.black : Color.white)
+                .padding(.horizontal, 14).frame(height: 32)
+                .background(on ? Color.white : Color(white: 0.17), in: Capsule())
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private var list: some View {
-        let found: [Song] = SongSearch.find(Music.all, mood: mood, words: words)
+        let found: [Song] = SongSearch.list(Music.all, tab: tab, words: words, saved: saved, used: used)
+        let empty: String = tab == SongSearch.saved && words.isEmpty ? "Tap the mark on a song to keep it here." : "No songs found."
         return ScrollView {
             LazyVStack(spacing: 0) {
-                if found.isEmpty { ProHint(words: "No songs found.").frame(height: 40) }
+                if found.isEmpty { ProHint(words: empty).frame(height: 44) }
                 ForEach(found, id: \.id) { (song: Song) in row(song) }
             }
             .padding(.horizontal, 16)
         }
+        // the bar for the one picked sits over the foot of the list, and the list scrolls clear of it
+        .safeAreaInset(edge: .bottom, spacing: 0) { nowBar }
     }
 
     @ViewBuilder private func row(_ song: Song) -> some View {
@@ -81,23 +94,72 @@ struct SongChooser: View {
     private func titleRow(_ song: Song, chosen: Song?) -> some View {
         let on: Bool = chosen != nil
         let sounding: Bool = player.playing == Self.key(song)
-        var part = ""
-        if let chosen {
-            let from: Double = Music.long[chosen.id] == nil ? 0 : chosen.from
-            let plays: Double = Self.plays(chosen, from: from)
-            part = "\(MultiClipEditor.clock(from)) – \(MultiClipEditor.clock(from + plays))"
-        }
-        return Button { tapped(song) } label: {
-            HStack(spacing: 12) {
-                Image(systemName: sounding ? "pause.fill" : "play.fill").font(.system(size: 11)).frame(width: 14)
-                Text(song.title).font(.system(size: 14)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                Text(part).font(.system(size: 12, weight: .medium, design: .monospaced))
+        let kept: Bool = saved.contains(song.id)
+        return HStack(spacing: 12) {
+            Button { tapped(song) } label: {
+                HStack(spacing: 12) {
+                    SongCover(song: song, size: 46)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            if sounding { Image(systemName: "waveform").font(.system(size: 12, weight: .bold)) }
+                            Text(song.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                        }
+                        .foregroundStyle(on ? Self.pink : Color.white)
+                        Text(song.byline + " · " + MultiClipEditor.clock(Self.length(song)))
+                            .font(.system(size: 13)).foregroundStyle(ProInk.quiet).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(height: 60).contentShape(Rectangle())
             }
-            .foregroundStyle(on ? Color.white : ProInk.quiet)
-            .frame(height: 38).contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityLabel(song.title)
+            .accessibilityAddTraits(on ? .isSelected : [])
+            // the app's own save mark, as on a reel (30 Nov, the owner: "use our save icon")
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                SongShelf.toggle(song.id)
+                saved = SongShelf.saved
+            } label: {
+                GlyphIcon(glyph: .save, size: 22, filled: kept).foregroundStyle(.white)
+                    .frame(width: 40, height: 60).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(kept ? "Saved, tap to take out" : "Save \(song.title)")
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// The one picked, along the bottom: its cover and name, the part that'll play, pause or play, and the arrow that
+    /// puts it on the video.
+    @ViewBuilder private var nowBar: some View {
+        if let song = picked {
+            let sounding: Bool = player.playing == Self.key(song)
+            let from: Double = Music.long[song.id] == nil ? 0 : song.from
+            HStack(spacing: 11) {
+                SongCover(song: song, size: 42)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(song.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    Text(song.byline + " · " + MultiClipEditor.clock(from) + " – " + MultiClipEditor.clock(from + Self.plays(song, from: from)))
+                        .font(.system(size: 12.5)).foregroundStyle(ProInk.quiet).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button { tapped(song) } label: {
+                    Image(systemName: sounding ? "pause.fill" : "play.fill").font(.system(size: 19)).foregroundStyle(.white)
+                        .frame(width: 40, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel(sounding ? "Pause" : "Play")
+                Button { use() } label: {
+                    Image(systemName: "arrow.right").font(.system(size: 18, weight: .bold)).foregroundStyle(.black)
+                        .frame(width: 42, height: 42).background(Color.white, in: Circle())
+                }
+                .buttonStyle(.plain).accessibilityLabel("Use \(song.title)")
+            }
+            .padding(.horizontal, 9).frame(height: 60)
+            .background(Color(white: 0.24), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
     }
 
     @ViewBuilder private func partRow(_ song: Song) -> some View {
@@ -105,14 +167,19 @@ struct SongChooser: View {
             PartWindow(levels: SongSearch.levels(long.wave), length: long.len, start: song.from,
                        moved: { (at: Double) in movePart(at, length: long.len) },
                        ended: { hearPart() })
-                .padding(.bottom, 4)
+                .padding(.leading, 58).padding(.bottom, 8)
         } else {
             ProHint(words: "This one has the one part, \(Int(Self.plays(song, from: 0))) seconds. It goes round to the end of your video.")
-                .frame(height: 42)
+                .padding(.leading, 58).frame(height: 42)
         }
     }
 
+    private static let pink = Color(red: 1, green: 0.56, blue: 0.74)
+
     private static func key(_ song: Song) -> String { "edit:" + song.id }
+
+    /// How long the song is, as the row says: its longer clip, or the part.
+    private static func length(_ song: Song) -> Double { Music.long[song.id]?.len ?? Song.part }
 
     /// How much of it plays.
     private static func plays(_ song: Song, from: Double) -> Double {
@@ -132,7 +199,7 @@ struct SongChooser: View {
             return
         }
         UISelectionFeedbackGenerator().selectionChanged()
-        picked = song
+        withAnimation(.snappy(duration: 0.25)) { picked = song }
         player.play(song, key: Self.key(song), loop: true)
     }
 

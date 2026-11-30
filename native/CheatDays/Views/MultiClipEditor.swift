@@ -892,6 +892,7 @@ struct MultiClipEditor: View {
     private func takeSong(_ song: Song) {
         SongPlayer.shared.stop()
         Sound.on(.moviePlayback)
+        SongShelf.use(song.id)   // the song chooser's For you puts it first next time
         Task { @MainActor in await addSong(song) }
     }
 
@@ -949,7 +950,7 @@ struct MultiClipEditor: View {
         case .effects: liveEffects
         case .soundItem: if let k = sounds.firstIndex(where: { (s: EditSound) -> Bool in s.id == selectedSound }) { liveSoundItem(k) }
         case .beats: liveMusic
-        case .songs: SongChooser(picked: $songPicked, hearing: { hearAlone() }, left: { songsLeft() })
+        case .songs: SongChooser(picked: $songPicked, hearing: { hearAlone() }, left: { songsLeft() }, use: { panelDone(.songs) })
         case .captions: captionsPanel
         case .captionList: liveList
         default: EmptyView()

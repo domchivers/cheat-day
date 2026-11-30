@@ -82,6 +82,23 @@ final class EditorToolsTests: XCTestCase {
         XCTAssertEqual(SongSearch.find(Music.all, mood: SongSearch.all, words: "").count, Music.all.count)
     }
 
+    /// The chooser's tabs (30 Nov): For you puts the ones used first and still lists them all once; Saved is only the
+    /// marked, in their order, skipping any no longer there; a search looks in every song whatever the tab.
+    func testSongTabs() {
+        let used: [String] = ["boss-battle-8-metal", "city-sunshine", "gone"]
+        let forYou: [Song] = SongSearch.list(Music.all, tab: SongSearch.forYou, words: "", saved: [], used: used)
+        XCTAssertEqual(forYou.prefix(2).map(\.id), ["boss-battle-8-metal", "city-sunshine"])
+        XCTAssertEqual(forYou.count, Music.all.count)
+        XCTAssertEqual(Set(forYou.map(\.id)).count, Music.all.count)
+        let saved: [Song] = SongSearch.list(Music.all, tab: SongSearch.saved, words: "", saved: ["funshine", "gone", "advertime"], used: [])
+        XCTAssertEqual(saved.map(\.id), ["funshine", "advertime"])
+        XCTAssertTrue(SongSearch.list(Music.all, tab: SongSearch.saved, words: "", saved: [], used: []).isEmpty)
+        let looked: [Song] = SongSearch.list(Music.all, tab: SongSearch.saved, words: "boss metal", saved: [], used: [])
+        XCTAssertTrue(looked.contains { $0.id == "boss-battle-8-metal" })
+        let mood: [Song] = SongSearch.list(Music.all, tab: "Gym", words: "", saved: [], used: [])
+        XCTAssertTrue(!mood.isEmpty && mood.allSatisfy { $0.mood == "Gym" })
+    }
+
     func testASongsPartStaysInsideIt() {
         XCTAssertEqual(SongSearch.start(-4, length: 90), 0)
         XCTAssertEqual(SongSearch.start(85, length: 90), 60)
