@@ -137,6 +137,8 @@ struct MultiClipEditor: View {
     @State private var stripZoom: CGFloat = 1             // the strip pinched wider or narrower (Stage D)
     @State private var stripZoomFrom: CGFloat?
     @State private var songPicked: Song?                  // the song picked in the chooser, with its part
+    @State private var songsTall = false                  // the songs sheet grown, its list scrolled (30 Nov)
+    @State private var toolWide: CGFloat = 0              // a tool's width: five and a half across (30 Nov)
     @State private var press = VoicePress()               // the record button's
     @State private var countdown = false                  // a tap counts down 3 seconds first
     @State private var count: Int?                        // the countdown showing
@@ -208,7 +210,7 @@ struct MultiClipEditor: View {
                 // drawn by the app on every frame, the last real frame always up: never blank while the edit's made
                 // again (21 Nov: Apple's player view flashed black each time)
                 EditPreviewView(engine: player).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .onTapGesture { togglePlay() }
+                    .onTapGesture { videoTapped() }
                     .overlay { overVideo.allowsHitTesting(!full) }
                     .overlay(alignment: .bottom) { if let tip, !full { tipCard(tip) } }
                     .overlay(alignment: .topTrailing) {
@@ -498,6 +500,15 @@ struct MultiClipEditor: View {
 
     /// A time as a pro editor shows it, minutes and seconds, always two of each ("00:09").
     static func code(_ s: Double) -> String { String(format: "%02d:%02d", Int(max(0, s)) / 60, Int(max(0, s)) % 60) }
+
+    /// A tap on the video: the songs sheet grown, it comes back down first (30 Nov); otherwise play or pause.
+    private func videoTapped() {
+        if panel == .songs, songsTall {
+            withAnimation(.snappy) { songsTall = false }
+            return
+        }
+        togglePlay()
+    }
 
     private func togglePlay() {
         // (recording, play and pause are its stop)
@@ -851,6 +862,7 @@ struct MultiClipEditor: View {
     /// Every other panel (design/editor-panels-mockup.html): the one sheet, no rows of bars on any.
     private func panelSheet(_ open: Panel) -> some View {
         ProSheet(title: panelTitle, left: panelLeft(open), done: { panelDone(open) },
+                 tall: open == .songs ? songsHeight : nil,
                  head: { sheetHead(open) },
                  main: { panelMain(open) })
     }
@@ -865,6 +877,12 @@ struct MultiClipEditor: View {
         }
     }
 
+    /// The songs sheet: a little taller than the others for its search, and most of the screen once its list is
+    /// scrolled (30 Nov, the owner: "the window can be bigger once you scroll"), the video small above.
+    private var songsHeight: CGFloat {
+        songsTall ? min(560, UIScreen.main.bounds.height * 0.6) : 330
+    }
+
     private func panelDone(_ open: Panel) {
         if open == .songs, let song = songPicked {
             takeSong(song)
@@ -876,6 +894,7 @@ struct MultiClipEditor: View {
     private func openSongs() {
         player.pause(); playing = false
         songPicked = nil
+        songsTall = false
         withAnimation(.snappy) { panel = .songs }
     }
 
@@ -950,7 +969,7 @@ struct MultiClipEditor: View {
         case .effects: liveEffects
         case .soundItem: if let k = sounds.firstIndex(where: { (s: EditSound) -> Bool in s.id == selectedSound }) { liveSoundItem(k) }
         case .beats: liveMusic
-        case .songs: SongChooser(picked: $songPicked, hearing: { hearAlone() }, left: { songsLeft() }, use: { panelDone(.songs) })
+        case .songs: SongChooser(picked: $songPicked, tall: $songsTall, hearing: { hearAlone() }, left: { songsLeft() }, use: { panelDone(.songs) })
         case .captions: captionsPanel
         case .captionList: liveList
         default: EmptyView()
@@ -1927,7 +1946,7 @@ struct MultiClipEditor: View {
                 Image(systemName: icon).font(.system(size: 19, weight: .regular)).foregroundStyle(.white).frame(height: 22)
                 Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(white: 0.74)).lineLimit(1).fixedSize()
             }
-            .frame(minWidth: 52).frame(height: 50).contentShape(Rectangle())
+            .frame(minWidth: 52).frame(width: toolWide > 0 ? toolWide : nil).frame(height: 50).contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(!on).opacity(on ? 1 : 0.3)
     }
@@ -1935,7 +1954,7 @@ struct MultiClipEditor: View {
     /// A row of tools that scrolls, faded at its right edge so it's clear there are more.
     private func toolRow<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) { content() }.padding(.trailing, 28)
+            HStack(spacing: 0) { content() }.padding(.trailing, 12)
                 .background {
                     GeometryReader { (g: GeometryProxy) in
                         Color.clear.preference(key: ToolsLeft.self, value: g.frame(in: .named("toolRow")).minX)
@@ -1943,6 +1962,11 @@ struct MultiClipEditor: View {
                 }
         }
         .coordinateSpace(name: "toolRow")
+        // (30 Nov, the owner: the seventh tool faded to nothing, it looked like the end; now half of one shows, cut)
+        .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.width } action: { (w: CGFloat) in
+            let each: CGFloat = max(52, (w / 5.5).rounded(.down))
+            if abs(each - toolWide) > 0.5 { toolWide = each }
+        }
         .onPreferenceChange(ToolsLeft.self) { (x: CGFloat) in
             let scrolled: Bool = x < -2
             if scrolled != toolsScrolled { toolsScrolled = scrolled }
@@ -1950,12 +1974,12 @@ struct MultiClipEditor: View {
         .mask(Self.toolFade(left: toolsScrolled))
     }
 
-    /// The tool row's edges: a fade at each (23 Nov: one faded, the other was cut hard), a quarter shorter than the one
-    /// was; at the left only once it's slid along, so the first tool isn't dimmed at rest.
+    /// The tool row's edges: a fade at the left once it's slid along; none at the right (30 Nov: the half tool there
+    /// is cut by the edge, so it's seen there are more).
     private static func toolFade(left: Bool) -> LinearGradient {
         let f: CGFloat = 0.105
         let stops: [Gradient.Stop] = [.init(color: left ? .clear : .black, location: 0), .init(color: .black, location: left ? f : 0),
-                                      .init(color: .black, location: 1 - f), .init(color: .clear, location: 1)]
+                                      .init(color: .black, location: 1)]
         return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
     }
 

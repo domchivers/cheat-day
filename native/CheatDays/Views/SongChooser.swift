@@ -7,6 +7,8 @@ import SwiftUI
 /// picked, and the part of it dragged along its wave, as before.
 struct SongChooser: View {
     @Binding var picked: Song?
+    /// The sheet grown, for more of the list (30 Nov): scrolled along, or the bar dragged up; down again, back.
+    @Binding var tall: Bool
     let hearing: () -> Void
     let left: () -> Void
     /// The bar's arrow: put the picked song on the video (as the sheet's tick does).
@@ -20,11 +22,34 @@ struct SongChooser: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            grabBar
             search
             tabs
             list
         }
         .onDisappear { leave() }
+    }
+
+    /// The bar along the top (30 Nov: the search sat right on the sheet's edge): drag it up for more, down for less.
+    private var grabBar: some View {
+        Capsule().fill(ProInk.off).frame(width: 36, height: 5)
+            .frame(maxWidth: .infinity).frame(height: 20)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 6).onEnded { (v: DragGesture.Value) in grow(v.translation.height < 0) })
+            .onTapGesture { grow(!tall) }
+            .accessibilityElement()
+            .accessibilityLabel(tall ? "Show less" : "Show more songs")
+            .accessibilityAddTraits(.isButton)
+    }
+
+    private func grow(_ on: Bool) {
+        guard on != tall else { return }
+        withAnimation(.snappy) { tall = on }
+    }
+
+    /// The list moved: scrolled along, the sheet grows; pulled down past its top, it comes back down.
+    private func scrolled(_ y: CGFloat) {
+        if y < -24 { grow(true) } else if y > 44 { grow(false) }
     }
 
     private var search: some View {
@@ -41,7 +66,7 @@ struct SongChooser: View {
         .padding(.horizontal, 14)
         .frame(height: 38)
         .background(Color(white: 0.17), in: Capsule())
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 16).padding(.top, 2)
     }
 
     private var tabs: some View {
@@ -76,10 +101,21 @@ struct SongChooser: View {
         let empty: String = tab == SongSearch.saved && words.isEmpty ? "Tap the mark on a song to keep it here." : "No songs found."
         return ScrollView {
             LazyVStack(spacing: 0) {
+                // where the list's top is, as it scrolls
+                Color.clear.frame(height: 0)
+                    .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.frame(in: .named("songList")).minY } action: { (y: CGFloat) in scrolled(y) }
                 if found.isEmpty { ProHint(words: empty).frame(height: 44) }
                 ForEach(found, id: \.id) { (song: Song) in row(song) }
             }
             .padding(.horizontal, 16)
+        }
+        .coordinateSpace(name: "songList")
+        // songs going up under the tabs fade out there, not cut off in a line (30 Nov)
+        .mask(alignment: .top) {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Color.black.opacity(0), Color.black], startPoint: .top, endPoint: .bottom).frame(height: 18)
+                Color.black
+            }
         }
         // the bar for the one picked sits over the foot of the list, and the list scrolls clear of it
         .safeAreaInset(edge: .bottom, spacing: 0) { nowBar }

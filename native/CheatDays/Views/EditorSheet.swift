@@ -29,6 +29,8 @@ struct ProSheet<Head: View, Main: View>: View {
     let done: () -> Void
     /// How tall with the keyboard up, when the transport and strip make way.
     var whileTyping: CGFloat = 244
+    /// Its own height, for a panel that's taller (the songs, 30 Nov: and taller still as they're scrolled).
+    var tall: CGFloat? = nil
     @ViewBuilder let head: () -> Head
     @ViewBuilder let main: () -> Main
     @State private var typing = false
@@ -47,7 +49,7 @@ struct ProSheet<Head: View, Main: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             ProFoot(title: title, left: left, done: done)
         }
-        .frame(height: typing ? whileTyping : Self.height)
+        .frame(height: typing ? whileTyping : (tall ?? Self.height))
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .foregroundStyle(Color.white)
