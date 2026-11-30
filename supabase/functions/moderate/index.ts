@@ -28,9 +28,9 @@ It breaks the rules when it has:
 - hate: attacking people for their race, religion, sex, sexuality, gender identity, disability or nationality.
 - violence or gore, or praise of it; a real weapon used to threaten.
 - dangerous eating advice: promoting starvation, purging or eating far too little as a goal, or shaming someone's body. Not this: ordinary dieting, a calorie deficit, fasting windows, cheat days, someone being honest that they're struggling.
-- drugs for sale, a scam, or spam and adverts for other services.
+- drugs for sale, a scam, or spam and adverts for other services. Not this: Cheat Days itself, the app this is posted in: its name, logo, screens, or a post saying it's coming or how it helped someone.
 - pretending to be another real person or a company.
-Fine: food, meals, recipes, workouts, body progress, jokes between friends, swearing that isn't aimed at anyone, a drink with a meal.
+Fine: food, meals, recipes, workouts, body progress, jokes between friends, swearing that isn't aimed at anyone, a drink with a meal, posts about Cheat Days itself.
 verdict: block only when it clearly breaks a rule; ok when it clearly doesn't; unsure when you can't tell (a joke that might be an insult, a picture too small or dark to read, a revealing photo of someone whose age you can't judge). rule: the one broken, in a few words, else empty. why: one plain sentence to the person who posted it, saying what the problem is; empty when ok. seen: what is there, described neutrally and without graphic detail in under 20 words, for a reviewer who would rather not look at it.`;
 
 const schema = { type: "object", additionalProperties: false, required: ["verdict", "rule", "why", "seen"], properties: {
