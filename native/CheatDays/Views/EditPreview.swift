@@ -71,3 +71,17 @@ struct EditPreviewView: UIViewRepresentable {
         }
     }
 }
+
+/// The video made room for a sheet drawn up over it (1 Dec): its picture scaled down from the top by as much as the
+/// sheet's risen, so its view (drawn by Metal, reallocated at every new size) isn't resized under a moving finger.
+struct MadeRoom: ViewModifier {
+    let rise: CGFloat
+    @State private var high: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        let k: CGFloat = high > 1 ? max(0.2, (high - rise) / high) : 1
+        return content
+            .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.height } action: { (h: CGFloat) in high = h }
+            .scaleEffect(k, anchor: .top)
+    }
+}

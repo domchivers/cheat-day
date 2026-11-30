@@ -232,6 +232,8 @@ struct MultiClipEditor: View {
                                 .padding(.horizontal, 20).padding(.top, 8).transition(.opacity)
                         }
                     }
+                    // (the video and all that's over it, scaled as one)
+                    .modifier(MadeRoom(rise: songsRise))
                 if !full {
                     bottom
                         // (kept on a view of its own, apart from the Add picker)
@@ -863,7 +865,7 @@ struct MultiClipEditor: View {
     /// Every other panel (design/editor-panels-mockup.html): the one sheet, no rows of bars on any.
     private func panelSheet(_ open: Panel) -> some View {
         ProSheet(title: panelTitle, left: panelLeft(open), done: { panelDone(open) },
-                 tall: open == .songs ? songsHeight : nil,
+                 tall: open == .songs ? songsHeight : nil, rise: open == .songs ? songsRise : 0,
                  head: { sheetHead(open) },
                  main: { panelMain(open) })
     }
@@ -880,10 +882,16 @@ struct MultiClipEditor: View {
 
     /// The songs sheet: a little taller than the others for its search, and most of the screen once its list is
     /// scrolled (30 Nov, the owner: "the window can be bigger once you scroll"), the video small above.
-    private var songsHeight: CGFloat {
-        let most: CGFloat = min(560, UIScreen.main.bounds.height * 0.6)
-        // (with the finger, from the first swipe: 30 Nov, "a delay in swiping it up")
-        return min(most, max(330, (songsTall ? most : 330) + songsLift))
+    private var songsHeight: CGFloat { songsTall ? songsMost : 330 }
+
+    private var songsMost: CGFloat { min(560, UIScreen.main.bounds.height * 0.6) }
+
+    /// While a finger moves the songs sheet (30 Nov: with it from the first swipe), how much taller or shorter it's
+    /// drawn than it's laid out; the video's picture scaled to match, its view not resized till it's let go (1 Dec).
+    private var songsRise: CGFloat {
+        guard panel == .songs else { return 0 }
+        let span: CGFloat = songsMost - 330
+        return songsTall ? min(0, max(-span, songsLift)) : max(0, min(span, songsLift))
     }
 
     private func panelDone(_ open: Panel) {

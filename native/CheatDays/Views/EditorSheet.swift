@@ -31,11 +31,16 @@ struct ProSheet<Head: View, Main: View>: View {
     var whileTyping: CGFloat = 244
     /// Its own height, for a panel that's taller (the songs, 30 Nov: and taller still as they're scrolled).
     var tall: CGFloat? = nil
+    /// Drawn this much taller (or shorter) than it's laid out, up over what's above, while a finger moves it: the
+    /// screen's layout holds still under the finger (1 Dec: resized on every move, the video ghosted).
+    var rise: CGFloat = 0
     @ViewBuilder let head: () -> Head
     @ViewBuilder let main: () -> Main
     @State private var typing = false
 
     static var height: CGFloat { 310 }
+
+    private var laid: CGFloat { typing ? whileTyping : (tall ?? Self.height) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -49,11 +54,13 @@ struct ProSheet<Head: View, Main: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             ProFoot(title: title, left: left, done: done)
         }
-        .frame(height: typing ? whileTyping : (tall ?? Self.height))
+        .frame(height: laid + rise)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .foregroundStyle(Color.white)
         .background { ProInk.back.ignoresSafeArea(edges: .bottom) }
+        // (its risen part drawn over what's above, background and all, the layout as it was)
+        .frame(height: laid, alignment: .bottom)
     }
 }
 
