@@ -1944,6 +1944,7 @@ struct MultiClipEditor: View {
         Button { stopGlide(); run() } label: {
             VStack(spacing: 6) {
                 Image(systemName: icon).font(.system(size: 19, weight: .regular)).foregroundStyle(.white).frame(height: 22)
+                    .accessibilityHidden(true)   // (the tool is called by its name alone: "Music", not the icon's too)
                 Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(white: 0.74)).lineLimit(1).fixedSize()
             }
             .frame(minWidth: 52).frame(width: toolWide > 0 ? toolWide : nil).frame(height: 50).contentShape(Rectangle())
