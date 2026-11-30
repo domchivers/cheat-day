@@ -20,6 +20,8 @@ struct SongChooser: View {
     @State private var saved: [String] = SongShelf.saved
     @State private var used: [String] = SongShelf.used
     @State private var grewAt = Date.distantPast
+    /// When a finger last moved the sheet: a song under it isn't picked by that same touch (1 Dec).
+    @State private var movedAt = Date.distantPast
 
     private var player: SongPlayer { SongPlayer.shared }
 
@@ -38,8 +40,9 @@ struct SongChooser: View {
         Capsule().fill(ProInk.off).frame(width: 36, height: 5)
             .frame(maxWidth: .infinity).frame(height: 20)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 4)
-                .onChanged { (v: DragGesture.Value) in lift = -v.translation.height }
+            // (in the screen's space: in its own, the bar moved with the sheet under the finger and it shook, 1 Dec)
+            .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                .onChanged { (v: DragGesture.Value) in lift = -v.translation.height; movedAt = Date() }
                 .onEnded { (v: DragGesture.Value) in settle(-v.predictedEndTranslation.height) })
             .onTapGesture { grow(!tall) }
             .accessibilityElement()
@@ -55,17 +58,19 @@ struct SongChooser: View {
 
     /// A finger let go: far enough (or flicked) one way, it goes that way; otherwise back as it was.
     private func settle(_ up: CGFloat) {
-        let on: Bool = tall ? up > -80 : up > 70
+        let on: Bool = tall ? up > -80 : up > 50
         if on && !tall { grewAt = Date() }
         withAnimation(.snappy) { tall = on; lift = 0 }
     }
 
     /// Up the list at rest: the sheet comes with the finger from the first move, the list itself still till it's grown.
     private var lifting: some Gesture {
-        DragGesture(minimumDistance: 6)
+        // (in the screen's space, as the bar's: the list moves with the sheet as it grows)
+        DragGesture(minimumDistance: 6, coordinateSpace: .global)
             .onChanged { (v: DragGesture.Value) in
                 guard !tall, abs(v.translation.height) > abs(v.translation.width) else { return }
                 lift = max(0, -v.translation.height)
+                movedAt = Date()
             }
             .onEnded { (v: DragGesture.Value) in
                 guard !tall else { return }
@@ -257,6 +262,8 @@ struct SongChooser: View {
     }
 
     private func tapped(_ song: Song) {
+        // (the touch that just moved the sheet isn't a tap on the song it started on)
+        if Date().timeIntervalSince(movedAt) < 0.35 { return }
         hearing()
         if let chosen = picked, chosen.id == song.id {
             if player.playing == Self.key(chosen) {
