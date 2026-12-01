@@ -85,12 +85,14 @@ enum Assistant {
     static let schema: JSON = full
 
     /// The cards for this message: a photo only an estimate (unless it asks for a recipe or plan), a lighter or healthier
-    /// version no recipe, anything else no lighter.
-    static func format(photos: Bool, text: String) -> JSON {
+    /// version no recipe, anything else no lighter. Cooking (the last answer was a recipe), a swap is a change to that
+    /// recipe: it keeps the recipe card and the lighter one goes (1 Dec: "swap spring onion for normal onion" came back
+    /// as plain text, the recipe card taken away by "swap").
+    static func format(photos: Bool, text: String, cooking: Bool = false) -> JSON {
         let t = text.lowercased()
         var cards = ["estimate", "plan", "edit", "recipe", "lighter"]
         if photos && !bigJobs.contains(where: { t.contains($0) }) { cards = ["estimate"] }
-        else if ["lighter", "healthier", "swap", "instead"].contains(where: { t.contains($0) }) { cards.removeAll { $0 == "recipe" } }
+        else if !cooking && ["lighter", "healthier", "swap", "instead"].contains(where: { t.contains($0) }) { cards.removeAll { $0 == "recipe" } }
         else { cards.removeAll { $0 == "lighter" } }
         var props = dict(full["properties"]).filter { ["reply"].contains($0.key) || cards.contains($0.key) }
         props["kind"] = ["type": "string", "enum": ["answer"] + cards] as JSON
@@ -292,6 +294,7 @@ enum Assistant {
     - How it eats changes the grams, never the calories per 100 g: light, fluffy, airy, whipped or mousse-like means less weight for the size you see (about 0.3 to 0.5 g per cm³, where most food is 0.8 to 1.0); dense, rich, fudgy or heavy means more (0.9 to 1.1). Use it in the very first estimate.
     - Food in pieces (a box of bites, dumplings, nuggets, sushi, cookies): count the pieces in the photo, take how many they had (half the box of 20 is 10), size one piece, and give grams as the count times one piece, written in size as "10 × ~7.5 g". When they correct the count or a piece's size, change only that.
     - A size in a unit that can't be right for food ("pieces about 1.5 m"): work from the likely one (1.5 cm) and ask in reply "Did you mean 1.5 cm?", never take it silently.
+    - For a recipe, never put calories or macros in reply (per portion, for the batch, or what a change adds or takes off): the card adds up the checked ingredients and shows them (a reply said "roughly 453 kcal" a portion over a card showing 551). Say what changed in words. A change to a recipe you just gave (take out, swap, add, less of something, the salad on its own) is kind=recipe again with every ingredient, never only a list in reply.
     - For an estimate, never put calories, protein or other totals in reply: the app checks every part against the food tables and the card shows the checked numbers (a reply saying 1,140 kcal sat over a card showing 1,004).
     - Side sauces and condiments (hoisin, sriracha, chilli sauce, soy, ketchup, mayo, a dressing on the side) only when they show on the food or they say they had them, never because the dish usually comes with them: leave them out and name the usual one in side_sauce, and the app offers it. A sauce that's part of the dish (a curry's sauce, ramen tare, a sauce poured over a rice bowl) is a part as usual.
     - Name each part as the food itself, with how it's cooked after a comma ("Cheese, melted", "Kabana", "Croissant, plain"), never where it sits ("melted cheese on the croissant"), so it's checked against the right food.
@@ -498,7 +501,8 @@ enum Assistant {
         // food log (the quick one misread it and ran its points together)
         let talking = turns.dropLast().last { !$0.me }.map { str($0.result?["kind"]) == "answer" } ?? false   // a typed food's card is "quick", not an answer
         let simple = !talking && isSimple(last.text, hasPhotos: !pics.isEmpty)
-        let shape = format(photos: !pics.isEmpty, text: last.text)
+        let cooking: Bool = turns.dropLast().last { !$0.me }.map { str($0.result?["kind"]) == "recipe" } ?? false
+        let shape = format(photos: !pics.isEmpty, text: last.text, cooking: cooking)
         // a takeaway or places question isn't also sent to the careful model, which was charged even when the planner's
         // card won: its decision first, up to 4 seconds (the quick check takes about 2.6). Quick logs cost next to nothing
         if let takeaway, !simple, await decision.wait(4), let t = planned(await takeaway.value) { return t }

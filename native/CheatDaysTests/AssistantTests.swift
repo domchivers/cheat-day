@@ -50,6 +50,9 @@ final class AssistantTests: XCTestCase {
         XCTAssertFalse(kinds(Assistant.format(photos: false, text: "What fits the rest of today?")).contains("lighter"))
         XCTAssertFalse(kinds(Assistant.format(photos: false, text: "A lighter version of my pasta")).contains("recipe"))
         XCTAssertTrue(kinds(Assistant.format(photos: true, text: "A recipe like this")).contains("recipe"), "a photo asking for a recipe can have one")
+        // (1 Dec: in a recipe chat, "swap" changes the recipe: the card stays)
+        XCTAssertTrue(kinds(Assistant.format(photos: false, text: "And swap spring onion for normal onion", cooking: true)).contains("recipe"), "a swap in a recipe chat lost the recipe card")
+        XCTAssertFalse(kinds(Assistant.format(photos: false, text: "And swap spring onion for normal onion", cooking: true)).contains("lighter"))
         for t in ["", "lighter", "recipe"] {
             for p in [true, false] {
                 let s = Assistant.format(photos: p, text: t)
