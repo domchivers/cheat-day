@@ -16,8 +16,11 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const HAIKU = "claude-haiku-5-5", SONNET = "claude-sonnet-5-5";
 // from the tests in tools/ai-test and the owner's side-by-side picks
 // plates: a fresh photo of a served, uneaten plate (the app decides), as well sized by Haiku as Sonnet (27 Nov)
-const MODELS: Record<string, string> = { lookup: HAIKU, menu: HAIKU, recipes: HAIKU, plans: HAIKU, labels: HAIKU, logs: HAIKU, quick: HAIKU, plates: HAIKU, chat: SONNET, photos: SONNET, careful: SONNET };
-const PRICES: Record<string, [number, number]> = { [HAIKU]: [0.10, 0.50], [SONNET]: [2, 10] };   // $ per million tokens in and out
+// chat: Haiku since 1 Dec, the owner's pick after the side-by-side (design/haiku-chat-test.html): the same recipes and
+// changes at about a twentieth of the price (0.15 US cents a message against 2 to 5)
+const MODELS: Record<string, string> = { lookup: HAIKU, menu: HAIKU, recipes: HAIKU, plans: HAIKU, labels: HAIKU, logs: HAIKU, quick: HAIKU, plates: HAIKU, chat: HAIKU, photos: SONNET, careful: SONNET };
+// $ per million tokens in and out, and what a cache read costs of the input price (Sonnet 5.5's is a twentieth)
+const PRICES: Record<string, [number, number, number]> = { [HAIKU]: [0.10, 0.50, 0.1], [SONNET]: [2, 10, 0.05] };
 
 function chosenModel(job: string): string | null {
   let extra: Record<string, string> = {};
@@ -37,17 +40,18 @@ function claudeSchema(s: any): any {
 }
 
 // the app's parts are a list of {text} and {inline_data}. A text part marked cache (the assistant's rules, the same for
-// everyone, sent first) is cached for 5 minutes: later requests read it at a tenth of the price, and a bit faster
+// everyone, sent first) is cached for an hour (1 Dec: at 5 minutes it had gone cold between most messages, and a
+// cold Sonnet message cost 6 US cents against 2.4 warm): written at twice the price, read at a tenth or less
 function claudeContent(parts: any[]): any[] {
   return parts.map((p) => p.inline_data
     ? { type: "image", source: { type: "base64", media_type: p.inline_data.mime_type, data: p.inline_data.data } }
-    : { type: "text", text: String(p.text ?? ""), ...(p.cache ? { cache_control: { type: "ephemeral" } } : {}) });
+    : { type: "text", text: String(p.text ?? ""), ...(p.cache ? { cache_control: { type: "ephemeral", ttl: "1h" } } : {}) });
 }
 
 async function askClaude(req: Request, user: { id: string; email?: string }, job: string) {
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) return json({ error: "ANTHROPIC_API_KEY secret not set" }, 503);
-  const model = chosenModel(job);
+  let model = chosenModel(job);
   if (!model) return json({ error: "Unknown job" }, 400);
   const { parts, schema, maxTokens, country } = await req.json();
   if (!Array.isArray(parts) || !parts.length || parts.length > 6) return json({ error: "Bad request" }, 400);
@@ -78,9 +82,11 @@ async function askClaude(req: Request, user: { id: string; email?: string }, job
   const free = uncapped.includes(user.id.toLowerCase()) || (!!user.email && uncapped.includes(user.email.toLowerCase()));
   // past the day's or the month's spend, the quick model (logs, label reads, about a tenth of a cent each) still works,
   // up to twice either
-  const k: number = model === HAIKU ? 2 : 1;
-  const over: boolean = dollars >= budget * k || monthDollars >= monthly * k;
-  if (!free && (count >= limit || over)) return json({ error: "daily limit" }, 429);
+  const over = (m: string): boolean => { const k: number = m === HAIKU ? 2 : 1; return dollars >= budget * k || monthDollars >= monthly * k; };
+  // (1 Dec, the owner: people will use it every day) past the allowance a careful job carries on with the quick model
+  // rather than stopping; it stops only past the quick model's own (twice the allowance) or the backstop
+  if (!free && over(model) && model !== HAIKU) model = HAIKU;
+  if (!free && (count >= limit || over(model))) return json({ error: "daily limit" }, 429);
 
   const started = Date.now();
   const client = new Anthropic({ apiKey: key, maxRetries: 1 });
@@ -89,7 +95,9 @@ async function askClaude(req: Request, user: { id: string; email?: string }, job
     // 18 s and half that at low effort, and the database corrects the numbers afterwards anyway
     const config: any = { ...(model === HAIKU ? { effort: "low" } : {}), ...(schema ? { format: { type: "json_schema", schema: claudeSchema(schema) } } : {}) };
     const r = await client.messages.create({
-      model, max_tokens: Math.min(Number(maxTokens) || 4000, 12000),
+      // (1 Dec) Haiku at least 8,000: its thinking counts too, and a protein pizza ran out at 4,000 with the recipe half
+      // written (1 run in 4 of the chat test); at its price a full 8,000 is 0.4 US cents
+      model, max_tokens: Math.min(Math.max(Number(maxTokens) || 4000, model === HAIKU ? 8000 : 0), 12000),
       messages: [{ role: "user", content: claudeContent(parts) }],
       ...(Object.keys(config).length ? { output_config: config } : {}),
       // a packaged food's label looked up on the web: two searches at most, about a cent each
@@ -101,11 +109,11 @@ async function askClaude(req: Request, user: { id: string; email?: string }, job
         user_location: { type: "approximate", country: ["AU", "GB", "US"].includes(country) ? country : "AU" } },
         { type: "web_fetch_20250910", name: "web_fetch", max_uses: 3 }] } : {}),
     } as any);
-    const [pIn, pOut] = PRICES[model], input = r.usage.input_tokens, output = r.usage.output_tokens;
+    const [pIn, pOut, pRead] = PRICES[model], input = r.usage.input_tokens, output = r.usage.output_tokens;
     const searches = (r.usage as any).server_tool_use?.web_search_requests ?? 0;
-    // cached input: written at 1.25 times the price, read at a tenth (input_tokens counts only the rest)
+    // cached input: written at twice the price (the hour's cache), read at pRead (input_tokens counts only the rest)
     const wrote = (r.usage as any).cache_creation_input_tokens ?? 0, read = (r.usage as any).cache_read_input_tokens ?? 0;
-    const cost = ((input + wrote * 1.25 + read * 0.1) * pIn + output * pOut) / 1e6 + searches * 0.01;
+    const cost = ((input + wrote * 2 + read * pRead) * pIn + output * pOut) / 1e6 + searches * 0.01;
     await admin.from("ai_usage").insert({ user_id: user.id, job, model, input_tokens: input + wrote + read, output_tokens: output, cost, ms: Date.now() - started, stop: r.stop_reason });
     const text = r.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
     if (r.stop_reason === "refusal") return json({ error: "refused" }, 422);
