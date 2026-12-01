@@ -1612,7 +1612,7 @@ struct ComposeSheet: View {
                 }
             }
             .sheet(isPresented: $attaching) { AttachPicker(start: shelf) { what = $0 } }
-            .sheet(isPresented: $choosingSong) { SongPicker { song = $0 } }
+            .fullScreenCover(isPresented: $choosingSong) { SongPicker { song = $0 } }
             .sheet(isPresented: $tagging) { TagPicker(picked: $tags) }
             .photosPicker(isPresented: $library, selection: $picked, maxSelectionCount: max(1, 10 - shots.count), selectionBehavior: .ordered, matching: shots.isEmpty ? PHPickerFilter.any(of: [.images, .videos]) : PHPickerFilter.images)
             // several picked with a video among them: made into one video first (MultiClipEditor), then edited as one
@@ -1793,7 +1793,7 @@ struct ComposeSheet: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
             .overlay(alignment: .top) {
                 if let song {
-                    Button { choosingSong = true } label: {
+                    Button { SongPicker.open($choosingSong) } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "music.note").font(.system(size: 11, weight: .bold))
                             Text(song.title).font(.footnote.weight(.bold)).lineLimit(1)
@@ -1811,7 +1811,7 @@ struct ComposeSheet: View {
             }
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    hubTool("music.note", "Audio") { choosingSong = true }
+                    hubTool("music.note", "Audio") { SongPicker.open($choosingSong) }
                     hubTool("textformat", "Text") { edit("text") }
                     hubTool("face.smiling", "Stickers") { edit("stickers") }
                     hubTool("scribble.variable", "Draw") { edit("draw") }
@@ -2126,7 +2126,7 @@ struct ComposeSheet: View {
                             .frame(width: 30, height: 30).background(Color.purple.opacity(0.18), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     }
                     .buttonStyle(.plain).accessibilityLabel(on ? "Stop the song" : "Play the song")
-                    Button { writing = false; choosingSong = true } label: {
+                    Button { writing = false; SongPicker.open($choosingSong) } label: {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(s.title).font(.body.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
                             Text("Song · tap to change").font(.footnote).foregroundStyle(.secondary)
@@ -2141,7 +2141,7 @@ struct ComposeSheet: View {
                 SongScrub(song: Binding(get: { song ?? s }, set: { song = $0 })) { SongPlayer.shared.play($0, key: "new:" + $0.id, loop: movie != nil, volume: Float(songVol)) }
                     .padding(.horizontal, 14).padding(.bottom, 12)
             } else {
-                attachRow(rowIcon("music.note", .purple), "Song") { writing = false; choosingSong = true }
+                attachRow(rowIcon("music.note", .purple), "Song") { writing = false; SongPicker.open($choosingSong) }
             }
         }
         .onDisappear { SongPlayer.shared.stop() }

@@ -396,42 +396,55 @@ final class VolumeButtons {
 }
 
 /// Choosing a song for a post, the post composer or a story (1 Dec, the owner: "music on a normal post is the old
-/// way"): the video editor's sheet (SongChooser), with its search, tabs, covers, save marks and the part that plays,
-/// in place of the plain list by mood. It grows to the full height as its list is scrolled, as the editor's does.
+/// way"): the video editor's sheet (SongChooser), with its search, tabs, covers, save marks and the part that plays.
+/// Our own panel, flush to the screen's sides and foot, as the editor's: Apple's sheet at part height floats in from
+/// them with a gap all round (1 Dec, the owner: "the gap is odd to my eye"; Start's was the same, StartPanel). It
+/// moves with the finger: up the list or the bar, it grows; down, it shrinks back, and from rest, closes. Shown in a
+/// full-screen cover with no slide of its own (SongPicker.open), the panel's the only movement.
 struct SongPicker: View {
     var pick: (Song) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var picked: Song?
     @State private var tall = false
     @State private var lift: CGFloat = 0
-    @State private var detent: PresentationDetent = SongPicker.rest
-
-    private static let rest: PresentationDetent = .fraction(0.6)
+    @State private var shown = false
+    @State private var leaving = false
 
     var body: some View {
-        SongChooser(picked: $picked, tall: $tall, lift: $lift, hearing: {}, left: {}, use: { done() }, top: AnyView(head), native: true)
-            .background(ProInk.back.ignoresSafeArea())
-            .environment(\.colorScheme, .dark)
-            .presentationDetents([Self.rest, .large], selection: $detent)
-            .presentationDragIndicator(.hidden)
-            // (scrolling the list grows the sheet first, under the finger, then scrolls it)
-            .presentationContentInteraction(.resizes)
-            .presentationBackground(ProInk.back)
-            .onChange(of: tall) { (_: Bool, on: Bool) in
-                let want: PresentationDetent = on ? .large : Self.rest
-                if detent != want { withAnimation(.snappy) { detent = want } }
+        GeometryReader { (g: GeometryProxy) in
+            let rest: CGFloat = g.size.height * 0.6
+            let most: CGFloat = g.size.height - 6
+            let high: CGFloat = min(most, max(rest, (tall ? most : rest) + lift))
+            // (down from rest it moves down, the way it'll go if it's let go)
+            let down: CGFloat = tall ? 0 : max(0, -lift)
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(shown ? 0.45 : 0).ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { leave(nil) }
+                    .accessibilityLabel("Close").accessibilityAddTraits(.isButton)
+                SongChooser(picked: $picked, tall: $tall, lift: $lift, hearing: {}, left: {}, use: { leave(picked) },
+                            top: AnyView(head), closeDown: { leave(nil) })
+                    .frame(maxWidth: .infinity)
+                    .frame(height: high, alignment: .top)
+                    .background {
+                        // down past the home indicator to the screen's foot; the screen's own corners round it there
+                        UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16, style: .continuous)
+                            .fill(ProInk.back).ignoresSafeArea(edges: .bottom)
+                    }
+                    .offset(y: shown ? down : high + g.safeAreaInsets.bottom + 40)
             }
-            .onChange(of: detent) { (_: PresentationDetent, now: PresentationDetent) in
-                let on: Bool = now == .large
-                if tall != on { tall = on }
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        }
+        .environment(\.colorScheme, .dark)
+        .presentationBackground(.clear)
+        .onAppear { withAnimation(.snappy(duration: 0.32)) { shown = true } }
     }
 
     private var head: some View {
         ZStack {
             Text("Add a song").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.white)
             HStack {
-                Button("Cancel") { SongPlayer.shared.stop(); dismiss() }
+                Button("Cancel") { leave(nil) }
                     .font(.system(size: 16)).foregroundStyle(Theme.accent).buttonStyle(.plain)
                 Spacer(minLength: 0)
             }
@@ -439,12 +452,26 @@ struct SongPicker: View {
         .padding(.horizontal, 16).frame(height: 36)
     }
 
-    private func done() {
-        guard let song = picked else { return }
-        SongShelf.use(song.id)   // For you puts it first next time, as the editor does
+    /// Slid away, then the song's put on (if one was picked) and the cover taken down with no slide of its own.
+    private func leave(_ song: Song?) {
+        guard !leaving else { return }
+        leaving = true
         SongPlayer.shared.stop()
-        pick(song)
-        dismiss()
+        withAnimation(.snappy(duration: 0.24)) { shown = false; lift = 0 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+            if let song {
+                SongShelf.use(song.id)   // For you puts it first next time, as the editor does
+                pick(song)
+            }
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { dismiss() }
+        }
+    }
+
+    /// The cover put up with no slide of its own: the panel's is the only movement (as StartPanel.present).
+    static func open(_ flag: Binding<Bool>) {
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) { flag.wrappedValue = true }
     }
 }
 

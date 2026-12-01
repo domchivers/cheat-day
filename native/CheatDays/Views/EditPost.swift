@@ -92,7 +92,7 @@ struct EditPostSheet: View {
             .onDisappear { SongPlayer.shared.stop() }
             .task { await fetchVideo() }
             .sheet(isPresented: $attaching) { AttachPicker(start: shelf) { what = $0; whatChanged = true } }
-            .sheet(isPresented: $choosingSong) { SongPicker { song = $0 } }
+            .fullScreenCover(isPresented: $choosingSong) { SongPicker { song = $0 } }
             .sheet(isPresented: $tagging) { TagPicker(picked: $tags) }
             .onChange(of: choosingCover || cutting || editing != nil || tagging || attaching) { _, away in
                 if away { SongPlayer.shared.stop() }
@@ -272,7 +272,7 @@ struct EditPostSheet: View {
                         Text("Song").font(.footnote).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
-                    Button("Change") { SongPlayer.shared.stop(); typing = false; choosingSong = true }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent).buttonStyle(.plain)
+                    Button("Change") { SongPlayer.shared.stop(); typing = false; SongPicker.open($choosingSong) }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent).buttonStyle(.plain)
                     Button("Remove") { SongPlayer.shared.stop(); withAnimation(.snappy) { song = nil } }.font(.subheadline).foregroundStyle(.secondary).buttonStyle(.plain).padding(.leading, 6)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 11)
@@ -280,7 +280,7 @@ struct EditPostSheet: View {
                 SongScrub(song: Binding(get: { song ?? s }, set: { song = $0 })) { SongPlayer.shared.play($0, key: "edit:" + $0.id, loop: isVideo, volume: Float(songVol)) }
                     .padding(.horizontal, 14).padding(.bottom, 12)
             } else {
-                row("music.note", "Add a song") { typing = false; choosingSong = true }
+                row("music.note", "Add a song") { typing = false; SongPicker.open($choosingSong) }
             }
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))

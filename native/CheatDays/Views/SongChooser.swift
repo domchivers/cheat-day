@@ -20,6 +20,8 @@ struct SongChooser: View {
     /// A sheet of its own (a post, the composer, a story): the system sheet grows and shrinks with the finger, as the
     /// list scrolls or the bar's dragged, so none of this one's own moving (1 Dec, the owner: "a delay then it moves").
     var native: Bool = false
+    /// A panel of its own (SongPicker): pulled down from rest, it closes (1 Dec).
+    var closeDown: (() -> Void)? = nil
     @State private var words = ""
     @State private var tab = SongSearch.forYou
     @State private var saved: [String] = SongShelf.saved
@@ -64,6 +66,7 @@ struct SongChooser: View {
 
     /// A finger let go: far enough (or flicked) one way, it goes that way; otherwise back as it was.
     private func settle(_ up: CGFloat) {
+        if !tall, up < -120, let closeDown { closeDown(); return }
         let on: Bool = tall ? up > -80 : up > 50
         if on && !tall { grewAt = Date() }
         withAnimation(.snappy) { tall = on; lift = 0 }
@@ -75,7 +78,8 @@ struct SongChooser: View {
         DragGesture(minimumDistance: 6, coordinateSpace: .global)
             .onChanged { (v: DragGesture.Value) in
                 guard !tall, abs(v.translation.height) > abs(v.translation.width) else { return }
-                lift = max(0, -v.translation.height)
+                // (a panel of its own moves down with the finger too, to close)
+                lift = closeDown == nil ? max(0, -v.translation.height) : -v.translation.height
                 movedAt = Date()
             }
             .onEnded { (v: DragGesture.Value) in

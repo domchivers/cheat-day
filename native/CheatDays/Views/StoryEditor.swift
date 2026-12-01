@@ -331,7 +331,7 @@ struct StoryEditor: View {
         .task { await prepare() }
         // The song starts once the list of songs has really gone. Started half a second after the pick, as it was,
         // the list could still be on its way out, and its going stops whatever is playing: the new song with it.
-        .sheet(isPresented: $choosingSong, onDismiss: {
+        .fullScreenCover(isPresented: $choosingSong, onDismiss: {
             let fresh = justPicked; justPicked = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                 guard let s = song else { return }
@@ -775,7 +775,7 @@ struct StoryEditor: View {
                 else { Text("The video's own sound is off (Sound, in the tools).").font(.caption).opacity(0.6) }
             }
             HStack(spacing: 8) {
-                Button { withAnimation(.snappy(duration: 0.22)) { mixing = false }; choosingSong = true } label: {
+                Button { withAnimation(.snappy(duration: 0.22)) { mixing = false }; SongPicker.open($choosingSong) } label: {
                     Label(song == nil ? "Add a song" : "Change song", systemImage: song == nil ? "plus" : "arrow.triangle.2.circlepath").font(.footnote.weight(.bold))
                         .padding(.horizontal, 13).frame(height: 34).background(.white.opacity(0.16), in: Capsule())
                 }
@@ -803,7 +803,7 @@ struct StoryEditor: View {
     private var toolbar: some View {
         VStack(alignment: .trailing, spacing: 9) {
             Group {
-                if !forPost || postSong != nil { tool("music.note", "Audio", "Audio") { if postSong != nil || song != nil { withAnimation(.snappy(duration: 0.22)) { mixing = true } } else { choosingSong = true } } }
+                if !forPost || postSong != nil { tool("music.note", "Audio", "Audio") { if postSong != nil || song != nil { withAnimation(.snappy(duration: 0.22)) { mixing = true } } else { SongPicker.open($choosingSong) } } }
                 tool("textformat", "Text", "Text") { newText() }
                 // more photos onto this one, to move, size and turn like any sticker: several in one picture
                 tool("photo.badge.plus", "Add", "Add photos") { addingPhotos = true }
@@ -880,7 +880,7 @@ struct StoryEditor: View {
                 if let song {
                     // the song, named at the top: tap its name for another (a post's video: for its volumes too), the x to take it off
                     HStack(spacing: 6) {
-                        Button { if postSong != nil || song != nil { withAnimation(.snappy(duration: 0.22)) { mixing = true } } else { choosingSong = true } } label: {
+                        Button { if postSong != nil || song != nil { withAnimation(.snappy(duration: 0.22)) { mixing = true } } else { SongPicker.open($choosingSong) } } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "music.note").font(.system(size: 11, weight: .bold))
                                 Text(song.title).font(.footnote.weight(.bold)).lineLimit(1)
