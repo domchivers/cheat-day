@@ -1,7 +1,8 @@
 // Cheat Days AI relay: lets signed-in users call Claude (and, for older versions of the apps, Gemini) with keys that only live here as secrets.
 // Deploy: Supabase dashboard -> Edge Functions -> Deploy a new function -> name it "ai", paste this, Deploy.
 // Secrets: ANTHROPIC_API_KEY for Claude, GEMINI_API_KEY for Gemini. Optional: AI_MODELS, like {"recipes":"claude-sonnet-5-5"}, changes a job's model
-// without a new build; AI_DAILY_CALLS changes the limit per person. Needs the table in supabase/ai_usage.sql.
+// without a new build; AI_DAILY_CALLS changes the limit per person; AI_UNCAPPED (emails or user ids, commas) has no limit.
+// Needs the table in supabase/ai_usage.sql.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 
@@ -43,7 +44,7 @@ function claudeContent(parts: any[]): any[] {
     : { type: "text", text: String(p.text ?? ""), ...(p.cache ? { cache_control: { type: "ephemeral" } } : {}) });
 }
 
-async function askClaude(req: Request, user: { id: string }, job: string) {
+async function askClaude(req: Request, user: { id: string; email?: string }, job: string) {
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) return json({ error: "ANTHROPIC_API_KEY secret not set" }, 503);
   const model = chosenModel(job);
@@ -57,7 +58,11 @@ async function askClaude(req: Request, user: { id: string }, job: string) {
   const since = new Date(Date.now() - 86400000).toISOString();
   const { count, error: countError } = await admin.from("ai_usage").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("at", since);
   if (countError) return json({ error: "Usage table not ready" }, 503);
-  if ((count ?? 0) >= limit) return json({ error: "daily limit" }, 429);
+  // (1 Dec) the owner's own accounts aren't capped: secret AI_UNCAPPED, their sign-in emails or user ids separated by
+  // commas, kept out of this public file (as TRUSTED_POSTERS in moderate). Their calls are still counted and costed.
+  const uncapped = (Deno.env.get("AI_UNCAPPED") || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
+  const free = uncapped.includes(user.id.toLowerCase()) || (!!user.email && uncapped.includes(user.email.toLowerCase()));
+  if (!free && (count ?? 0) >= limit) return json({ error: "daily limit" }, 429);
 
   const started = Date.now();
   const client = new Anthropic({ apiKey: key, maxRetries: 1 });
