@@ -409,11 +409,13 @@ struct SongPicker: View {
     private static let rest: PresentationDetent = .fraction(0.6)
 
     var body: some View {
-        SongChooser(picked: $picked, tall: $tall, lift: $lift, hearing: {}, left: {}, use: { done() }, top: AnyView(head))
+        SongChooser(picked: $picked, tall: $tall, lift: $lift, hearing: {}, left: {}, use: { done() }, top: AnyView(head), native: true)
             .background(ProInk.back.ignoresSafeArea())
             .environment(\.colorScheme, .dark)
             .presentationDetents([Self.rest, .large], selection: $detent)
             .presentationDragIndicator(.hidden)
+            // (scrolling the list grows the sheet first, under the finger, then scrolls it)
+            .presentationContentInteraction(.resizes)
             .presentationBackground(ProInk.back)
             .onChange(of: tall) { (_: Bool, on: Bool) in
                 let want: PresentationDetent = on ? .large : Self.rest

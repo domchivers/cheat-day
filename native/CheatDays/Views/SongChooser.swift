@@ -17,6 +17,9 @@ struct SongChooser: View {
     let use: () -> Void
     /// What sits under the grab bar, over the search (1 Dec: Cancel and the title, as a sheet of its own on a post).
     var top: AnyView? = nil
+    /// A sheet of its own (a post, the composer, a story): the system sheet grows and shrinks with the finger, as the
+    /// list scrolls or the bar's dragged, so none of this one's own moving (1 Dec, the owner: "a delay then it moves").
+    var native: Bool = false
     @State private var words = ""
     @State private var tab = SongSearch.forYou
     @State private var saved: [String] = SongShelf.saved
@@ -46,7 +49,7 @@ struct SongChooser: View {
             // (in the screen's space: in its own, the bar moved with the sheet under the finger and it shook, 1 Dec)
             .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
                 .onChanged { (v: DragGesture.Value) in lift = -v.translation.height; movedAt = Date() }
-                .onEnded { (v: DragGesture.Value) in settle(-v.predictedEndTranslation.height) })
+                .onEnded { (v: DragGesture.Value) in settle(-v.predictedEndTranslation.height) }, including: native ? .subviews : .all)
             .onTapGesture { grow(!tall) }
             .accessibilityElement()
             .accessibilityLabel(tall ? "Show less" : "Show more songs")
@@ -84,7 +87,7 @@ struct SongChooser: View {
     /// The list moved: scrolled along, the sheet grows; pulled down past its top, it comes back down.
     private func scrolled(_ y: CGFloat) {
         // (only the pull down, and not in the moment it grows: 30 Nov it dropped back just after growing)
-        guard tall, y > 60, Date().timeIntervalSince(grewAt) > 0.6 else { return }
+        guard !native, tall, y > 60, Date().timeIntervalSince(grewAt) > 0.6 else { return }
         grow(false)
     }
 
@@ -147,8 +150,8 @@ struct SongChooser: View {
         }
         .coordinateSpace(name: "songList")
         // at rest the sheet moves, not the list; grown, the list scrolls
-        .scrollDisabled(!tall)
-        .simultaneousGesture(lifting)
+        .scrollDisabled(!tall && !native)
+        .simultaneousGesture(lifting, including: native ? .subviews : .all)
         // a gap under the tabs, so the first title never sits against them
         .contentMargins(.top, 8, for: .scrollContent)
         // songs going up under the tabs fade out there, not cut off in a line (30 Nov)
