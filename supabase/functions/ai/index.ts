@@ -1,7 +1,7 @@
 // Cheat Days AI relay: lets signed-in users call Claude (and, for older versions of the apps, Gemini) with keys that only live here as secrets.
 // Deploy: Supabase dashboard -> Edge Functions -> Deploy a new function -> name it "ai", paste this, Deploy.
 // Secrets: ANTHROPIC_API_KEY for Claude, GEMINI_API_KEY for Gemini. Optional: AI_MODELS, like {"recipes":"claude-sonnet-5-5"}, changes a job's model
-// without a new build; AI_DAILY_CALLS changes the limit per person; AI_UNCAPPED (emails or user ids, commas) has no limit.
+// without a new build; AI_DAILY_USD is the day's spend per person (default 0.30), AI_DAILY_CALLS a backstop on calls; AI_UNCAPPED (emails or user ids, commas) has no limit.
 // Needs the table in supabase/ai_usage.sql.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
@@ -54,15 +54,23 @@ async function askClaude(req: Request, user: { id: string; email?: string }, job
 
   // nobody can run up the bill: a limit per person per day, counted in the service-only table
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const limit = Number(Deno.env.get("AI_DAILY_CALLS")) || 200;
+  // (1 Dec) by what it costs, not how many calls: 29 quick checks cost under a cent and filled most of a 50-call day,
+  // while 6 chat messages cost 37 US cents. AI_DAILY_USD is the day's spend per person (default 0.30, about 5 chat
+  // messages or photos and any number of quick logs); AI_DAILY_CALLS stays as a backstop against a runaway loop.
+  const limit = Number(Deno.env.get("AI_DAILY_CALLS")) || 300;
+  const budget = Number(Deno.env.get("AI_DAILY_USD")) || 0.30;
   const since = new Date(Date.now() - 86400000).toISOString();
-  const { count, error: countError } = await admin.from("ai_usage").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("at", since);
+  const { data: spent, error: countError } = await admin.from("ai_usage").select("cost").eq("user_id", user.id).gte("at", since).limit(5000);
   if (countError) return json({ error: "Usage table not ready" }, 503);
+  const count = spent?.length ?? 0;
+  const dollars = (spent ?? []).reduce((t: number, r: any) => t + (Number(r.cost) || 0), 0);
   // (1 Dec) the owner's own accounts aren't capped: secret AI_UNCAPPED, their sign-in emails or user ids separated by
   // commas, kept out of this public file (as TRUSTED_POSTERS in moderate). Their calls are still counted and costed.
   const uncapped = (Deno.env.get("AI_UNCAPPED") || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
   const free = uncapped.includes(user.id.toLowerCase()) || (!!user.email && uncapped.includes(user.email.toLowerCase()));
-  if (!free && (count ?? 0) >= limit) return json({ error: "daily limit" }, 429);
+  // past the day's spend, the quick model (logs, label reads, about a tenth of a cent each) still works up to twice it
+  const over: boolean = dollars >= (model === HAIKU ? budget * 2 : budget);
+  if (!free && (count >= limit || over)) return json({ error: "daily limit" }, 429);
 
   const started = Date.now();
   const client = new Anthropic({ apiKey: key, maxRetries: 1 });
