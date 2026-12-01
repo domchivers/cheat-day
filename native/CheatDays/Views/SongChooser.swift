@@ -29,6 +29,10 @@ struct SongChooser: View {
     @State private var grewAt = Date.distantPast
     /// When a finger last moved the sheet: a song under it isn't picked by that same touch (1 Dec).
     @State private var movedAt = Date.distantPast
+    /// Grown: a finger on the list, how far it's pulled down past its top, and the list's height (1 Dec).
+    @State private var holding = false
+    @State private var over: CGFloat = 0
+    @State private var listHigh: CGFloat = 400
 
     private var player: SongPlayer { SongPlayer.shared }
 
@@ -90,9 +94,30 @@ struct SongChooser: View {
 
     /// The list moved: scrolled along, the sheet grows; pulled down past its top, it comes back down.
     private func scrolled(_ y: CGFloat) {
+        // (iOS 18 on, the sheet comes with the finger instead: pulled)
+        if #available(iOS 18.0, *) { return }
         // (only the pull down, and not in the moment it grows: 30 Nov it dropped back just after growing)
         guard !native, tall, y > 60, Date().timeIntervalSince(grewAt) > 0.6 else { return }
         grow(false)
+    }
+
+    /// Grown, the list pulled down past its top: the sheet comes down with the finger, the list held still in it.
+    /// How far the finger's gone is worked back from the list's stretch (a scroll view's: stretch = (1 - 1 / (finger
+    /// * 0.55 / height + 1)) * height).
+    private func pulled(_ o: CGFloat) {
+        over = o
+        guard !native, tall, holding, Date().timeIntervalSince(grewAt) > 0.6 else { return }
+        let h: CGFloat = max(100, listHigh)
+        let s: CGFloat = min(o, h * 0.95)
+        lift = -(s * h / (0.55 * (h - s)))
+        movedAt = Date()
+    }
+
+    /// A finger on the list or off it: let go pulled down, the sheet goes down if it's far enough, back up if not.
+    private func touching(_ on: Bool) {
+        holding = on
+        guard !on, tall, lift < 0, !native else { return }
+        settle(lift)
     }
 
     private var search: some View {
@@ -150,9 +175,13 @@ struct SongChooser: View {
                 if found.isEmpty { ProHint(words: empty).frame(height: 44) }
                 ForEach(found, id: \.id) { (song: Song) in row(song) }
             }
+            // pulled down past its top while grown, the list stays put in the sheet as the sheet comes down (1 Dec)
+            .offset(y: tall && holding && !native ? -over : 0)
             .padding(.horizontal, 16)
         }
         .coordinateSpace(name: "songList")
+        .modifier(ScrollPull(pulled: { (o: CGFloat) in pulled(o) }, touching: { (on: Bool) in touching(on) }))
+        .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.height } action: { (h: CGFloat) in listHigh = h }
         // at rest the sheet moves, not the list; grown, the list scrolls
         .scrollDisabled(!tall && !native)
         .simultaneousGesture(lifting, including: native ? .subviews : .all)
@@ -379,5 +408,23 @@ private struct PartWindow: View {
         guard from != nil else { return }
         from = nil
         ended()
+    }
+}
+
+/// A list's pull past its top and whether a finger's on it, from the scroll view itself (iOS 18; before, nothing).
+private struct ScrollPull: ViewModifier {
+    let pulled: (CGFloat) -> Void
+    let touching: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollGeometryChange(for: CGFloat.self) { (g: ScrollGeometry) -> CGFloat in
+                    max(0, -(g.contentOffset.y + g.contentInsets.top))
+                } action: { (_: CGFloat, o: CGFloat) in pulled(o) }
+                .onScrollPhaseChange { (_: ScrollPhase, now: ScrollPhase) in touching(now == .interacting) }
+        } else {
+            content
+        }
     }
 }
