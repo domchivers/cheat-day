@@ -154,13 +154,9 @@ struct SongChooser: View {
         .simultaneousGesture(lifting, including: native ? .subviews : .all)
         // a gap under the tabs, so the first title never sits against them
         .contentMargins(.top, 8, for: .scrollContent)
-        // songs going up under the tabs fade out there, not cut off in a line (30 Nov)
-        .mask(alignment: .top) {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [Color.black.opacity(0), Color.black], startPoint: .top, endPoint: .bottom).frame(height: 34)
-                Color.black
-            }
-        }
+        // songs going up stop a little under the tabs, a plain gap (1 Dec, the owner, for the fade of 30 Nov)
+        .clipped()
+        .padding(.top, 6)
         // the bar for the one picked sits over the foot of the list, and the list scrolls clear of it
         .safeAreaInset(edge: .bottom, spacing: 0) { nowBar }
     }

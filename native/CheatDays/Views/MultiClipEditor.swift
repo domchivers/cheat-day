@@ -232,8 +232,8 @@ struct MultiClipEditor: View {
                                 .padding(.horizontal, 20).padding(.top, 8).transition(.opacity)
                         }
                     }
-                    // (the video and all that's over it, scaled as one)
-                    .modifier(MadeRoom(rise: songsRise))
+                    // (the songs sheet grown over it: the video dimmed, never resized, 1 Dec)
+                    .overlay { Color.black.opacity(songsDim).allowsHitTesting(false) }
                 if !full {
                     bottom
                         // (kept on a view of its own, apart from the Add picker)
@@ -881,17 +881,24 @@ struct MultiClipEditor: View {
     }
 
     /// The songs sheet: a little taller than the others for its search, and most of the screen once its list is
-    /// scrolled (30 Nov, the owner: "the window can be bigger once you scroll"), the video small above.
-    private var songsHeight: CGFloat { songsTall ? songsMost : 330 }
+    /// scrolled (30 Nov, the owner: "the window can be bigger once you scroll"). Laid out at 330 always: grown, it's
+    /// drawn up over the video, which keeps its size (1 Dec, the owner: "maybe the video doesnt need to shrink").
+    private var songsHeight: CGFloat { 330 }
 
     private var songsMost: CGFloat { min(560, UIScreen.main.bounds.height * 0.6) }
 
-    /// While a finger moves the songs sheet (30 Nov: with it from the first swipe), how much taller or shorter it's
-    /// drawn than it's laid out; the video's picture scaled to match, its view not resized till it's let go (1 Dec).
+    /// How far the songs sheet is drawn up over the video: all the way grown, and with the finger while it moves it
+    /// (30 Nov: from the first swipe).
     private var songsRise: CGFloat {
         guard panel == .songs else { return 0 }
         let span: CGFloat = songsMost - 330
-        return songsTall ? min(0, max(-span, songsLift)) : max(0, min(span, songsLift))
+        return max(0, min(span, (songsTall ? span : 0) + songsLift))
+    }
+
+    /// The video dimmed under the songs sheet as far as it's grown over it.
+    private var songsDim: Double {
+        let span: CGFloat = songsMost - 330
+        return span > 0 ? Double(0.45 * songsRise / span) : 0
     }
 
     private func panelDone(_ open: Panel) {
