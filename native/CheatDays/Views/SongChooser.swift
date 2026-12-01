@@ -15,6 +15,8 @@ struct SongChooser: View {
     let left: () -> Void
     /// The bar's arrow: put the picked song on the video (as the sheet's tick does).
     let use: () -> Void
+    /// What sits under the grab bar, over the search (1 Dec: Cancel and the title, as a sheet of its own on a post).
+    var top: AnyView? = nil
     @State private var words = ""
     @State private var tab = SongSearch.forYou
     @State private var saved: [String] = SongShelf.saved
@@ -28,6 +30,7 @@ struct SongChooser: View {
     var body: some View {
         VStack(spacing: 0) {
             grabBar
+            if let top { top }
             search
             tabs
             list

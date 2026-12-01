@@ -395,40 +395,54 @@ final class VolumeButtons {
     }
 }
 
-/// The songs by mood: play one to hear it, Add to put it on the post.
+/// Choosing a song for a post, the post composer or a story (1 Dec, the owner: "music on a normal post is the old
+/// way"): the video editor's sheet (SongChooser), with its search, tabs, covers, save marks and the part that plays,
+/// in place of the plain list by mood. It grows to the full height as its list is scrolled, as the editor's does.
 struct SongPicker: View {
     var pick: (Song) -> Void
     @Environment(\.dismiss) private var dismiss
-    private var player: SongPlayer { SongPlayer.shared }
+    @State private var picked: Song?
+    @State private var tall = false
+    @State private var lift: CGFloat = 0
+    @State private var detent: PresentationDetent = SongPicker.rest
+
+    private static let rest: PresentationDetent = .fraction(0.6)
 
     var body: some View {
-        NavigationStack {
-            List {
-                ForEach(Music.moods, id: \.self) { mood in
-                    Section(mood) {
-                        ForEach(Music.all.filter { $0.mood == mood }) { s in
-                            let on = player.playing == "pick:" + s.id
-                            HStack(spacing: 12) {
-                                Button { player.toggle(s, key: "pick:" + s.id) } label: {
-                                    Image(systemName: on ? "pause.fill" : "play.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
-                                        .frame(width: 36, height: 36).background(Color(.tertiarySystemFill), in: Circle())
-                                }
-                                .buttonStyle(.borderless).accessibilityLabel(on ? "Stop \(s.title)" : "Play \(s.title)")
-                                Text(s.title).font(.body.weight(.semibold)).lineLimit(1)
-                                Spacer(minLength: 0)
-                                Button("Add") { player.stop(); pick(s); dismiss() }.font(.subheadline.weight(.bold)).buttonStyle(.borderless)
-                                    .accessibilityLabel("Add \(s.title)")
-                            }
-                        }
-                    }
-                }
-                Section { } footer: { Text("Free-to-use music released as public domain (CC0), from FreePD, HoliznaCC0 and OpenGameArt. About 30 seconds of each plays on a post.") }
+        SongChooser(picked: $picked, tall: $tall, lift: $lift, hearing: {}, left: {}, use: { done() }, top: AnyView(head))
+            .background(ProInk.back.ignoresSafeArea())
+            .environment(\.colorScheme, .dark)
+            .presentationDetents([Self.rest, .large], selection: $detent)
+            .presentationDragIndicator(.hidden)
+            .presentationBackground(ProInk.back)
+            .onChange(of: tall) { (_: Bool, on: Bool) in
+                let want: PresentationDetent = on ? .large : Self.rest
+                if detent != want { withAnimation(.snappy) { detent = want } }
             }
-            .navigationTitle("Add a song")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { player.stop(); dismiss() } } }
-            .onDisappear { player.stop() }
+            .onChange(of: detent) { (_: PresentationDetent, now: PresentationDetent) in
+                let on: Bool = now == .large
+                if tall != on { tall = on }
+            }
+    }
+
+    private var head: some View {
+        ZStack {
+            Text("Add a song").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.white)
+            HStack {
+                Button("Cancel") { SongPlayer.shared.stop(); dismiss() }
+                    .font(.system(size: 16)).foregroundStyle(Theme.accent).buttonStyle(.plain)
+                Spacer(minLength: 0)
+            }
         }
+        .padding(.horizontal, 16).frame(height: 36)
+    }
+
+    private func done() {
+        guard let song = picked else { return }
+        SongShelf.use(song.id)   // For you puts it first next time, as the editor does
+        SongPlayer.shared.stop()
+        pick(song)
+        dismiss()
     }
 }
 
