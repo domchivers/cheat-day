@@ -485,7 +485,11 @@ enum Assistant {
                     line += " [a backup model made that card and its sizes and calories can be far off: size and count every part afresh now, keeping only which dishes they are and the share they say]"
                 }
             }
-            if let r = t.result, let rc = r["recipe"] as? JSON { line += " [recipe \(str(rc["name"])): \(CheatDays.list(rc["ingredients"]).map { "\(str($0["name"])) \(Int(num($0["grams"]) ?? 0)) g" }.joined(separator: ", "))]" }
+            // (what's been taken out on the card isn't in it any more; serves as many as the card says now)
+            if let r = t.result, let rc = r["recipe"] as? JSON {
+                let inIt = CheatDays.list(rc["ingredients"]).filter { $0["removed"] as? Bool != true }
+                line += " [recipe \(str(rc["name"])), serves \(Int(num(rc["portions"]) ?? 1)): \(inIt.map { "\(str($0["name"])) \(Int(num($0["grams"]) ?? 0)) g" }.joined(separator: ", "))]"
+            }
             return line
         }.joined(separator: "\n")
         // photos come along from the last message that had some, when this one has none

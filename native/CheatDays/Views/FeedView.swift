@@ -2340,7 +2340,7 @@ struct PostRecipeSheet: View {
                     let steps = m["steps"] as? [String] ?? []
                     if !steps.isEmpty { Section("Method") { ForEach(steps.indices, id: \.self) { i in Text("\(i + 1). \(steps[i])").font(.subheadline) } } }
                     Section {
-                        Button(saved ? "Saved to your meals" : "Save to my meals") { store.perform(["type": "saveMeal", "meal": copy(m)]); saved = true }.disabled(saved)
+                        Button(saved ? "Saved to your recipes" : "Save to my recipes") { store.perform(["type": "saveMeal", "meal": copy(m)]); saved = true }.disabled(saved)
                         Button("Have a portion today") { let c = copy(m); store.add(store.mealBasis(c), kcal: num(post["kcal"]) ?? 0, meal: Meals.now); dismiss() }
                     }
                 } else if kind == "workout" {

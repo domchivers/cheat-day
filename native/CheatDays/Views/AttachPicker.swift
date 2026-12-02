@@ -50,7 +50,7 @@ struct AttachPicker: View {
                 let items = recentFoods, meals = savedMeals, wos = recentWorkouts
                 if search.isEmpty {
                     Picker("Show", selection: $shelf) {
-                        Text("Foods").tag(0); Text("Meals").tag(1); Text("Workouts").tag(2)
+                        Text("Foods").tag(0); Text("Recipes").tag(1); Text("Workouts").tag(2)
                     }
                     .pickerStyle(.segmented).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 }

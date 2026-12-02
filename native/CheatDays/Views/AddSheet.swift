@@ -52,7 +52,7 @@ struct AddSheet: View {
                         // this sheet dropping, half a second of Today, then the assistant rising looked broken); typing
                         // goes through the chat, with "Type the numbers in" still under a search that finds nothing
                         way("sparkles", "Ask") { chatting = true }
-                        way("book.closed.fill", "Meals") { meals = true }
+                        way("book.closed.fill", "Recipes") { meals = true }
                     }
                     .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
@@ -72,7 +72,7 @@ struct AddSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .navigationDestination(for: EditTarget.self) { t in AmountView(target: t) { dismiss() } }
             .navigationDestination(isPresented: $typing) { ManualEntry(meal: meal) { dismiss() } }
-            .navigationDestination(isPresented: $meals) { MealsView() }
+            .navigationDestination(isPresented: $meals) { RecipesView() }
             .sheet(isPresented: $chatting) { AssistantView(meal: meal) }
             .sheet(isPresented: $photo) {
                 PhotoSheet(meal: meal, onAdded: { photo = false; dismiss() }, onFlow: { f in photo = false; onFlow(f) })
@@ -103,7 +103,7 @@ struct AddSheet: View {
             Section {
                 ForEach(saved) { row($0) }
             } header: {
-                HStack { Text("Your meals and recipes"); Spacer(); Button("See all") { meals = true }.font(.caption.weight(.bold)).textCase(nil) }
+                HStack { Text("Your recipes"); Spacer(); Button("See all") { meals = true }.font(.caption.weight(.bold)).textCase(nil) }
             }
         }
         if !rest.isEmpty {

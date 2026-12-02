@@ -85,6 +85,8 @@ struct PantryItem: Codable, Identifiable, Hashable {
 struct PantryScanSheet: View {
     enum Mode: String, Identifiable { case barcode, photo; var id: String { rawValue } }
     let mode: Mode
+    /// Swapping an ingredient (2 Dec): the scanner as it is, with one banner at the top saying what for.
+    var swapping: (into: String, what: String)? = nil
     let onItems: ([PantryItem]) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var found: [PantryItem] = []
@@ -128,6 +130,18 @@ struct PantryScanSheet: View {
                 BarcodeScanner { code in Task { await look(code) } }.ignoresSafeArea(edges: .bottom)
                 Text("Point at the barcode on the pack").font(.subheadline.weight(.bold)).padding(.horizontal, 16).padding(.vertical, 10)
                     .background(.ultraThinMaterial, in: Capsule()).padding(.bottom, 30)
+            }
+            .overlay(alignment: .top) {
+                if let swapping {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Swapping into \(swapping.into)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(swapping.what).font(.subheadline.weight(.bold)).lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .padding(.horizontal, 16).padding(.top, 12)
+                }
             }
         } else {
             Form {
@@ -177,7 +191,7 @@ struct PantryScanSheet: View {
             // away while a name's being typed: it would sit over the box with so little room above the keyboard
             if !found.isEmpty && naming == nil {
                 Button { onItems(found); dismiss() } label: {
-                    Text("Add \(found.count) to your cupboard").font(.headline).foregroundStyle(ready ? Theme.onAccent : Theme.heroLabel)
+                    Text(swapping != nil ? "Swap it in" : "Add \(found.count) to your cupboard").font(.headline).foregroundStyle(ready ? Theme.onAccent : Theme.heroLabel)
                         .frame(maxWidth: .infinity).frame(height: 50)
                         .background(ready ? Theme.accent : Theme.hero, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }

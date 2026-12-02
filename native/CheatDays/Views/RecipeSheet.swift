@@ -462,8 +462,8 @@ struct RecipeSheet: View {
                 var m: JSON = ["id": uid(), "name": name(r), "portions": portions, "items": items, "steps": steps, "saved": true, "updatedAt": ISO.now()]
                 if let weighed { m["cookedGrams"] = weighed }   // weighed once: leftovers weigh against the cooked pot
                 store.perform(["type": "saveMeal", "meal": m])
-                flash("Saved to your meals")
-            } label: { Text("Save to my meals").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6) }
+                flash("Saved to your recipes")
+            } label: { Text("Save to my recipes").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6) }
             .buttonStyle(.bordered)
             if let done { Label(done, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent) }
         }

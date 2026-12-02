@@ -405,7 +405,7 @@ struct TodayView: View {
             Spacer(minLength: 6)
             if recipe != nil {
                 Menu {
-                    Button { withAnimation { Inbox.shared.save(x) }; note("Saved to your meals") } label: { Label("Save to my meals", systemImage: "book.closed") }
+                    Button { withAnimation { Inbox.shared.save(x) }; note("Saved to your recipes") } label: { Label("Save to my recipes", systemImage: "book.closed") }
                     Button { withAnimation { Inbox.shared.add(x) } } label: { Label("Have a portion today", systemImage: "plus.circle") }
                 } label: { Text("Save").font(.subheadline.weight(.bold)).padding(.horizontal, 12).padding(.vertical, 6).background(Theme.accent, in: Capsule()).foregroundStyle(Theme.onAccent) }
             } else {
@@ -787,7 +787,7 @@ struct TodayView: View {
         let name = name.trimmingCharacters(in: .whitespaces)
         store.perform(["type": "saveMeal", "meal": ["id": uid(), "name": name.isEmpty ? "My \(meal.lowercased())" : name, "portions": 1,
                                                      "items": its, "saved": true, "updatedAt": ISO.now()] as JSON])
-        note("Saved: find it in Add, under your meals")
+        note("Saved: find it in Add, under your recipes")
     }
 
     private func tap(_ item: JSON, meal: String) {

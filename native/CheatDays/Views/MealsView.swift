@@ -65,7 +65,7 @@ struct MealsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Theme.bg)
-        .navigationTitle("Your meals")
+        .navigationTitle("Your recipes")
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) {
             if let added {

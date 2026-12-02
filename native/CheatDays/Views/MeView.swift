@@ -91,7 +91,7 @@ struct ProgressDashboard: View {
         var items: [(icon: String, title: String, hint: String, to: AnyView)] = [
             ("🎯", "Plan", "Budget and cheat day", AnyView(BudgetView())),
             ("📈", "Body", "Weigh-ins and scale", AnyView(BodyView())),
-            ("📖", "Meals", meals == 0 ? "Recipes you save" : "\(meals) saved", AnyView(MealsView())),
+            ("📖", "Recipes", meals == 0 ? "Yours and the book" : "\(meals) saved, and the book", AnyView(RecipesView())),
             ("🥗", "Food habits", store.habitItems.isEmpty ? "Keep, tweak or swap" : "\(store.habitItems.filter { $0.plan != nil }.count) changes", AnyView(HabitsView())),
             ("🗓️", "History", "Past days", AnyView(HistoryView())),
             ("🏆", "Badges", "\(store.earnedBadges) of \(Badge.all.count)", AnyView(GoalsView()))

@@ -20,6 +20,10 @@ struct AssistantView: View {
     @State private var picked: [PhotosPickerItem] = []
     @State private var camera = false
     @State private var scanning = false   // a barcode, as the Add sheet scans one (21 Nov: "match what we have")
+    @State private var scanChoice = false   // a recipe on screen: swap the scanned pack into it, or log it
+    @State private var chatSwap: ChatSwapRef?   // a recipe card's ingredient, being swapped for your own food
+    @State private var chatScan: ChatSwapRef?   // or for a pack scanned there and then
+    @AppStorage("pantry.scans") private var scansJSON = "[]"
     @State private var library = false
     private var done: [UUID: String] { get { live.done } nonmutating set { live.done = newValue } }
     @State private var showChats = false
@@ -146,6 +150,34 @@ struct AssistantView: View {
                     if f.view == "scan" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { openPhotos(camera: true) } }
                 })
             }
+            // a recipe card's ⇄: your own food (the same picker as a recipe's), or a pack scanned with the usual scanner and
+            // a banner saying what it's swapping
+            .sheet(item: $chatSwap) { ref in
+                SwapPicker(original: ref.name, grams: ref.grams, portions: ref.portions, foods: PantryItem.yourFoods,
+                           cupboard: PantryItem.Saved.load(scansJSON)) { item in
+                    swapOnCard(ref, item, scanned: false); chatSwap = nil
+                } scan: { _ in
+                    chatSwap = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { chatScan = ref }
+                }
+                .presentationDetents([.medium, .large])
+            }
+            .sheet(item: $chatScan) { ref in
+                PantryScanSheet(mode: .barcode, swapping: scanBanner(ref)) { items in
+                    let names = Set(items.map { $0.name.lowercased() })
+                    scansJSON = PantryItem.Saved.save(items + PantryItem.Saved.load(scansJSON).filter { !names.contains($0.name.lowercased()) })
+                    if let first = items.first { swapOnCard(ref, first, scanned: true) }
+                }
+            }
+            .confirmationDialog("Scan a barcode", isPresented: $scanChoice, titleVisibility: .visible) {
+                Button("Log it to \(meal.lowercased())") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { scanning = true } }
+                ForEach(scanTargets, id: \.index) { s in
+                    Button("Swap for \(s.name.lowercased())") {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { chatScan = s }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("Log the pack on its own, or put it in the recipe in place of one of its ingredients.") }
             .fullScreenCover(isPresented: $camera) { CameraPicker { img in camera = false; if let img { Task { pending.append(await Self.shrunk(img)) } } }.ignoresSafeArea() }
             .fullScreenCover(item: $viewing) { PhotoViewer(photos: $0) }
             .alert("Help us make Ask better?", isPresented: $askShare) {
@@ -857,7 +889,9 @@ struct AssistantView: View {
     }
 
     private func recipeCard(_ rc: JSON, turn: UUID, meal: String) -> some View {
-        let ings = list(rc["ingredients"]), portions = max(1, num(rc["portions"]) ?? 1)
+        let all = list(rc["ingredients"]), portions = max(1, num(rc["portions"]) ?? 1)
+        // what's taken out stays on the card, greyed with Put back, but out of the numbers and of what's saved
+        let ings = all.filter { $0["removed"] as? Bool != true }
         let total = ings.reduce(0) { $0 + (num($1["kcal"]) ?? 0) }
         let p = ings.reduce(0) { $0 + (num($1["protein_g"]) ?? 0) }, c = ings.reduce(0) { $0 + (num($1["carbs_g"]) ?? 0) }, f = ings.reduce(0) { $0 + (num($1["fat_g"]) ?? 0) }
         let items: [JSON] = ings.map { i in
@@ -866,22 +900,22 @@ struct AssistantView: View {
             return it
         }
         return panel {
-            Text(str(rc["name"])).font(.headline)
+            if rc["book"] as? Bool == true {
+                // found in the recipe book on the phone (2 Dec): no AI, numbers checked once against the food tables
+                Label("From the recipe book · checked", systemImage: "checkmark.seal.fill")
+                    .font(.caption.weight(.bold)).foregroundStyle(BookStyle.green).lineLimit(1)
+                    .padding(.horizontal, 9).padding(.vertical, 4).background(BookStyle.green.opacity(0.14), in: Capsule())
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(str(rc["name"])).font(.headline).fixedSize(horizontal: false, vertical: true)
+                if !str(rc["local"]).isEmpty { Text(str(rc["local"])).font(.subheadline.weight(.semibold)).foregroundStyle(BookStyle.lilac) }
+            }
             Text("\(Fmt.one(portions)) portion\(portions == 1 ? "" : "s")\(portions == 1 ? "" : " · per portion:")").font(.caption).foregroundStyle(.secondary)
             macros(total / portions, p / portions, c / portions, f / portions)
-            // each ingredient as the foods card shows a food: its picture, its name, its numbers under it, the grams beside
-            ForEach(ings.indices, id: \.self) { i in
-                let g = ings[i]
-                HStack(spacing: 11) {
-                    FoodDot(name: str(g["name"]), size: 30)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(str(g["name"])).font(.subheadline.weight(.semibold))
-                        Text("\(Fmt.int(num(g["kcal"]) ?? 0)) kcal · P \(Int((num(g["protein_g"]) ?? 0).rounded()))g · C \(Int((num(g["carbs_g"]) ?? 0).rounded()))g · F \(Int((num(g["fat_g"]) ?? 0).rounded()))g")
-                            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 6)
-                    Text("\(Int(num(g["grams"]) ?? 0)) g").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
-                }
+            // each ingredient as the foods card shows a food: its picture, its name, its numbers under it, the grams beside,
+            // and ⇄ to scan your own pack in its place, swap in a food you log, or take it out
+            ForEach(all.indices, id: \.self) { i in
+                recipeLine(all[i], index: i, turn: turn, portions: portions)
             }
             let steps = rc["steps"] as? [String] ?? []
             if !steps.isEmpty {
@@ -920,10 +954,139 @@ struct AssistantView: View {
                 Button {
                     store.perform(["type": "saveMeal", "meal": ["id": uid(), "name": named, "portions": portions, "items": items, "steps": steps, "saved": true, "updatedAt": ISO.now()] as JSON])
                     withAnimation { done[turn, default: ""] += "|\(tag)" }
-                } label: { Label(saved ? "Saved" : "Save as a meal", systemImage: saved ? "checkmark" : "bookmark").font(.subheadline.weight(.bold)) }
+                } label: { Label(saved ? "Saved" : "Save as a recipe", systemImage: saved ? "checkmark" : "bookmark").font(.subheadline.weight(.bold)) }
                 .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small).disabled(saved)
             }
         }
+    }
+
+    /// One ingredient on a recipe card. Taken out: greyed, with Put back. Swapped: what it's instead of, and ↺.
+    private func recipeLine(_ g: JSON, index i: Int, turn: UUID, portions: Double) -> some View {
+        let out = g["removed"] as? Bool == true, from = str(g["swappedFrom"])
+        let numbers = "\(Fmt.int(num(g["kcal"]) ?? 0)) kcal · P \(Int((num(g["protein_g"]) ?? 0).rounded()))g · C \(Int((num(g["carbs_g"]) ?? 0).rounded()))g · F \(Int((num(g["fat_g"]) ?? 0).rounded()))g"
+        var under = numbers
+        if out { under = "taken out" }
+        else if !from.isEmpty { under = "instead of \(from.lowercased())" }
+        else if !str(g["note"]).isEmpty { under = str(g["note"]) }
+        else if g["added"] as? Bool == true { under = "added · " + numbers }
+        return HStack(spacing: 11) {
+            FoodDot(name: str(g["name"]), size: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 5) {
+                    Text(str(g["name"])).font(.subheadline.weight(.semibold)).strikethrough(out).lineLimit(2)
+                    if g["scanned"] as? Bool == true, !out {
+                        Text("SCANNED").font(.caption2.weight(.heavy)).foregroundStyle(Theme.bg)
+                            .padding(.horizontal, 5).padding(.vertical, 1).background(BookStyle.honey, in: RoundedRectangle(cornerRadius: 4)).fixedSize()
+                    }
+                }
+                Text(under).font(.caption).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: 6)
+            if out {
+                Button("Put back") { editRecipe(turn) { ings in if i < ings.count { ings[i]["removed"] = nil } } }
+                    .font(.footnote.weight(.bold)).foregroundStyle(Theme.accent).buttonStyle(.plain).fixedSize()
+            } else {
+                Text(pos(g["grams"]).map { "\(Int($0.rounded())) g" } ?? str(g["amount"])).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                Menu {
+                    Button { chatScan = ChatSwapRef(turn: turn, index: i, name: str(g["name"]), grams: num(g["grams"]) ?? 0, portions: portions) } label: {
+                        Label("Scan a barcode", systemImage: "barcode.viewfinder")
+                    }
+                    Button { chatSwap = ChatSwapRef(turn: turn, index: i, name: from.isEmpty ? str(g["name"]) : from, grams: num(g["grams"]) ?? 0, portions: portions) } label: {
+                        Label("Swap for my own", systemImage: "arrow.left.arrow.right")
+                    }
+                    if g["was"] is JSON {
+                        Button { editRecipe(turn) { ings in if i < ings.count, let was = ings[i]["was"] as? JSON { ings[i] = was } } } label: {
+                            Label("Back to \(from.lowercased())", systemImage: "arrow.uturn.backward")
+                        }
+                    }
+                    Button(role: .destructive) { editRecipe(turn) { ings in if i < ings.count { ings[i]["removed"] = true } } } label: { Label("Take it out", systemImage: "minus.circle") }
+                } label: {
+                    Image(systemName: "arrow.left.arrow.right").font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
+                        .frame(width: 28, height: 28).background(Theme.accent.opacity(0.14), in: Circle())
+                        .frame(width: 36, height: 36).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Change \(str(g["name"]))")
+            }
+        }
+        .opacity(out ? 0.5 : 1)
+    }
+
+    /// A change to a recipe card's ingredients, kept with the chat like every other card change.
+    private func editRecipe(_ turn: UUID, _ edit: (inout [JSON]) -> Void) {
+        guard let t = turns.firstIndex(where: { $0.id == turn }), var res = turns[t].result, var rc = res["recipe"] as? JSON else { return }
+        var ings = list(rc["ingredients"])
+        edit(&ings)
+        rc["ingredients"] = ings
+        res["recipe"] = rc
+        withAnimation(.snappy) { turns[t].result = res }
+    }
+
+    /// Your own food or scanned pack in place of a card's ingredient: same grams with its numbers per 100 g (a macro the
+    /// label didn't give keeps the recipe's), or one of your portions per portion. The original is kept, for ↺.
+    private func swapOnCard(_ ref: ChatSwapRef, _ item: PantryItem, scanned: Bool) {
+        editRecipe(ref.turn) { ings in
+            guard ref.index < ings.count else { return }
+            let g0 = ings[ref.index]
+            let original = (g0["was"] as? JSON) ?? g0
+            var x: JSON = ["name": item.name, "swappedFrom": str(original["name"]), "was": original]
+            if scanned { x["scanned"] = true }
+            if item.byPortion, let k = item.portionKcal {
+                x["kcal"] = k * ref.portions; x["protein_g"] = (item.portionP ?? 0) * ref.portions
+                x["carbs_g"] = (item.portionC ?? 0) * ref.portions; x["fat_g"] = (item.portionF ?? 0) * ref.portions
+                x["amount"] = "\(Fmt.int(ref.portions)) × \(item.portionLabel ?? "portion")"
+            } else {
+                let grams = pos(g0["grams"]) ?? 100
+                x["grams"] = grams
+                x["kcal"] = item.kcal100 * grams / 100
+                x["protein_g"] = item.p100.map { $0 * grams / 100 } ?? g0["protein_g"]
+                x["carbs_g"] = item.c100.map { $0 * grams / 100 } ?? g0["carbs_g"]
+                x["fat_g"] = item.f100.map { $0 * grams / 100 } ?? g0["fat_g"]
+            }
+            ings[ref.index] = x
+        }
+    }
+
+    /// The last recipe card in the chat, for the + menu's scan: swap a pack into it, or log it as before.
+    private var lastRecipe: (turn: UUID, recipe: JSON)? {
+        guard let t = turns.last(where: { !$0.me }), str(t.result?["kind"]) == "recipe", let rc = t.result?["recipe"] as? JSON else { return nil }
+        return (t.id, rc)
+    }
+
+    /// The scanner's banner: the dish and the ingredient being swapped.
+    private func scanBanner(_ ref: ChatSwapRef) -> (into: String, what: String) {
+        let dish = turns.first { $0.id == ref.turn }.map { str(dict($0.result?["recipe"])["name"]) } ?? ""
+        return (into: dish.isEmpty ? "the recipe" : dish, what: ref.grams > 0 ? "\(ref.name) · \(Fmt.int(ref.grams)) g" : ref.name)
+    }
+
+    /// The last recipe card's ingredients a scanned pack could take the place of (the first ten still in it).
+    private var scanTargets: [ChatSwapRef] {
+        guard let lr = lastRecipe else { return [] }
+        let portions = max(1, num(lr.recipe["portions"]) ?? 1)
+        return list(lr.recipe["ingredients"]).enumerated().compactMap { i, g -> ChatSwapRef? in
+            g["removed"] as? Bool == true ? nil : ChatSwapRef(turn: lr.turn, index: i, name: str(g["name"]), grams: num(g["grams"]) ?? 0, portions: portions)
+        }.prefix(10).map { $0 }
+    }
+
+    /// A message the phone answers itself, before any AI: a typed change to the recipe on screen ("no rice cakes"),
+    /// or a request the recipe book can answer ("something Korean with chicken for dinner").
+    private func bookAnswer(_ t: String) async -> Assistant.Turn? {
+        let earlier = Array(turns.dropLast())   // without the message just sent
+        if let last = earlier.last, !last.me, str(last.result?["kind"]) == "recipe", let rc = last.result?["recipe"] as? JSON,
+           let d = RecipeEdit.apply(rc, t) {
+            var r: JSON = ["kind": "recipe", "recipe": d.recipe, "reply": d.said]
+            if let m = last.result?["meal"] { r["meal"] = m }
+            return Assistant.Turn(me: false, text: d.said, result: r)
+        }
+        let book = RecipeBook.shared
+        guard book.wantsRecipe(t) else { return nil }
+        await book.ensure()
+        let found = book.find(t, left: store.left)
+        guard found.verdict != .ai, let best = found.top.first else { return nil }
+        let made = book.card(best)
+        let reply = book.reply(found, changes: made.changes)
+        var r: JSON = ["kind": "recipe", "recipe": made.recipe, "reply": reply, "engine": "book"]
+        if let m = Meals.named(in: t) { r["meal"] = m }
+        return Assistant.Turn(me: false, text: reply, result: r)
     }
 
     private func lighterCard(_ l: JSON, turn: UUID, meal: String) -> some View {
@@ -1199,7 +1362,7 @@ struct AssistantView: View {
                 Menu {
                     Button { openPhotos(camera: true) } label: { Label("Take a photo", systemImage: "camera") }
                     Button { openPhotos(camera: false) } label: { Label("Choose photos", systemImage: "photo.on.rectangle") }
-                    Button { scanning = true } label: { Label("Scan a barcode", systemImage: "barcode.viewfinder") }
+                    Button { if lastRecipe != nil { scanChoice = true } else { scanning = true } } label: { Label("Scan a barcode", systemImage: "barcode.viewfinder") }
                 } label: { roundButton("plus") }
                 .accessibilityLabel("Add a photo or scan a barcode")
                 if speech.listening {
@@ -1316,6 +1479,13 @@ struct AssistantView: View {
         Task {
             defer { live.busy = false; live.used = Date() }
             do {
+                // the phone first (2 Dec): a typed change to the recipe on screen, or a recipe the book has. No AI, no wait
+                if photos == 0, let local = await bookAnswer(t) {
+                    withAnimation(.snappy) { turns.append(local) }
+                    busy = false
+                    live.keep(store); keptKey = cardsKey
+                    return
+                }
                 // the answer shows as soon as it's back; an estimate's parts are checked against the food database after
                 let r = try await Assistant.ask(live.turns, store: store, ground: false) { seen in
                     stepsDone.append("Spotted \(seen.foods.prefix(4).joined(separator: ", "))\(seen.shop.isEmpty ? "" : " from \(seen.shop)")")
@@ -1391,6 +1561,9 @@ struct ChatsList: View {
 }
 
 private struct Photos: Identifiable { let id = UUID(); let images: [UIImage]; let start: Int }
+
+/// One ingredient of one recipe card, for its ⇄.
+struct ChatSwapRef: Identifiable { let id = UUID(); let turn: UUID; let index: Int; let name: String; let grams: Double; let portions: Double }
 
 /// One part of one turn's estimate, for Change.
 private struct PartRef: Identifiable { let id = UUID(); let turn: UUID; let index: Int; let part: JSON }

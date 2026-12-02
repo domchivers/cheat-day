@@ -598,7 +598,7 @@ struct ProgressPage: View {
         let meals = CheatDays.list(store.doc["meals"]).count
         let changes = store.habitItems.filter { $0.plan != nil }.count
         var rows: [(icon: String, title: String, value: String, to: AnyView)] = [
-            ("book.closed.fill", "Meals", meals == 0 ? "" : "\(meals) saved", AnyView(MealsView())),
+            ("book.closed.fill", "Recipes", meals == 0 ? "" : "\(meals) saved", AnyView(RecipesView())),
             ("checkmark", "Food habits", changes == 0 ? "" : "\(changes) change\(changes == 1 ? "" : "s")", AnyView(HabitsView())),
             ("clock.arrow.circlepath", "History", "", AnyView(HistoryView())),
         ]
