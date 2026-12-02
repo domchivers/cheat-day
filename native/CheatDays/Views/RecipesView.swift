@@ -28,7 +28,8 @@ struct RecipesView: View {
         VStack(spacing: 0) {
             shelves.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 0) {
+                // all three built up front (only three), so the first swipe to a page doesn't stop to build it
+                HStack(alignment: .top, spacing: 0) {
                     ForEach(Shelf.allCases, id: \.self) { s in
                         ScrollView {
                             VStack(alignment: .leading, spacing: 16) {
@@ -36,7 +37,7 @@ struct RecipesView: View {
                                 if s != .book { yours(s) }
                                 if s != .yours { BookBrowse(compact: s == .all) { go(.book) } }
                             }
-                            .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 28)
+                            .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 28)
                         }
                         .scrollDismissesKeyboard(.immediately)
                         .containerRelativeFrame(.horizontal)
@@ -49,8 +50,14 @@ struct RecipesView: View {
             .scrollPosition(id: $paged)
             .scrollIndicators(.hidden)
             .onChange(of: paged) { _, p in if let p, p != shelf { withAnimation(.snappy(duration: 0.2)) { shelf = p } } }
+            // what scrolls up fades out under the pills instead of being sliced off in a hard line (2 Dec)
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [Color(.systemGroupedBackground), Color(.systemGroupedBackground).opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 18).allowsHitTesting(false)
+            }
         }
-        .background(Theme.bg.ignoresSafeArea())
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .task(id: picksKey) { picks = makePicks() }
         .navigationTitle("Recipes")
         .navigationBarTitleDisplayMode(.large)
         .keyboardDone()
@@ -105,7 +112,11 @@ struct RecipesView: View {
 
     /// Three book dishes for this meal that fit what's left, the most protein for their calories first, a different
     /// three each day.
-    private var picks: [BookRecipe] {
+    /// Worked out once (sorting 5,000 recipes on every redraw made the swipe lag), again when the book or what's left changes.
+    @State private var picks: [BookRecipe] = []
+    private var picksKey: String { "\(book.ready)|\(Int(store.left / 50))|\(mealKey)" }
+
+    private func makePicks() -> [BookRecipe] {
         guard book.ready else { return [] }
         let left = store.left
         let room = left >= 300 ? left : 450
@@ -175,7 +186,7 @@ struct RecipesView: View {
         let today = Meals.all.filter { m in store.todayItems.contains { Meals.of($0) == m } }
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Yours").font(.title3.bold())
+                Text("Yours").font(.title3.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 4)
                 Spacer(minLength: 8)
                 Menu {
                     Button { editing = MealsView.blank() } label: { Label("Build a recipe", systemImage: "plus") }
@@ -216,16 +227,21 @@ struct RecipesView: View {
 
     private func savedRow(_ m: JSON) -> some View {
         let basis = store.mealBasis(m), per = num(basis["kcalPerServing"]) ?? 0
+        let fav = (dict(dict(store.doc["favs"])["meal:" + str(m["id"])])["on"] as? Bool) == true
+        // the Add sheet's row (2 Dec, the owner: match it): name with its portion under, ☆ if starred, calories in
+        // blue on the right, and the same + to add it
         return HStack(spacing: 12) {
             Button { editing = m } label: {
                 HStack(spacing: 12) {
-                    FoodDot(name: str(m["name"]), size: 34)
+                    FoodDot(name: str(m["name"]))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(str(m["name"])).font(.body.weight(.semibold)).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.leading)
-                        (Text("\(Fmt.int(per)) kcal · ").foregroundStyle(.secondary) + Text("\(Int(num(basis["pServ"]) ?? 0)) g protein").foregroundStyle(BookStyle.green))
-                            .font(.footnote).monospacedDigit().lineLimit(1)
+                        Text("\(num(basis["servingSize"]).map { "\(Fmt.int($0)) g a portion · " } ?? "")\(Int(num(basis["pServ"]) ?? 0)) g protein")
+                            .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 4)
+                    if fav { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow) }
+                    Text(Fmt.int(per)).font(.body.weight(.bold)).monospacedDigit().foregroundStyle(Theme.accent)
                 }
                 .contentShape(Rectangle())
             }
@@ -234,12 +250,12 @@ struct RecipesView: View {
                 store.add(basis, kcal: per, meal: Meals.now)
                 show("Added \(str(m["name"])) to \(Meals.now.lowercased())")
             } label: {
-                Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Theme.accent).frame(width: 40, height: 40)
+                Image(systemName: "plus.circle.fill").font(.system(size: 28)).foregroundStyle(Theme.accent)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Add \(str(m["name"])) to \(Meals.now.lowercased())")
         }
-        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 6)
+        .padding(.horizontal, 16).padding(.vertical, 10)
         .contextMenu {
             Button { editing = m } label: { Label("Open", systemImage: "square.and.pencil") }
             Button(role: .destructive) { store.perform(["type": "deleteMeal", "id": str(m["id"]), "at": nowMs()]) } label: { Label("Delete", systemImage: "trash") }
@@ -312,7 +328,7 @@ struct BookBrowse: View {
             } else {
                 let shown = book.shownGroups
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Cuisines").font(.title3.bold())
+                    Text("Cuisines").font(.title3.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 4)
                     Spacer(minLength: 8)
                     if compact {
                         Button("See all \(shown.count)") { seeAll() }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent).buttonStyle(.plain)
@@ -337,7 +353,7 @@ struct BookBrowse: View {
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             Text("\(book.count(g)) recipes").font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
-        .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)   // (no empty band under one-line names)
         .padding(14)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -437,7 +453,7 @@ struct BookList: View {
             }
             .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 28)
         }
-        .background(Theme.bg.ignoresSafeArea())
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .navigationTitle(book.title(group))
         .navigationBarTitleDisplayMode(.large)
     }
@@ -501,7 +517,7 @@ struct BookRecipeView: View {
             .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 16)
         }
         .scrollDismissesKeyboard(.immediately)
-        .background(Theme.bg.ignoresSafeArea())
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -535,7 +551,7 @@ struct BookRecipeView: View {
                 }
             }
             .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 8)
-            .background(Theme.bg.ignoresSafeArea(edges: .bottom))
+            .background(Color(.systemGroupedBackground).ignoresSafeArea(edges: .bottom))
         }
         .sheet(item: $swapping) { s in
             SwapPicker(original: s.name, grams: s.grams, portions: s.portions, foods: PantryItem.yourFoods,
@@ -656,7 +672,7 @@ struct BookRecipeView: View {
     private var ingredients: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Ingredients").font(.title3.bold())
+                Text("Ingredients").font(.title3.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 4)
                 Spacer(minLength: 8)
                 if edited {
                     Button("Back to the original") { reset() }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent).buttonStyle(.plain)
@@ -756,7 +772,7 @@ struct BookRecipeView: View {
         if !recipe.steps.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Method").font(.title3.bold())
+                    Text("Method").font(.title3.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 4)
                     Spacer(minLength: 8)
                     Text("\(recipe.steps.count) step\(recipe.steps.count == 1 ? "" : "s")").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 }

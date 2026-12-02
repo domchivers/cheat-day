@@ -91,6 +91,15 @@ final class RecipeBook {
     /// One picture for a group: the dish it's best known for, as the food icons draw it.
     func emoji(_ group: Int) -> String {
         let g = groups.indices.contains(group) ? groups[group].lowercased() : ""
+        // (2 Dec, the owner: "a lot of places without icons") every group by its full name first, by the dish it's
+        // best known for; "Central American" used to catch "american" and get a burger
+        let named: [String: String] = [
+            "peruvian, bolivian and ecuadorian": "🐟", "burmese": "🍜", "cambodian": "🍲", "georgian, armenian and azerbaijani": "🥟",
+            "central asian and afghan": "🍚", "hungarian, czech and balkan": "🥘", "colombian and venezuelan": "🫓", "dutch and belgian": "🍟",
+            "lao": "🥗", "mongolian": "🥟", "scandinavian": "🐟", "central american": "🫔", "latin american": "🌮",
+            "southern african": "🥩", "west african": "🍚", "east african": "🫓", "african": "🍲"
+        ]
+        if let e = named[g] { return e }
         let table: [(String, String)] = [
             ("korean", "🍲"), ("japanese", "🍣"), ("taiwanese", "🥟"), ("chinese", "🥟"), ("thai", "🍛"), ("vietnamese", "🍜"),
             ("indian", "🍛"), ("pakistani", "🍛"), ("bangladeshi", "🍛"), ("sri lankan", "🍛"), ("nepali", "🥟"), ("italian", "🍝"),

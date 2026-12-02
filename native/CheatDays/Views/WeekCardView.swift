@@ -213,7 +213,7 @@ struct BookPicks: View {
             }
             .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
         }
-        .background(Theme.bg.ignoresSafeArea())
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .navigationTitle("High-protein \(Self.plural(meal))")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
