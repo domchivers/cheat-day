@@ -167,9 +167,12 @@ struct TodayView: View {
                 else if offset == 0, !clean, weighCardHidden != store.today, WeighInCard.today != nil {
                     Section { WeighInCard(hide: { withAnimation { weighCardHidden = store.today } }, review: { showCheckIn = true }) }
                 }
-                if offset == 0, !clean, reviewHidden != store.today, let r = store.weekReview { reviewCard(r) }
+                // the week card (2 Dec, design/week-card-mockup.png): with the check-in, or mid-week when a goal slips,
+                // in place of the review that showed every day and the separate check-in row
+                let week = offset == 0 && !clean ? store.weekCard : nil
+                if let w = week, reviewHidden != store.weekCardKey(w) { weekCard(w) }
                 if offset == 0, !clean, let n = store.nudge, nudgeHidden != store.today + "|" + n.meal { nudgeCard(n) }
-                if offset == 0 && !clean && store.checkInDue {
+                if offset == 0 && !clean && store.checkInDue && week?.kind != .monday {
                     let c = store.checkIn
                     Section {
                         Button { showCheckIn = true } label: {
@@ -381,6 +384,16 @@ struct TodayView: View {
             }
             Spacer(minLength: 0)
             if let meal { hideButton(meal) }
+        }
+    }
+
+    private func weekCard(_ w: WeekCard) -> some View {
+        Section {
+            WeekCardView(card: w, check: store.checkIn,
+                         finish: { use in withAnimation { store.finishCheckIn(store.checkIn, use: use) } },
+                         hide: { withAnimation { reviewHidden = store.weekCardKey(w) } },
+                         fullCheckIn: { showCheckIn = true },
+                         plan: { meal in plannerMeal = meal; showPlanner = true })
         }
     }
 

@@ -18,39 +18,38 @@ struct RecipesView: View {
         return all.filter(fav) + all.filter { !fav($0) }
     }
 
-    /// Which way the page slides when the shelf changes: the next one comes in from the right, the one before from the left.
-    @State private var forward = true
+    /// The page the pager is on (its own scroll position), kept in step with the pills.
+    @State private var paged: Shelf? = .all
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                shelves
-                // (2 Dec, the owner's recording) the shelf's sections as one page that slides across, rather than each
-                // section fading in and out on its own, which overlapped them and made the page jump up
-                // (in a ZStack, so the page going and the page coming sit in the same place, not one under the other)
-                ZStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if shelf == .all { fitsCard }
-                        if shelf != .book { yours }
-                        if shelf != .yours { BookBrowse(compact: shelf == .all) { go(.book) } }
+        // (2 Dec, the owner: "you swipe then a little later it swipes… you can click on stuff by accident") the three
+        // shelves as real pages side by side: the page follows the finger from the first move, and a swipe is the
+        // scroll's own, so it can't land as a tap on a recipe. Each page scrolls up and down on its own.
+        VStack(spacing: 0) {
+            shelves.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 0) {
+                    ForEach(Shelf.allCases, id: \.self) { s in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 16) {
+                                if s == .all { fitsCard }
+                                if s != .book { yours(s) }
+                                if s != .yours { BookBrowse(compact: s == .all) { go(.book) } }
+                            }
+                            .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 28)
+                        }
+                        .scrollDismissesKeyboard(.immediately)
+                        .containerRelativeFrame(.horizontal)
+                        .id(s)
                     }
-                    .id(shelf)
-                    .transition(.asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                                            removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
                 }
+                .scrollTargetLayout()
             }
-            .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 28)
-            .clipped()
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $paged)
+            .scrollIndicators(.hidden)
+            .onChange(of: paged) { _, p in if let p, p != shelf { withAnimation(.snappy(duration: 0.2)) { shelf = p } } }
         }
-        // a swipe across the page goes to the shelf beside it; up and down still scrolls
-        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { v in
-            let dx = v.translation.width, dy = v.translation.height
-            guard abs(dx) > 60, abs(dx) > abs(dy) * 1.6 else { return }
-            let all = Shelf.allCases, i = all.firstIndex(of: shelf) ?? 0
-            let j = dx < 0 ? min(all.count - 1, i + 1) : max(0, i - 1)
-            if j != i { go(all[j]) }
-        })
-        .scrollDismissesKeyboard(.immediately)
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Recipes")
         .navigationBarTitleDisplayMode(.large)
@@ -93,10 +92,9 @@ struct RecipesView: View {
 
     private func go(_ s: Shelf) {
         guard s != shelf else { return }
-        let all = Shelf.allCases
-        // the way first, drawn once, so the page leaving takes it too; then the change
-        forward = (all.firstIndex(of: s) ?? 0) > (all.firstIndex(of: shelf) ?? 0)
-        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.28)) { shelf = s } }
+        // a pill tapped: the pager scrolls to its page (and the pill lights at once)
+        shelf = s
+        withAnimation(.snappy(duration: 0.3)) { paged = s }
     }
 
     // MARK: what fits the rest of today
@@ -172,7 +170,8 @@ struct RecipesView: View {
 
     // MARK: your saved recipes
 
-    private var yours: some View {
+    /// Your saved recipes: the first four on All, every one on Yours.
+    private func yours(_ on: Shelf) -> some View {
         let today = Meals.all.filter { m in store.todayItems.contains { Meals.of($0) == m } }
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -196,12 +195,12 @@ struct RecipesView: View {
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             } else {
                 VStack(spacing: 0) {
-                    let rows = keyed(shelf == .all ? Array(saved.prefix(4)) : saved)
+                    let rows = keyed(on == .all ? Array(saved.prefix(4)) : saved)
                     ForEach(rows) { entry in
                         savedRow(entry.item)
                         if entry.index < rows.count - 1 { Divider().padding(.leading, 62) }
                     }
-                    if shelf == .all && saved.count > 4 {
+                    if on == .all && saved.count > 4 {
                         Divider().padding(.leading, 16)
                         Button { go(.yours) } label: {
                             Text("See all \(saved.count)").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)

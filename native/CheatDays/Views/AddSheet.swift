@@ -92,7 +92,7 @@ struct AddSheet: View {
         let shown = Set((usual + saved).map(\.key))
         let rest = store.quickEntries.filter { !shown.contains($0.key) }.prefix(20)
         if !usual.isEmpty {
-            Section { ForEach(usual) { row($0) } } header: { Text("Your \(meal == "Snacks" ? "snacks" : meal.lowercased() + "s")") }
+            Section { ForEach(usual) { row($0) } } header: { Text("Your \(meal == "Snacks" ? "snacks" : meal == "Lunch" ? "lunches" : meal.lowercased() + "s")") }   // (not "lunchs")
                 footer: { Text("Starred foods first, then what you have most at \(meal.lowercased()).") }
         }
         let ideas = store.ideaEntries(for: meal).filter { i in !usual.contains(where: { $0.name.lowercased() == i.name.lowercased() }) }
