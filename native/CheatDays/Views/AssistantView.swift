@@ -954,7 +954,10 @@ struct AssistantView: View {
                 Button {
                     store.perform(["type": "saveMeal", "meal": ["id": uid(), "name": named, "portions": portions, "items": items, "steps": steps, "saved": true, "updatedAt": ISO.now()] as JSON])
                     withAnimation { done[turn, default: ""] += "|\(tag)" }
-                } label: { Label(saved ? "Saved" : "Save as a recipe", systemImage: saved ? "checkmark" : "bookmark").font(.subheadline.weight(.bold)) }
+                } label: {
+                    // the app's own bookmark, filled once saved
+                    HStack(spacing: 5) { GlyphIcon(glyph: .save, size: 16, filled: saved); Text(saved ? "Saved" : "Save as a recipe") }.font(.subheadline.weight(.bold))
+                }
                 .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small).disabled(saved)
             }
         }

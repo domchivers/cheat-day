@@ -18,16 +18,38 @@ struct RecipesView: View {
         return all.filter(fav) + all.filter { !fav($0) }
     }
 
+    /// Which way the page slides when the shelf changes: the next one comes in from the right, the one before from the left.
+    @State private var forward = true
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 shelves
-                if shelf == .all { fitsCard }
-                if shelf != .book { yours }
-                if shelf != .yours { BookBrowse(compact: shelf == .all) { shelf = .book } }
+                // (2 Dec, the owner's recording) the shelf's sections as one page that slides across, rather than each
+                // section fading in and out on its own, which overlapped them and made the page jump up
+                // (in a ZStack, so the page going and the page coming sit in the same place, not one under the other)
+                ZStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if shelf == .all { fitsCard }
+                        if shelf != .book { yours }
+                        if shelf != .yours { BookBrowse(compact: shelf == .all) { go(.book) } }
+                    }
+                    .id(shelf)
+                    .transition(.asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                                            removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
+                }
             }
             .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 28)
+            .clipped()
         }
+        // a swipe across the page goes to the shelf beside it; up and down still scrolls
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { v in
+            let dx = v.translation.width, dy = v.translation.height
+            guard abs(dx) > 60, abs(dx) > abs(dy) * 1.6 else { return }
+            let all = Shelf.allCases, i = all.firstIndex(of: shelf) ?? 0
+            let j = dx < 0 ? min(all.count - 1, i + 1) : max(0, i - 1)
+            if j != i { go(all[j]) }
+        })
         .scrollDismissesKeyboard(.immediately)
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Recipes")
@@ -52,7 +74,7 @@ struct RecipesView: View {
         HStack(spacing: 8) {
             ForEach(Shelf.allCases, id: \.self) { s in
                 let on = shelf == s
-                Button { withAnimation(.snappy) { shelf = s } } label: {
+                Button { go(s) } label: {
                     HStack(spacing: 4) {
                         Text(s.rawValue).font(.subheadline.weight(.bold))
                         if s == .yours, !saved.isEmpty { Text("\(saved.count)").font(.subheadline.weight(.semibold)).opacity(0.7) }
@@ -67,6 +89,14 @@ struct RecipesView: View {
             }
             Spacer(minLength: 0)
         }
+    }
+
+    private func go(_ s: Shelf) {
+        guard s != shelf else { return }
+        let all = Shelf.allCases
+        // the way first, drawn once, so the page leaving takes it too; then the change
+        forward = (all.firstIndex(of: s) ?? 0) > (all.firstIndex(of: shelf) ?? 0)
+        DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.28)) { shelf = s } }
     }
 
     // MARK: what fits the rest of today
@@ -173,7 +203,7 @@ struct RecipesView: View {
                     }
                     if shelf == .all && saved.count > 4 {
                         Divider().padding(.leading, 16)
-                        Button { withAnimation(.snappy) { shelf = .yours } } label: {
+                        Button { go(.yours) } label: {
                             Text("See all \(saved.count)").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 12)
                         }
@@ -354,7 +384,10 @@ struct BookRows: View {
 /// One cuisine or everyday group: its meals as chips, sorted the way you choose.
 struct BookList: View {
     let group: Int
-    enum Order: String, CaseIterable { case protein = "High protein", fits = "Fits what's left", quick = "Quickest", name = "A to Z" }
+    // (2 Dec) "Most protein" is the most grams first; the owner found the old per-calorie order put a 34 g ham first
+    enum Order: String, CaseIterable {
+        case protein = "Most protein", light = "Fewest calories", heavy = "Most calories", fits = "Fits what's left", quick = "Quickest", name = "A to Z"
+    }
     @State private var meal = ""
     @State private var order: Order = .protein
     private var book: RecipeBook { RecipeBook.shared }
@@ -365,7 +398,9 @@ struct BookList: View {
         let left = Store.shared.left
         var shown = all.filter { meal.isEmpty || $0.meal == meal }
         switch order {
-        case .protein: shown.sort { $0.p / max($0.kcal, 1) > $1.p / max($1.kcal, 1) }
+        case .protein: shown.sort { $0.p != $1.p ? $0.p > $1.p : $0.kcal < $1.kcal }
+        case .light: shown.sort { $0.kcal < $1.kcal }
+        case .heavy: shown.sort { $0.kcal > $1.kcal }
         case .fits: shown = shown.filter { $0.kcal <= max(left, 0) }.sorted { $0.p > $1.p }
         case .quick: shown.sort { $0.minutes < $1.minutes }
         case .name: shown.sort { $0.name < $1.name }
@@ -434,6 +469,7 @@ struct BookRecipeView: View {
     @State private var resizeText = ""
     @State private var asking = false
     @State private var flash: String?
+    @State private var saved = false
     @AppStorage("pantry.scans") private var scansJSON = "[]"
     private var store: Store { Store.shared }
 
@@ -471,7 +507,9 @@ struct BookRecipeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { save(k, p, c, f) } label: { Image(systemName: "bookmark") }.accessibilityLabel("Save to your recipes")
+                // the app's own bookmark (Glyphs), filling with its pop once saved, as on posts and songs
+                Button { if !saved { save(k, p, c, f) } } label: { GlyphIcon(glyph: .save, size: 24, filled: saved).foregroundStyle(saved ? Theme.accent : .primary) }
+                    .accessibilityLabel(saved ? "Saved to your recipes" : "Save to your recipes")
             }
         }
         // the two buttons at the foot, over the page with its own background, so the method never runs under them
@@ -835,6 +873,7 @@ struct BookRecipeView: View {
         }
         store.perform(["type": "saveMeal", "meal": ["id": uid(), "name": recipe.name, "portions": portions, "items": items, "steps": recipe.steps.map(stepText),
                                                     "saved": true, "updatedAt": ISO.now()] as JSON])
+        saved = true
         show("Saved to your recipes")
     }
 
