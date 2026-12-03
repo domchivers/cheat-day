@@ -20,41 +20,53 @@ struct RecipesView: View {
 
     /// The page the pager is on (its own scroll position), kept in step with the pills.
     @State private var paged: Shelf? = .all
+    /// Each page's own height (the pager is as tall as the page showing), and where the pager's top sits in the scroll.
+    @State private var heights: [String: CGFloat] = [:]
+    @State private var pagerTop: CGFloat = 0
 
     var body: some View {
         // (2 Dec, the owner: "you swipe then a little later it swipes… you can click on stuff by accident") the three
         // shelves as real pages side by side: the page follows the finger from the first move, and a swipe is the
         // scroll's own, so it can't land as a tap on a recipe. Each page scrolls up and down on its own.
-        VStack(spacing: 0) {
-            shelves.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
-            ScrollView(.horizontal) {
-                // all three built up front (only three), so the first swipe to a page doesn't stop to build it
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(Shelf.allCases, id: \.self) { s in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 16) {
-                                if s == .all { fitsCard }
-                                if s != .book { yours(s) }
-                                if s != .yours { BookBrowse(compact: s == .all) { go(.book) } }
+        // (3 Dec, the owner: "see how we swipe up when in the cuisine? that's how the others should work too, not the odd
+        // fade") one page-long scroll like a cuisine's: the big title and the pills go up with the recipes and the title
+        // settles small in the bar. The three pages sit side by side inside it, as tall as the one showing.
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    shelves.padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
+                    ScrollView(.horizontal) {
+                        // all three built up front (only three), so the first swipe to a page doesn't stop to build it
+                        HStack(alignment: .top, spacing: 0) {
+                            ForEach(Shelf.allCases, id: \.self) { s in
+                                VStack(alignment: .leading, spacing: 16) {
+                                    if s == .all { fitsCard }
+                                    if s != .book { yours(s) }
+                                    if s != .yours { BookBrowse(compact: s == .all) { go(.book) } }
+                                }
+                                .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 28)
+                                .background(GeometryReader { g in Color.clear.preference(key: PageHeights.self, value: [s.rawValue: g.size.height]) })
+                                .containerRelativeFrame(.horizontal)
+                                .id(s)
                             }
-                            .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 28)
                         }
-                        .scrollDismissesKeyboard(.immediately)
-                        .containerRelativeFrame(.horizontal)
-                        .id(s)
+                        .scrollTargetLayout()
                     }
+                    .scrollTargetBehavior(.paging)
+                    .scrollPosition(id: $paged)
+                    .scrollIndicators(.hidden)
+                    .frame(height: heights[shelf.rawValue] ?? heights[Shelf.all.rawValue] ?? 700, alignment: .top)
+                    .background(GeometryReader { g in Color.clear.preference(key: PagerTop.self, value: g.frame(in: .named("recipes")).minY) })
+                    .id("pages")
                 }
-                .scrollTargetLayout()
             }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $paged)
-            .scrollIndicators(.hidden)
+            .coordinateSpace(name: "recipes")
+            .scrollDismissesKeyboard(.immediately)
+            .onPreferenceChange(PageHeights.self) { heights = $0 }
+            .onPreferenceChange(PagerTop.self) { pagerTop = $0 }
             .onChange(of: paged) { _, p in if let p, p != shelf { withAnimation(.snappy(duration: 0.2)) { shelf = p } } }
-            // what scrolls up fades out under the pills instead of being sliced off in a hard line (2 Dec)
-            .overlay(alignment: .top) {
-                LinearGradient(colors: [Color(.systemGroupedBackground), Color(.systemGroupedBackground).opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 18).allowsHitTesting(false)
-            }
+            // a page swapped while far down the last one: the new page starts at its top (title stays small)
+            .onChange(of: shelf) { _, _ in if pagerTop < 0 { withAnimation(.snappy(duration: 0.25)) { proxy.scrollTo("pages", anchor: .top) } } }
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .task(id: picksKey) { picks = makePicks() }
@@ -279,6 +291,15 @@ struct RecipesView: View {
 }
 
 private struct RecipeBox: Identifiable { let meal: JSON; var id: String { str(meal["id"]) } }
+
+private struct PageHeights: PreferenceKey {
+    static var defaultValue: [String: CGFloat] { [:] }
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) { value.merge(nextValue()) { $1 } }
+}
+private struct PagerTop: PreferenceKey {
+    static var defaultValue: CGFloat { 0 }
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
 
 enum BookStyle {
     static let green = Color(red: 0.36, green: 0.82, blue: 0.62)
