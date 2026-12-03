@@ -105,6 +105,8 @@ struct SessionView: View {
             saving = Task { try? await Task.sleep(for: .milliseconds(600)); if !Task.isCancelled, !finished { store.saveSession(now) } }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in saveNow() }
+        // a set done, a rest changed or Finish on the watch (4 Dec): this screen takes it in rather than saving over it
+        .onReceive(NotificationCenter.default.publisher(for: .watchSession)) { (_: Notification) in takeWatch() }
         .onDisappear { saveNow() }
         .sensoryFeedback(.success, trigger: s.setsDone)
         .sensoryFeedback(.warning, trigger: restOver)
@@ -232,6 +234,18 @@ struct SessionView: View {
             .listRowBackground(Theme.hero)
         } else {
             Stepper("Rest between sets \(mmss(store.restSeconds))", onIncrement: { store.setRest(store.restSeconds + 15) }, onDecrement: { store.setRest(store.restSeconds - 15) })
+        }
+    }
+
+    /// The session as the watch left it; gone (finished or discarded there), this screen closes.
+    private func takeWatch() {
+        guard !finished else { return }
+        if let now = store.session, Int(now.startedAt) == Int(s.startedAt) {
+            saving?.cancel(); saving = nil
+            s = now
+        } else if store.session == nil {
+            finished = true
+            dismiss()
         }
     }
 

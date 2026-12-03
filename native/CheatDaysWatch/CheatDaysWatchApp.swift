@@ -1,14 +1,14 @@
 import SwiftUI
 
 /// Cheat Days on Apple Watch (25 Nov, design/watch-app-v5-mockup.html). This first build: Today's Left to eat panel and
-/// meals, Add food by voice, and Ask the assistant. Gym and runs come next.
+/// meals, Add food by voice, and Ask the assistant. Gym and runs (4 Dec): GymViews and RunViews.
 @main
 struct CheatDaysWatchApp: App {
     @StateObject private var model = WatchModel.shared
     init() { WatchModel.shared.start() }
     var body: some Scene {
         WindowGroup {
-            NavigationStack { HomeView() }
+            NavigationStack(path: $model.path) { HomeView() }
                 .environmentObject(model)
                 .fontDesign(.rounded)
                 .tint(Color(hex: model.today.colours.accent))
@@ -19,6 +19,8 @@ struct CheatDaysWatchApp: App {
 /// Where a round button goes.
 enum WatchPage: Hashable {
     case gym, run, addFood(String?), ask
+    /// The session under way, an exercise to add to it, and a run going.
+    case gymLive, addExercise, runLive(String)
 }
 
 struct HomeView: View {
@@ -51,8 +53,11 @@ struct HomeView: View {
         .navigationTitle("Today")
         .navigationDestination(for: WatchPage.self) { (p: WatchPage) in
             switch p {
-            case .gym: SoonView(symbol: "dumbbell.fill", title: "Gym", text: "Gym sessions on your watch come in the next build. Start one on your iPhone for now.")
-            case .run: SoonView(symbol: "figure.run", title: "Run", text: "Runs, rides, walks and hikes on your watch come soon. Start one on your iPhone for now.")
+            case .gym: GymView()
+            case .run: RunPickView()
+            case .gymLive: LiveGymView()
+            case .addExercise: AddExerciseView()
+            case .runLive(let kind): RunLiveView(kind: kind)
             case .addFood(let meal): AddFoodView(meal: meal)
             case .ask: AskView()
             }
@@ -185,18 +190,5 @@ struct FoodIcon: View {
     var body: some View {
         // (the phone only sends icons that are bundled: FoodIcons.xcassets is in both apps)
         Image(asset).resizable().scaledToFit().frame(width: size, height: size)
-    }
-}
-
-/// Gym and runs, until they're built on the watch.
-struct SoonView: View {
-    let symbol: String, title: String, text: String
-    var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 28, weight: .semibold))
-            Text(text).font(.footnote).multilineTextAlignment(.center).foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 6)
-        .navigationTitle(title)
     }
 }

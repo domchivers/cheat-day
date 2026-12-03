@@ -8,6 +8,9 @@ import WatchConnectivity
 final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
     static let shared = WatchModel()
     @Published var today: WatchToday
+    /// The gym page as the phone last sent it (4 Dec), and where the app is: Today, then Gym or Run and on.
+    @Published var gym: WatchGym?
+    @Published var path: [WatchPage] = []
 
     private static let cacheKey = "watch.today"
 
@@ -50,23 +53,54 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
         if case .reply(let r) = out {
             if let error = r[WatchKey.error] as? String { return .failed(error) }
             if let t = WatchCoding.value(WatchToday.self, r[WatchKey.today]) { set(t) }
+            if let g = WatchCoding.value(WatchGym.self, r[WatchKey.gym]) { gym = g }
         }
         return out
     }
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         let d: Data? = session.receivedApplicationContext[WatchKey.today] as? Data
+        let g: Data? = session.receivedApplicationContext[WatchKey.gym] as? Data
         Task { @MainActor in
             if let t = WatchCoding.value(WatchToday.self, d) { self.set(t) }
+            if let live = WatchCoding.value(WatchGym.self, g) { self.follow(live) }
             self.refresh()
         }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         let d: Data? = applicationContext[WatchKey.today] as? Data
+        let g: Data? = applicationContext[WatchKey.gym] as? Data
         Task { @MainActor in
             if let t = WatchCoding.value(WatchToday.self, d) { self.set(t) }
+            if let live = WatchCoding.value(WatchGym.self, g) { self.follow(live) }
         }
+    }
+
+    // MARK: gym and runs (4 Dec)
+
+    /// The session as the phone has it now (a set ticked there, or the session finished): the rest of the page kept.
+    private func follow(_ g: WatchGym) {
+        if var mine = gym { mine.live = g.live; mine.restSeconds = g.restSeconds; gym = mine } else { gym = g }
+    }
+
+    /// The gym page from the phone. Nil when it came; otherwise what to show.
+    func loadGym() async -> String? {
+        if case .failed(let why) = await send([WatchKey.gym: true]) { return why }
+        return nil
+    }
+
+    /// Something done in the session. Nil when the phone took it; otherwise what to show.
+    func gymDo(_ a: WatchGymAction) async -> String? {
+        guard let d = WatchCoding.data(a) else { return "Couldn't send that." }
+        if case .failed(let why) = await send([WatchKey.gymDo: d]) { return why }
+        return nil
+    }
+
+    /// A finished run to the phone: it goes when it can, even if the phone is away now.
+    func sendRun(_ r: WatchRun) {
+        guard WCSession.isSupported(), let d = WatchCoding.data(r) else { return }
+        WCSession.default.transferUserInfo([WatchKey.run: d])
     }
 }
 

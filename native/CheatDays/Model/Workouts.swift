@@ -246,7 +246,7 @@ extension Store {
     }
 
     /// Finish: the ticked sets (or all, if none were ticked) become a logged workout.
-    func finish(_ s: LiveSession, minutes: Int, name: String) -> JSON {
+    func finish(_ s: LiveSession, minutes: Int, name: String, extra: JSON = [:]) -> JSON {
         var lifts: [JSON] = []
         for e in s.exercises where !e.name.trimmingCharacters(in: .whitespaces).isEmpty {
             var sets = e.sets.filter(\.done)
@@ -257,7 +257,10 @@ extension Store {
             lifts.append(["exercise": e.name.trimmingCharacters(in: .whitespaces), "sets": sets.count, "reps": reps, "kg": kg,
                           "detail": sets.map { ["reps": $0.reps, "kg": $0.kg] as JSON }])
         }
-        let w = logged(type: "Gym weights", name: name, minutes: Double(minutes), effort: "moderate", lifts: lifts)
+        var w = logged(type: "Gym weights", name: name, minutes: Double(minutes), effort: "moderate", lifts: lifts)
+        // done on the watch (4 Dec): its calories, ours kept to say what they replaced, and its heart rate
+        if extra["kcal"] != nil { w["kcalGuess"] = w["kcal"] ?? 0 }
+        for (k, v) in extra { w[k] = v }
         // it belongs to the day it was started, however late Finish gets tapped
         var op: JSON = ["type": "logWorkout", "workout": w, "clearSession": true, "sessionStart": Int(s.startedAt)]
         let started = s.startedDay

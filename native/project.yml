@@ -14,7 +14,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.5.10"
+    MARKETING_VERSION: "1.5.11"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   CheatDays:
@@ -131,9 +131,16 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.cheatdays.app
         ITSAppUsesNonExemptEncryption: false
+        # Gym and runs on the watch (4 Dec): a Health workout keeps the app up with the wrist down
+        WKBackgroundModes:
+          - workout-processing
+        NSHealthShareUsageDescription: Cheat Days reads your heart rate, active energy and distance during a workout you start on your watch, to show them live and save them with the workout.
+        NSHealthUpdateUsageDescription: Cheat Days saves the gym sessions, runs, rides, walks and hikes you do on your watch to Apple Health as workouts, with their distance, active energy and routes.
+        NSLocationWhenInUseUsageDescription: Cheat Days follows your route with GPS while you run, ride, walk or hike from your watch, for your distance, pace and map. Routes stay on your devices and in Apple Health.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cheatdays.app.watchkitapp
+        CODE_SIGN_ENTITLEMENTS: CheatDaysWatch/CheatDaysWatch.entitlements
         TARGETED_DEVICE_FAMILY: "4"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic

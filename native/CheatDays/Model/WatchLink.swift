@@ -10,8 +10,10 @@ import WatchConnectivity
 final class WatchLink: NSObject, WCSessionDelegate {
     static let shared = WatchLink()
     /// Switching accounts (26 Nov): back to how it starts, so nothing of the last account shows.
-    func reset() { last = nil; shown = [:] }
+    func reset() { last = nil; lastGym = nil; shown = [:] }
     private var last: Data?
+    /// The gym session as last sent (4 Dec): the watch follows ticks made on the phone too.
+    private var lastGym: Data?
     /// Estimates the watch was shown, by id, for its Add.
     private var shown: [String: (estimate: JSON, meal: String)] = [:]
 
@@ -27,9 +29,10 @@ final class WatchLink: NSObject, WCSessionDelegate {
 
     /// Today to the watch, when it's changed since last time (Store.persist).
     func update(_ store: Store) {
-        guard ready, let d = WatchCoding.data(Self.today(store)), d != last else { return }
-        last = d
-        try? WCSession.default.updateApplicationContext([WatchKey.today: d])
+        guard ready, let d = WatchCoding.data(Self.today(store)), let g = WatchCoding.data(WatchGymSide.gym(store, full: false)),
+              d != last || g != lastGym else { return }
+        last = d; lastGym = g
+        try? WCSession.default.updateApplicationContext([WatchKey.today: d, WatchKey.gym: g])
     }
 
     // MARK: Today for the watch
@@ -76,12 +79,12 @@ final class WatchLink: NSObject, WCSessionDelegate {
     // MARK: the watch's questions
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        Task { @MainActor in self.last = nil; self.update(Store.shared) }
+        Task { @MainActor in self.last = nil; self.lastGym = nil; self.update(Store.shared) }
     }
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) { WCSession.default.activate() }
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
-        Task { @MainActor in self.last = nil; self.update(Store.shared) }
+        Task { @MainActor in self.last = nil; self.lastGym = nil; self.update(Store.shared) }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
@@ -90,10 +93,25 @@ final class WatchLink: NSObject, WCSessionDelegate {
         let chat: WatchChat? = WatchCoding.value(WatchChat.self, message[WatchKey.ask])
         let add: String? = message[WatchKey.add] as? String
         let wantsToday: Bool = message[WatchKey.today] != nil
+        let gymAsk: Bool = message[WatchKey.gym] != nil
+        let gymDo: WatchGymAction? = WatchCoding.value(WatchGymAction.self, message[WatchKey.gymDo])
         Task { @MainActor in
+            // Gym on the watch (4 Dec): the page, or something done in the session, and the page after it
+            if gymDo != nil || gymAsk {
+                let store: Store = Store.shared
+                let g: WatchGym = gymDo.map { (a: WatchGymAction) -> WatchGym in WatchGymSide.apply(a, store: store) } ?? WatchGymSide.gym(store)
+                box.send([WatchKey.gym: WatchCoding.data(g) ?? Data()])
+                return
+            }
             let out: [String: Any] = await self.handle(food: text, chat: chat, add: add, today: wantsToday)
             box.send(out)
         }
+    }
+
+    /// A run, ride, walk or hike finished on the watch (4 Dec), sent so it arrives even if the phone was away.
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let r = WatchCoding.value(WatchRun.self, userInfo[WatchKey.run]) else { return }
+        Task { @MainActor in WatchGymSide.receive(r, store: Store.shared) }
     }
 
     /// The reply handler, carried to the main actor.
