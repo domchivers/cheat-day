@@ -30,17 +30,20 @@ struct HomeView: View {
     var body: some View {
         let t: WatchToday = model.today
         let theme = WatchTheme(c: t.colours)
+        // (4 Dec) the panel and the four buttons sized to the screen, so both show without scrolling on every watch
+        GeometryReader { (g: GeometryProxy) in
+        let fit = HomeFit(height: g.size.height)
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                LeftPanel(today: t)
+            VStack(alignment: .leading, spacing: fit.gap) {
+                LeftPanel(today: t, fit: fit)
                 HStack {
-                    RoundButton(symbol: "dumbbell.fill", label: "Gym", on: true, theme: theme, page: .gym)
+                    RoundButton(symbol: "dumbbell.fill", label: "Gym", on: true, theme: theme, page: .gym, size: fit.button)
                     Spacer(minLength: 0)
-                    RoundButton(symbol: "figure.run", label: "Run", on: false, theme: theme, page: .run)
+                    RoundButton(symbol: "figure.run", label: "Run", on: false, theme: theme, page: .run, size: fit.button)
                     Spacer(minLength: 0)
-                    RoundButton(symbol: "fork.knife", label: "Add food", on: false, theme: theme, page: .addFood(nil))
+                    RoundButton(symbol: "fork.knife", label: "Add food", on: false, theme: theme, page: .addFood(nil), size: fit.button)
                     Spacer(minLength: 0)
-                    RoundButton(symbol: "bubble.left.fill", label: "Ask", on: false, theme: theme, page: .ask)
+                    RoundButton(symbol: "bubble.left.fill", label: "Ask", on: false, theme: theme, page: .ask, size: fit.button)
                 }
                 ForEach(t.meals) { (m: WatchToday.Meal) in
                     MealBlock(meal: m, theme: theme)
@@ -49,6 +52,7 @@ struct HomeView: View {
                     Text("Nothing logged yet today.").font(.footnote).foregroundStyle(.secondary).padding(.top, 4)
                 }
             }
+        }
         }
         .navigationTitle("Today")
         .navigationDestination(for: WatchPage.self) { (p: WatchPage) in
@@ -70,14 +74,15 @@ struct HomeView: View {
 /// Today's Left to eat panel, as on the phone: the big number, the bar in each meal's colour, eaten, protein, budget.
 struct LeftPanel: View {
     let today: WatchToday
+    var fit = HomeFit(height: 200)
     var body: some View {
         let theme = WatchTheme(c: today.colours)
         let left: Double = today.left
         let scale: Double = max(today.budget, today.eaten, 1)
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: fit.inner) {
             Text(left >= 0 ? "LEFT TO EAT" : "OVER TODAY").font(.system(size: 11, weight: .heavy)).tracking(0.8).foregroundStyle(theme.heroLabel)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(Num.int(abs(left))).font(.system(size: 40, weight: .heavy, design: .rounded)).monospacedDigit()
+                Text(Num.int(abs(left))).font(.system(size: fit.number, weight: .heavy, design: .rounded)).monospacedDigit()
                     .minimumScaleFactor(0.6).lineLimit(1)
                 Text("kcal").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
             }
@@ -91,7 +96,7 @@ struct LeftPanel: View {
                     }
                 }
             }
-            .frame(height: 8).clipShape(Capsule())
+            .frame(height: fit.bar).clipShape(Capsule())
             HStack {
                 stat(Num.int(today.eaten), "eaten")
                 Spacer(minLength: 2)
@@ -101,7 +106,7 @@ struct LeftPanel: View {
             }
             .padding(.top, 2)
         }
-        .padding(.horizontal, 11).padding(.vertical, 10)
+        .padding(.horizontal, 11).padding(.vertical, fit.pad)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(theme.hero, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .ignore)
@@ -120,11 +125,12 @@ struct RoundButton: View {
     let symbol: String, label: String, on: Bool
     let theme: WatchTheme
     let page: WatchPage
+    var size: CGFloat = 40
     var body: some View {
         NavigationLink(value: page) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .semibold))
+            Image(systemName: symbol).font(.system(size: size * 0.43, weight: .semibold))
                 .foregroundStyle(on ? theme.onAccent : .white)
-                .frame(width: 40, height: 40)
+                .frame(width: size, height: size)
                 .background(on ? AnyShapeStyle(theme.accent) : AnyShapeStyle(WatchTheme.card), in: Circle())
         }
         .buttonStyle(.plain)
@@ -191,4 +197,19 @@ struct FoodIcon: View {
         // (the phone only sends icons that are bundled: FoodIcons.xcassets is in both apps)
         Image(asset).resizable().scaledToFit().frame(width: size, height: size)
     }
+}
+
+/// Today's top sized to the screen below the title (4 Dec): from the 40 mm (about 150 points to fill) to the Ultra
+/// (about 200), the Left to eat panel and the four buttons always fit without scrolling. The meals come after.
+struct HomeFit {
+    let height: CGFloat
+    /// 0 on the smallest watch, 1 when there's room for the full size.
+    private var k: CGFloat { min(1, max(0, (height - 150) / 42)) }
+    private func mix(_ small: CGFloat, _ big: CGFloat) -> CGFloat { small + (big - small) * k }
+    var number: CGFloat { mix(29, 40) }
+    var bar: CGFloat { mix(6, 8) }
+    var pad: CGFloat { mix(6, 10) }
+    var inner: CGFloat { mix(2, 5) }
+    var gap: CGFloat { mix(5, 8) }
+    var button: CGFloat { mix(33, 40) }
 }

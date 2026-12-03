@@ -320,6 +320,9 @@ struct RestView: View {
     var body: some View {
         let left: Double = max(0, until / 1000 - now.timeIntervalSince1970)
         let whole: Double = max(total, left, 1)
+        // (4 Dec) the ring as big as the screen leaves room for, so the buttons fit on a 40 mm too
+        GeometryReader { (g: GeometryProxy) in
+        let ring: CGFloat = max(70, min(104, g.size.height - 64))
         VStack(spacing: 6) {
             ZStack {
                 Circle().stroke(theme.track, lineWidth: 9)
@@ -327,17 +330,19 @@ struct RestView: View {
                     .stroke(theme.accent, style: StrokeStyle(lineWidth: 9, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 0) {
-                    Text(Clock.text(left.rounded(.up))).font(.system(size: 30, weight: .heavy, design: .rounded)).monospacedDigit()
+                    Text(Clock.text(left.rounded(.up))).font(.system(size: ring * 0.29, weight: .heavy, design: .rounded)).monospacedDigit()
                     Text("of \(Clock.text(total))").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 104, height: 104)
+            .frame(width: ring, height: ring)
             Text("Next: \(next)").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: 5) {
                 pill("−15") { change(-15) }
                 pill("+15") { change(15) }
                 pill("Skip", action: skip)
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Rest, \(Int(left.rounded(.up))) seconds left")

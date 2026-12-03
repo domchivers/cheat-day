@@ -83,8 +83,11 @@ struct RunLiveView: View {
             } else {
                 TabView(selection: $page) {
                     controls(theme).tag(0)
-                    TimelineView(.periodic(from: .now, by: 1)) { (ctx: TimelineViewDefaultContext) in
-                        numbers(now: ctx.date)
+                    // (4 Dec) the numbers scaled to the screen, so all of them show on a 40 mm without scrolling
+                    GeometryReader { (g: GeometryProxy) in
+                        TimelineView(.periodic(from: .now, by: 1)) { (ctx: TimelineViewDefaultContext) in
+                            numbers(now: ctx.date, scale: min(1, max(0.72, g.size.height / 176)))
+                        }
                     }
                     .tag(1)
                 }
@@ -100,20 +103,20 @@ struct RunLiveView: View {
         }
     }
 
-    private func numbers(now: Date) -> some View {
+    private func numbers(now: Date, scale k: CGFloat) -> some View {
         let km: Double = engine.meters / 1000
         let ride: Bool = kind == "ride"
         return VStack(alignment: .leading, spacing: 1) {
             Text(Clock.text(engine.elapsed(at: now)))
-                .font(.system(size: 40, weight: .heavy, design: .rounded)).monospacedDigit()
+                .font(.system(size: 40 * k, weight: .heavy, design: .rounded)).monospacedDigit()
                 .foregroundStyle(Color(red: 0.98, green: 0.78, blue: 0.4))
                 .lineLimit(1).minimumScaleFactor(0.6)
-            line(String(format: "%.2f", km), "km")
-            line(ride ? speedText(engine.speed) : paceText(engine.speed), ride ? "km/h now" : "/km now")
-            PaceBar(fast: engine.fast).frame(height: 8).padding(.vertical, 4)
+            line(String(format: "%.2f", km), "km", k)
+            line(ride ? speedText(engine.speed) : paceText(engine.speed), ride ? "km/h now" : "/km now", k)
+            PaceBar(fast: engine.fast).frame(height: 8).padding(.vertical, 4 * k)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Image(systemName: "heart.fill").font(.system(size: 15)).foregroundStyle(Color(red: 1, green: 0.33, blue: 0.42))
-                Text(engine.bpm > 0 ? "\(Int(engine.bpm))" : "--").font(.system(size: 24, weight: .heavy, design: .rounded)).monospacedDigit()
+                Text(engine.bpm > 0 ? "\(Int(engine.bpm))" : "--").font(.system(size: 24 * k, weight: .heavy, design: .rounded)).monospacedDigit()
                     .foregroundStyle(Color(red: 1, green: 0.33, blue: 0.42))
                 Text("bpm · \(Num.int(engine.kcal)) kcal").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
             }
@@ -123,9 +126,9 @@ struct RunLiveView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func line(_ v: String, _ unit: String) -> some View {
+    private func line(_ v: String, _ unit: String, _ k: CGFloat) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(v).font(.system(size: 26, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(v).font(.system(size: 26 * k, weight: .heavy, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             Text(unit).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
         }
     }
