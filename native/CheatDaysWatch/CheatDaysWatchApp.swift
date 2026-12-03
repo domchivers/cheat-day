@@ -45,6 +45,8 @@ struct HomeView: View {
                     Spacer(minLength: 0)
                     RoundButton(symbol: "bubble.left.fill", label: "Ask", on: false, theme: theme, page: .ask, size: fit.button)
                 }
+                // (4 Dec) in from the edges a little, clear of the rounded corners at the screen's sides
+                .padding(.horizontal, 3)
                 ForEach(t.meals) { (m: WatchToday.Meal) in
                     MealBlock(meal: m, theme: theme)
                 }
