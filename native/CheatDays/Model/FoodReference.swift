@@ -66,14 +66,24 @@ enum FoodReference {
     }
 
     /// Carbs or fat far from the table's for that weight: more than 5 g and more than half again off (or any real amount
-    /// where the table has next to none, as on plain meat and fish).
+    /// where the table has next to none, as on plain meat and fish). Only when its own protein, carbs and fat don't add up
+    /// to its own calories: numbers that agree with each other are theirs, even where the table's split is different.
     static func macroOff(said g: JSON, eaten: Double, c100: Double, f100: Double) -> Bool {
+        guard !adds(up: g) else { return false }
         func off(_ said: Double?, _ per100: Double) -> Bool {
             guard let said else { return false }
             let want = per100 * eaten / 100, d = abs(said - want)
             return d > 5 && d > want * 0.5
         }
         return off(num(g["carbs_g"]), c100) || off(num(g["fat_g"]), f100)
+    }
+
+    /// Protein, carbs and fat within a fifth (or 20 kcal) of the calories they're given with. True when there's nothing to check.
+    static func adds(up g: JSON) -> Bool {
+        guard let k = num(g["kcal"]), k > 0 else { return true }
+        let p = num(g["protein_g"]) ?? 0, c = num(g["carbs_g"]) ?? 0, f = num(g["fat_g"]) ?? 0
+        guard p + c + f > 0 else { return true }
+        return abs(4 * p + 4 * c + 9 * f - k) <= max(0.2 * k, 20)
     }
 
     /// Any other ingredient against their country's food table. Far from the AI's number (under 40% or over 2.5 times) probably

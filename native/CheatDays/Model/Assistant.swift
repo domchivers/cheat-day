@@ -1576,9 +1576,10 @@ enum Assistant {
     /// with an earlier part's and either its grams are the same, or its protein per gram as the AI gave it (asked, in
     /// the same order as checked) is within 3% of that part's. Earlier is the chat's parts and ingredients, latest first.
     static func steadyRecipe(_ checked: [JSON], asked: [JSON], earlier: [JSON]) -> [JSON] {
-        // never one whose numbers were wrong, or that a card flagged (4 Dec: the chicken with 53 g carbs, "fixed" as a
-        // thigh, kept every wrong number because the grams matched)
-        let old = earlier.filter { pos($0["grams"]) != nil && pos($0["kcal"]) != nil && $0["flagged"] as? Bool != true && !stale($0) }
+        // never one a card flagged, or whose protein, carbs and fat don't add up to its calories (4 Dec: the chicken with
+        // 53 g carbs, "fixed" as a thigh, kept every wrong number because the grams matched). Their boiled-down chicken,
+        // more protein a gram than raw, is still theirs and still copied.
+        let old = earlier.filter { pos($0["grams"]) != nil && pos($0["kcal"]) != nil && $0["flagged"] as? Bool != true && FoodReference.adds(up: $0) }
         guard !old.isEmpty else { return checked }
         return checked.enumerated().map { i, x -> JSON in
             guard let g = pos(x["grams"]) else { return x }
