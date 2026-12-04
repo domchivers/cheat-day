@@ -339,6 +339,13 @@ struct PlanBuilder: View {
                 row("At home with dumbbells", symbol: "house.fill", on: a.kit == "dumbbells") { a.kit = "dumbbells" }
                 row("No kit", "Bodyweight moves", symbol: "figure.cooldown", on: a.kit == "none", last: true) { a.kit = "none" }
             }
+            // how long they've lifted, apart from how active they are: a runner new to weights starts as new (4 Dec)
+            label("How long have you been lifting?")
+            group {
+                row("New to it", "Or back after a long break", meter: 1, on: a.lifting == "new") { a.lifting = "new" }
+                row("Under a couple of years", meter: 2, on: a.lifting == "some") { a.lifting = "some" }
+                row("Years", "Comfortable with the big lifts", meter: 4, on: a.lifting == "lots", last: true) { a.lifting = "lots" }
+            }
             label("Optional")
             group {
                 Button { more = true } label: {
@@ -755,10 +762,11 @@ struct PlanBuilder: View {
     private func prefill() {
         let p: JSON = dict(store.doc["prefs"])
         if let k = p["kit"] as? String, ["gym", "dumbbells", "none"].contains(k) { a.kit = k }
-        if let e = p["experience"] as? String { a.level = e == "lots" ? 3 : e == "some" ? 2 : 0 }
+        // (sign-up asked how long they've lifted: that's the lifting answer, not how active they are)
+        if let e = p["experience"] as? String, ["new", "some", "lots"].contains(e) { a.lifting = e }
         if let old = store.workoutPlan {
             a.kit = old.kit == "band" ? "none" : old.kit; a.focus = old.focus
-            a.level = old.experience == "lots" ? 3 : old.experience == "some" ? 2 : 0
+            if !old.sessions.isEmpty && old.goal != "steady" { a.lifting = old.experience }
             let days: Set<Int> = old.activeDays
             if !days.isEmpty && !old.inOrder { a.days = days }
             // their own routines already on days: start from those

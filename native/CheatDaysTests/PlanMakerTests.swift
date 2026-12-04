@@ -49,11 +49,45 @@ final class PlanMakerTests: XCTestCase {
 
     func testWeightsComeFromThePlanner() {
         var a = PlanAnswers()
-        a.goal = "muscle"; a.picks = [PlanKinds.weights]; a.days = [1, 3, 5]; a.kit = "gym"; a.minutes = 45; a.level = 2
+        a.goal = "muscle"; a.picks = [PlanKinds.weights]; a.days = [1, 3, 5]; a.kit = "gym"; a.minutes = 45; a.level = 3
+        // very active, but new to lifting: a new lifter's plan
+        XCTAssertEqual(PlanMaker.make(a, start: "2026-12-04").experience, "new")
+        a.lifting = "some"
         let p: WorkoutPlan = PlanMaker.make(a, start: "2026-12-04")
         XCTAssertEqual(p.sessions.map(\.weekday), [1, 3, 5])
         XCTAssertTrue(p.activities.isEmpty)
         XCTAssertEqual(p.experience, "some")
+    }
+
+    /// A session's time counts the rest: 3 minutes a set for the two big lifts, 2 for the rest, and a warm-up.
+    func testSessionTimeCountsTheRest() {
+        let m: (String, Int) -> PlanMove = { (n: String, sets: Int) in PlanMove(exercise: n, sets: sets, low: 8, high: 12) }
+        // 4×3 + 4×3 + 3×2 ×3 + 5 = 47 → 45
+        XCTAssertEqual(PlanSession(weekday: 1, name: "Upper", moves: [m("Bench press", 4), m("Row", 4), m("Curl", 3), m("Raise", 3), m("Pushdown", 3)]).minutes, 45)
+        XCTAssertEqual(PlanSession(weekday: 1, name: "Short", moves: [m("Squat", 2)]).minutes, 15)
+    }
+
+    /// This week's days changed by hand: a swap trades two days, a day off empties one, and it all survives saving.
+    func testChangedDays() {
+        let p0: WorkoutPlan = PlanMaker.fromRoutines([(routine("r1", "Upper"), [1]), (routine("r2", "Lower"), [4])], start: "2026-11-30")
+        let upper: String = p0.sessions[0].id, lower: String = p0.sessions[1].id
+        var p: WorkoutPlan = p0
+        p.changes = ["2026-11-30": [lower], "2026-12-03": [upper], "2026-12-01": []]
+        let q: WorkoutPlan = WorkoutPlan(p.json) ?? p0
+        XCTAssertEqual(q.changes["2026-12-03"], [upper])
+        XCTAssertEqual(q.items(on: "2026-11-30", today: "2026-11-30").map(\.planId), [lower])
+        XCTAssertEqual(q.items(on: "2026-12-03", today: "2026-11-30").map(\.planId), [upper])
+        XCTAssertEqual(q.planned(on: "2026-12-03", today: "2026-11-30").map(\.planId), [lower], "the plan itself is as it was")
+        // next week, untouched
+        XCTAssertEqual(q.items(on: "2026-12-10", today: "2026-11-30").map(\.planId), [lower])
+    }
+
+    /// In order, a day off today: it's still up, tomorrow.
+    func testInOrderDayOff() {
+        var p: WorkoutPlan = PlanMaker.inOrder([routine("r1", "Push"), routine("r2", "Pull")], start: "2026-12-01")
+        p.changes = ["2026-12-01": []]
+        XCTAssertTrue(p.items(on: "2026-12-01", today: "2026-12-01").isEmpty)
+        if case .session(let s)? = p.items(on: "2026-12-02", today: "2026-12-01").first { XCTAssertEqual(s.name, "Push") } else { XCTFail("Push tomorrow") }
     }
 
     private func routine(_ id: String, _ name: String) -> JSON {

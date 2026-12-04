@@ -45,7 +45,12 @@ struct PlanSession: Identifiable, Equatable {
         if let routineId { j["routineId"] = routineId }
         return j
     }
-    var minutes: Int { max(15, Int((Double(moves.reduce(0) { $0 + $1.sets }) * 2.6).rounded() / 5) * 5) }
+    /// About how long it takes: each set and the rest after it (3 min for the first two, the big lifts; 2 for the rest)
+    /// and 5 minutes to warm up, to the nearest 5.
+    var minutes: Int {
+        let sets: Double = moves.enumerated().reduce(0) { (t: Double, m: (offset: Int, element: PlanMove)) -> Double in t + Double(m.element.sets) * (m.offset < 2 ? 3 : 2) }
+        return max(15, Int(((sets + 5) / 5).rounded()) * 5)
+    }
 }
 
 /// A training week that repeats in blocks; the last week of each block is an easier one.
@@ -66,6 +71,9 @@ struct WorkoutPlan: Equatable {
     var order: [String] = []
     var at: Int = 0
     var since: String = ""
+    /// This week's days changed by hand (4 Dec): a date and what's on it instead, as plan ids; empty is a day off.
+    /// Saved with the plan, so the watch and other devices see a swap or a day off too.
+    var changes: [String: [String]] = [:]
 
     init(goal: String, experience: String, kit: String, minutes: Int, focus: [String], start: String, weeks: Int = 6, sessions: [PlanSession], activities: [PlanActivity] = [],
          order: [String] = [], at: Int = 0, since: String = "") {
@@ -89,12 +97,13 @@ struct WorkoutPlan: Equatable {
         order = (j["order"] as? [Any] ?? []).map { "\($0)" }
         at = Int(num(j["at"]) ?? 0)
         since = str(j["since"])
+        changes = ((j["changes"] as? [String: Any]) ?? [:]).mapValues { (v: Any) -> [String] in ((v as? [Any]) ?? []).map { "\($0)" } }
         sort()
     }
 
     var json: JSON {
         ["goal": goal, "experience": experience, "kit": kit, "minutes": minutes, "focus": focus, "start": start, "weeks": weeks,
-         "sessions": sessions.map(\.json), "activities": activities.map(\.json), "order": order, "at": at, "since": since, "updatedAt": ISO.now()]
+         "sessions": sessions.map(\.json), "activities": activities.map(\.json), "order": order, "at": at, "since": since, "changes": changes, "updatedAt": ISO.now()]
     }
 
     // MARK: in order
@@ -477,9 +486,14 @@ extension Store {
         if n.at != p.at || n.since != p.since { saveWorkoutPlan(n) }
     }
 
-    /// "Not today" on today's planned workout (4 Dec): skipped, just today; the plan carries on. Kept on this phone.
-    var skippedToday: Bool { UserDefaults.standard.string(forKey: "plan.skipped") == today }
-    func skipToday(_ on: Bool) { UserDefaults.standard.set(on ? today : nil, forKey: "plan.skipped") }
+    /// Changing this week's days (a swap, a day off, a workout moved), saved with the plan; past weeks' dropped.
+    func changeDays(_ edit: (inout [String: [String]]) -> Void) {
+        guard var p = workoutPlan else { return }
+        let mon: String = WorkoutPlan.monday(today)
+        p.changes = p.changes.filter { $0.key >= mon }
+        edit(&p.changes)
+        saveWorkoutPlan(p)
+    }
 
     /// Skip the one up now in an in-order plan: the next comes up today.
     func skipCurrent() {

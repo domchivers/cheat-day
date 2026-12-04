@@ -29,18 +29,28 @@ extension WorkoutPlan {
         Calendar.current.dateComponents([.day], from: DayKey.date(from), to: DayKey.date(to)).day ?? 0
     }
 
-    /// What's on a date from today on. On weekdays, that weekday's; in order, the cycle counted on from the one up
-    /// now (nothing before it comes up: today, once today's is done).
+    /// What's on a date from today on, with this week's changes (a swap, a day off, a workout moved).
     func items(on date: String, today: String) -> [PlanItem] {
+        if let ids = changes[date] { return ids.compactMap { item(id: $0) } }
+        return planned(on: date, today: today)
+    }
+
+    /// What the plan itself has on a date, before any change. On weekdays, that weekday's; in order, the cycle counted
+    /// on from the one up now (nothing before it comes up: today, once today's is done; tomorrow, with today off).
+    func planned(on date: String, today: String) -> [PlanItem] {
         if inOrder {
-            let base: String = since > today ? since : today
+            var base: String = since > today ? since : today
+            if date > today && base == today && changes[today]?.isEmpty == true { base = DayKey.shift(today, days: 1) }
             guard date >= base, let id = upNext(Self.days(base, date)), id != "rest" else { return [] }
-            if let s = sessionNamed(id) { return [.session(s)] }
-            if let a = activityNamed(id) { return [.activity(a)] }
-            return []
+            return item(id: id).map { [$0] } ?? []
         }
         let wd: Int = DayKey.weekday(date)
         return sessions.filter { $0.weekday == wd }.map { PlanItem.session($0) } + activities(on: date).map { PlanItem.activity($0) }
+    }
+
+    func item(id: String) -> PlanItem? {
+        if let s = sessionNamed(id) { return .session(s) }
+        return activityNamed(id).map { PlanItem.activity($0) }
     }
 
     /// How many workouts a week the plan has: its days, or the cycle's share of a week.
@@ -197,14 +207,76 @@ struct TodayCard: View {
     /// A run, ride or walk on the map.
     var move: (MoveKind) -> Void
     var build: (PlanBuilder.Step) -> Void
-    @AppStorage("plan.skipped") private var skipped = ""
     @AppStorage("plan.routinesInviteHidden") private var inviteHidden = false
     @State private var askedHealth = false
+    /// Not today, asked about: move it to the next free day, or skip it.
+    @State private var notToday: PlanItem?
     private var store: Store { Store.shared }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
             .padding(.vertical, 8)
+            .confirmationDialog("Not today", isPresented: Binding(get: { notToday != nil }, set: { if !$0 { notToday = nil } }),
+                                titleVisibility: .hidden, presenting: notToday) { (x: PlanItem) in
+                if let p = plan, let d = freeDay(p) {
+                    Button("Move it to \(dayName(d))") { moveToday(x, to: d) }
+                }
+                Button("Skip it") { skipToday(x) }
+                Button("Cancel", role: .cancel) { notToday = nil }
+            } message: { _ in
+                Text("Either way the plan carries on. Nothing to catch up.")
+            }
+    }
+
+    private func dayName(_ d: String) -> String {
+        d == DayKey.shift(store.today, days: 1) ? "tomorrow" : DayKey.date(d).formatted(.dateTime.weekday(.wide))
+    }
+
+    /// The next day in the coming six with nothing on it.
+    private func freeDay(_ p: WorkoutPlan) -> String? {
+        let today: String = store.today
+        for k in 1...6 {
+            let d: String = DayKey.shift(today, days: k)
+            if p.items(on: d, today: today).isEmpty { return d }
+        }
+        return nil
+    }
+
+    private func todayIds(_ p: WorkoutPlan) -> [String] { p.items(on: store.today, today: store.today).map(\.planId) }
+
+    private func skipToday(_ x: PlanItem) {
+        guard let p = plan else { return }
+        let ids: [String] = todayIds(p).filter { $0 != x.planId }
+        store.changeDays { $0[store.today] = ids }
+    }
+
+    private func moveToday(_ x: PlanItem, to d: String) {
+        guard let p = plan else { return }
+        let ids: [String] = todayIds(p).filter { $0 != x.planId }
+        store.changeDays { (c: inout [String: [String]]) in c[store.today] = ids; c[d] = [x.planId] }
+    }
+
+    /// Today's was done earlier this week instead (brought forward on a rest day): today's a plain rest day, not a day off.
+    private func broughtForward(_ p: WorkoutPlan) -> Bool {
+        let today: String = store.today, mon: String = WorkoutPlan.monday(today)
+        let was: Set<String> = Set(p.planned(on: today, today: today).map(\.planId))
+        for k in 1...6 {
+            let d: String = DayKey.shift(today, days: -k)
+            guard d >= mon else { break }
+            if let c = p.changes[d], c.contains(where: { was.contains($0) }) { return true }
+        }
+        return false
+    }
+
+    /// Where today's moved to, if it was: the day in the next six that has one of today's planned ones.
+    private func movedTo(_ p: WorkoutPlan) -> String? {
+        let today: String = store.today
+        let was: Set<String> = Set(p.planned(on: today, today: today).map(\.planId))
+        for k in 1...6 {
+            let d: String = DayKey.shift(today, days: k)
+            if let c = p.changes[d], c.contains(where: { was.contains($0) }) { return d }
+        }
+        return nil
     }
 
     private var mine: [JSON] { store.routines.filter { !list($0["exercises"]).isEmpty } }
@@ -222,8 +294,8 @@ struct TodayCard: View {
         let items: [PlanItem] = p.items(on: today, today: today)
         if p.inOrder && p.since > today, let last = p.upNext(-1) {
             done(p, p.label(of: last))
-        } else if skipped == today {
-            skippedCard
+        } else if items.isEmpty && p.changes[today] != nil && !p.planned(on: today, today: today).isEmpty && !broughtForward(p) {
+            skippedCard(p)
         } else if let first = items.first {
             if store.planDone(first, on: today) { done(p, store.planLabel(first)) } else { itemCard(first, p) }
             ForEach(items.dropFirst()) { (x: PlanItem) in also(x) }
@@ -294,7 +366,8 @@ struct TodayCard: View {
         HStack {
             swapMenu(x, p)
             Spacer()
-            link("Not today", quiet: true) { skipped = store.today }
+            // in order, a day off just means it's up tomorrow instead; on weekdays, move it or skip it
+            link("Not today", quiet: true) { if p.inOrder { skipToday(x) } else { notToday = x } }
         }
     }
 
@@ -378,9 +451,25 @@ struct TodayCard: View {
         }
     }
 
-    /// In order, the one picked comes up now and the rest keep their order; on weekdays it's just done today.
+    /// In order, the one picked comes up now and the rest keep their order. On weekdays the two trade days this week:
+    /// Thursday's Lower today, today's Upper on Thursday (or, if its day's gone by, the next free day).
     private func swap(to o: PlanItem, _ p: WorkoutPlan) {
-        if p.inOrder, !p.order.isEmpty {
+        if !p.inOrder {
+            let today: String = store.today
+            let mine: [String] = todayIds(p)
+            let now: String? = mine.first
+            let theirs: String? = (1...6).map { DayKey.shift(today, days: $0) }
+                .first { (d: String) -> Bool in p.items(on: d, today: today).contains { $0.planId == o.planId } }
+            let free: String? = theirs == nil ? freeDay(p) : nil
+            store.changeDays { (c: inout [String: [String]]) in
+                c[today] = mine.map { $0 == now ? o.planId : $0 }
+                if let d = theirs, let now {
+                    c[d] = p.items(on: d, today: today).map { $0.planId == o.planId ? now : $0.planId }
+                } else if let d = free, let now {
+                    c[d] = [now]
+                }
+            }
+        } else if !p.order.isEmpty {
             var q: WorkoutPlan = p
             let at: Int = ((p.at % p.order.count) + p.order.count) % p.order.count
             if let j = (1..<p.order.count).map({ (at + $0) % p.order.count }).first(where: { q.order[$0] == o.planId }) {
@@ -435,11 +524,19 @@ struct TodayCard: View {
         return nil
     }
 
-    private var skippedCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private func skippedCard(_ p: WorkoutPlan) -> some View {
+        let moved: String? = movedTo(p)
+        let said: String = moved.map { "Moved to \(dayName($0)). A walk still counts today." }
+            ?? (p.inOrder ? "It's up again tomorrow. A walk still counts today." : "The plan carries on. A walk still counts today.")
+        return VStack(alignment: .leading, spacing: 12) {
             header("Today", "Not today")
-            titled("moon", "Taking today off", "The plan carries on from tomorrow. A walk still counts.")
-            link("Undo") { skipped = "" }
+            titled("moon", "Taking today off", said)
+            link("Undo") {
+                store.changeDays { (c: inout [String: [String]]) in
+                    c[store.today] = nil
+                    if let moved { c[moved] = nil }
+                }
+            }
         }
     }
 
@@ -456,7 +553,14 @@ struct TodayCard: View {
                 }
             }
         } else if let n = nextPlanned(p, after: today) {
-            link("Do \(DayKey.date(n.date).formatted(.dateTime.weekday(.wide)))'s \(store.planLabel(n.item).lowercased()) today") { doIt(n.item) }
+            link("Do \(DayKey.date(n.date).formatted(.dateTime.weekday(.wide)))'s \(store.planLabel(n.item).lowercased()) today") {
+                // it comes forward: today has it, its own day doesn't
+                store.changeDays { (c: inout [String: [String]]) in
+                    c[today] = [n.item.planId]
+                    c[n.date] = p.items(on: n.date, today: today).map(\.planId).filter { $0 != n.item.planId }
+                }
+                doIt(n.item)
+            }
         }
     }
 

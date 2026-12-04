@@ -11,6 +11,8 @@ struct PlanAnswers {
     var perWeek: Int = 3
     var minutes: Int = 30              // 20, 30, 45, or 75 for an hour or more
     var level: Int = 0                 // 0 not much yet, 1 now and then, 2 most weeks, 3 a lot
+    /// How long they've lifted, asked with weights (4 Dec): new, some, lots. Being active isn't lifting experience.
+    var lifting: String = "new"
     var kit: String = "gym"            // gym, dumbbells, none (band for Strong and steady)
     var focus: [String] = []
     var keep: [JSON] = []
@@ -110,7 +112,7 @@ enum PlanMaker {
         let dayList: [Int] = a.anyDays ? Training.weekdays(max(1, min(6, a.perWeek))) : mondayFirst(a.days.isEmpty ? [1, 3, 6] : Array(a.days))
         let plan: [Int: [String]] = spread(days: dayList, shares: shares(n: dayList.count, picks: picks, goal: a.goal), picks: picks, goal: a.goal)
         let daysOf: (String) -> [Int] = { (p: String) -> [Int] in mondayFirst(plan.filter { $0.value.contains(p) }.map(\.key)) }
-        let exp: String = experience(a.level)
+        let exp: String = a.lifting
 
         var sessions: [PlanSession] = []
         var goal: String = liftGoal(a.goal)
