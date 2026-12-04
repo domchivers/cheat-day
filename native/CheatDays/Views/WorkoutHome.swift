@@ -624,7 +624,7 @@ struct UpNext: Identifiable {
     let sub: String
     let when: String
 
-    static func list(_ p: WorkoutPlan, store: Store) -> [UpNext] {
+    @MainActor static func list(_ p: WorkoutPlan, store: Store) -> [UpNext] {
         let today: String = store.today
         var out: [UpNext] = []
         for k in 1...14 where out.count < 2 {
