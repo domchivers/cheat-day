@@ -56,10 +56,24 @@ enum FoodReference {
         let kcal = e.kcal * eaten / 100, protein = e.p * eaten / 100
         let kcalOff = abs((num(g["kcal"]) ?? 0) - kcal) / kcal > tolerance
         let proteinOff = e.p >= 5 && abs((num(g["protein_g"]) ?? 0) - protein) / protein > 0.2
-        guard kcalOff || proteinOff else { return (g, false) }
+        // the right calories and protein with carbs or fat that can't be (4 Dec: 234 g raw chicken breast at 229 kcal and
+        // 53 g protein, all right, but 53 g carbs: the protein copied into carbs, and the plate's carbs 50 g too high)
+        let macroOff = Self.macroOff(said: g, eaten: eaten, c100: e.c, f100: e.f)
+        guard kcalOff || proteinOff || macroOff else { return (g, false) }
         var x = g
         x["kcal"] = kcal.rounded(); x["protein_g"] = protein; x["carbs_g"] = e.c * eaten / 100; x["fat_g"] = e.f * eaten / 100
         return (x, true)
+    }
+
+    /// Carbs or fat far from the table's for that weight: more than 5 g and more than half again off (or any real amount
+    /// where the table has next to none, as on plain meat and fish).
+    static func macroOff(said g: JSON, eaten: Double, c100: Double, f100: Double) -> Bool {
+        func off(_ said: Double?, _ per100: Double) -> Bool {
+            guard let said else { return false }
+            let want = per100 * eaten / 100, d = abs(said - want)
+            return d > 5 && d > want * 0.5
+        }
+        return off(num(g["carbs_g"]), c100) || off(num(g["fat_g"]), f100)
     }
 
     /// Any other ingredient against their country's food table. Far from the AI's number (under 40% or over 2.5 times) probably
@@ -67,7 +81,8 @@ enum FoodReference {
     private static func correctedFromData(_ g: JSON, grams: Double) -> (item: JSON, changed: Bool) {
         guard let f = FoodTable.current.find(str(g["name"])), f.kcal > 0, !fatClash(str(g["name"]), f.name, fat100: f.f) else { return (g, false) }
         let said = num(g["kcal"]) ?? 0, kcal = f.kcal * grams / 100
-        guard said >= kcal * 0.4, said <= kcal * 2.5, abs(said - kcal) > max(kcal * tolerance, 15) else { return (g, false) }
+        guard said >= kcal * 0.4, said <= kcal * 2.5,
+              abs(said - kcal) > max(kcal * tolerance, 15) || macroOff(said: g, eaten: grams, c100: f.c, f100: f.f) else { return (g, false) }
         var x = g
         x["kcal"] = kcal.rounded(); x["protein_g"] = f.p * grams / 100; x["carbs_g"] = f.c * grams / 100; x["fat_g"] = f.f * grams / 100
         return (x, true)
@@ -185,7 +200,7 @@ enum FoodReference {
     static func protein(promisedBy dish: String, in items: [JSON]) -> String? {
         let kcal = items.reduce(0) { $0 + (num($1["kcal"]) ?? 0) }, p = items.reduce(0) { $0 + (num($1["protein_g"]) ?? 0) }
         guard dish.lowercased().contains("protein"), kcal > 0, p * 4 / kcal < 0.2 else { return nil }
-        return "This is called (dish) but only (Int((p * 4 / kcal * 100).rounded()))% of its calories are protein."
+        return "This is called \(dish) but only \(Int((p * 4 / kcal * 100).rounded()))% of its calories are protein."
     }
 
     /// A whole recipe version's ingredients checked: the numbers put right, what's still odd flagged, and a note of how many changed.

@@ -1576,7 +1576,9 @@ enum Assistant {
     /// with an earlier part's and either its grams are the same, or its protein per gram as the AI gave it (asked, in
     /// the same order as checked) is within 3% of that part's. Earlier is the chat's parts and ingredients, latest first.
     static func steadyRecipe(_ checked: [JSON], asked: [JSON], earlier: [JSON]) -> [JSON] {
-        let old = earlier.filter { pos($0["grams"]) != nil && pos($0["kcal"]) != nil }
+        // never one whose numbers were wrong, or that a card flagged (4 Dec: the chicken with 53 g carbs, "fixed" as a
+        // thigh, kept every wrong number because the grams matched)
+        let old = earlier.filter { pos($0["grams"]) != nil && pos($0["kcal"]) != nil && $0["flagged"] as? Bool != true && !stale($0) }
         guard !old.isEmpty else { return checked }
         return checked.enumerated().map { i, x -> JSON in
             guard let g = pos(x["grams"]) else { return x }
@@ -1596,14 +1598,40 @@ enum Assistant {
         }
     }
 
+    /// A part's protein, carbs and fat from the food table for its weight, when the table's calories for that weight are
+    /// within 15% of the part's (the calories were right, so it's the same food). Nil when no plain table food fits.
+    static func tableMacros(_ x: JSON) -> JSON? {
+        guard let g = pos(x["grams"]), let k = num(x["kcal"]), k > 0 else { return nil }
+        let name: String = str(x["name"])
+        var per: (kcal: Double, p: Double, c: Double, f: Double)? = nil
+        if cooking(x) != true, let e = FoodReference.match(name), sameCooking(name, e.name), !FoodReference.differentDish(name, e.name) {
+            per = (e.kcal, e.p, e.c, e.f)
+        } else if let t = FoodTable.current.find(name), t.kcal > 0, FoodReference.sameFood(asked: name, got: t.name), !FoodReference.differentDish(name, t.name) {
+            per = (t.kcal, t.p, t.c, t.f)
+        }
+        guard let per, abs(per.kcal * g / 100 - k) <= 0.15 * k else { return nil }
+        var y: JSON = x
+        y["protein_g"] = per.p * g / 100; y["carbs_g"] = per.c * g / 100; y["fat_g"] = per.f * g / 100
+        return y
+    }
+
     /// Every part through Sanity: calories that don't fit the macros are fixed from them, odd values are flagged on
     /// the card (and the totals added up again).
     static func sane(_ e: JSON) -> JSON {
         guard on("sane") else { return e }
-        var parts = CheatDays.list(e["parts"]), flags: [String] = [], fixed = false
+        var parts = CheatDays.list(e["parts"]), flags: [String] = [], fixed = false, macros = false
         for i in parts.indices {
-            let x = parts[i], k = num(x["kcal"]) ?? 0
-            let r = Sanity.check(name: str(x["name"]), grams: num(x["grams"]), kcal: k, p: num(x["protein_g"]), c: num(x["carbs_g"]), f: num(x["fat_g"]), cookedTag: cooking(x))
+            var x = parts[i]
+            let k = num(x["kcal"]) ?? 0
+            var r = Sanity.check(name: str(x["name"]), grams: num(x["grams"]), kcal: k, p: num(x["protein_g"]), c: num(x["carbs_g"]), f: num(x["fat_g"]), cookedTag: cooking(x))
+            // the calories right for the food but the protein, carbs and fat not adding up to them: the macros are what's
+            // wrong, so they come from the food table, rather than the calories being put up to fit them (4 Dec: raw chicken
+            // breast, 229 kcal and 53 g protein, both right, with 53 g carbs; it was "fixed" to 440 kcal)
+            if r.kcal != k, let y = tableMacros(x) {
+                x = y; parts[i] = y; macros = true
+                r = Sanity.check(name: str(x["name"]), grams: num(x["grams"]), kcal: k, p: num(x["protein_g"]), c: num(x["carbs_g"]), f: num(x["fat_g"]), cookedTag: cooking(x))
+                flags.append("\(str(x["name"])): its protein, carbs and fat didn't add up to its calories, so they're from the food table.")
+            }
             // chicken boiled down to 60% of its weight really has 37 g protein per 100 g: theirs, so not "more than chicken has"
             let own = ["them", "label"].contains(str(x["numbers_from"])) || ["them", "label"].contains(str(x["src"]))
             // and a label's calories stand: a protein bar at 190 kcal with 21 P, 22 C (much of it fibre) and 8 F was
@@ -1616,9 +1644,10 @@ enum Assistant {
         }
         var out = e
         if !parts.isEmpty { out["parts"] = parts }
-        if fixed {
+        if fixed || macros {
             func sum(_ k: String) -> Double { parts.reduce(0) { $0 + (num($1[k]) ?? 0) } }
             out["kcal_total"] = sum("kcal").rounded()
+            if macros { out["protein_g"] = sum("protein_g"); out["carbs_g"] = sum("carbs_g"); out["fat_g"] = sum("fat_g") }
         }
         if parts.isEmpty {   // a plate with no parts: the plate itself
             let r = Sanity.check(name: str(e["name"]), grams: num(e["portion_g"]), kcal: num(e["kcal_total"]) ?? 0,
