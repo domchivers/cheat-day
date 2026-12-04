@@ -431,13 +431,9 @@ struct SessionView: View {
             let name = s.exercises[i].name
             // the bigger lifts rest longer (rule sheet)
             s.restUntil = Double(nowMs() + store.rest(for: name) * 1000)
-            let prev = num(store.exercise(name)?["best1rm"]) ?? 0
-            let e1 = Store.est(kg: set.kg, reps: set.reps)
-            let sessionBest = s.exercises.filter { $0.name.lowercased() == name.lowercased() }.flatMap(\.sets)
-                .filter { $0.pb && $0.id != setId }.map { Store.est(kg: $0.kg, reps: $0.reps) }.max() ?? 0
-            if prev > 0, e1 > max(prev, sessionBest) {
+            if let said = store.setBest(name, index: j, set: set, in: s) {
                 set.pb = true
-                show("New best for \(name): \(Fmt.kg(set.kg)) kg × \(Fmt.one(set.reps))")
+                show(said)
             }
         }
         withAnimation(.snappy) { s.exercises[i].sets[j] = set }

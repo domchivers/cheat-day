@@ -244,6 +244,28 @@ extension Store {
     /// Rest by the move (rule sheet): the bigger lifts get at least 2½ minutes, the rest what they've set.
     func rest(for name: String) -> Int { MuscleWork.compound(name) ? max(restSeconds, 150) : restSeconds }
 
+    /// A just-ticked set as a best (4 Dec, the owner: "set 2/3/4 PBs"): the best estimated one-rep max ever, or the
+    /// best that set number has ever been for this exercise (weight and reps as an estimated max; reps alone with no
+    /// weight). Returns the banner's words, or nil. Nothing to beat (a first time, or a set number never done) is no PB.
+    func setBest(_ name: String, index j: Int, set: LiveSet, in s: LiveSession) -> String? {
+        let what: String = "\(set.kg > 0 ? "\(Fmt.kg(set.kg)) kg × " : "")\(Fmt.one(set.reps))\(set.kg > 0 ? "" : " reps")"
+        let e1: Double = Store.est(kg: set.kg, reps: set.reps)
+        let prev: Double = num(exercise(name)?["best1rm"]) ?? 0
+        let sessionBest: Double = s.exercises.filter { $0.name.lowercased() == name.lowercased() }.flatMap(\.sets)
+            .filter { $0.pb && $0.id != set.id }.map { Store.est(kg: $0.kg, reps: $0.reps) }.max() ?? 0
+        if prev > 0, e1 > max(prev, sessionBest) { return "New best for \(name): \(what)" }
+        func score(_ kg: Double, _ reps: Double) -> Double { kg > 0 ? Store.est(kg: kg, reps: reps) : reps }
+        var best: Double? = nil
+        for l in sessions(of: name).map(\.lift) {
+            let d: [JSON] = list(l["detail"])
+            guard d.indices.contains(j) else { continue }
+            let v: Double = score(num(d[j]["kg"]) ?? 0, num(d[j]["reps"]) ?? 0)
+            best = max(best ?? 0, v)
+        }
+        guard let best, best > 0, score(set.kg, set.reps) > best else { return nil }
+        return "Best set \(j + 1) yet for \(name): \(what)"
+    }
+
     func lastLine(_ name: String) -> String {
         let rec = exercise(name), sets = lastSets(name)
         guard rec != nil || sets != nil else { return "New exercise" }
