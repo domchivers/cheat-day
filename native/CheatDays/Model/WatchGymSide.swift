@@ -139,15 +139,15 @@ enum WatchGymSide {
             if let kg = a.kg { set.kg = max(0, kg) }
             if let reps = a.reps { set.reps = max(1, reps) }
             if set.reps <= 0 { set.reps = 1 }
-            set.done = true; set.pb = false
+            set.done = true; set.pb = false; set.setPb = false
             s.lastAt = now
             s.restUntil = now + Double(store.rest(for: s.exercises[i].name) * 1000)
             SessionView.remindIfIdle()
             // a new best, as SessionView finds one
             let name: String = s.exercises[i].name
-            if let said = store.setBest(name, index: j, set: set, in: s) {
-                set.pb = true
-                note = said
+            if let best = store.setBest(name, index: j, set: set, in: s) {
+                set.pb = true; set.setPb = best.setOnly
+                note = best.said
             }
             s.exercises[i].sets[j] = set
             // a changed weight or rep count carries on to the later sets that still had the old number

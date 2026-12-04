@@ -11,6 +11,7 @@ struct SessionView: View {
     @State private var finishing = false
     @State private var minutesText = ""
     @State private var banner: String?
+    @State private var bannerGreen = false
     @State private var restOver = 0
     @State private var finished = false
     @State private var saving: Task<Void, Never>?
@@ -116,7 +117,8 @@ struct SessionView: View {
         .sensoryFeedback(.warning, trigger: restOver)
         .overlay(alignment: .top) {
             if let banner {
-                Text(banner).font(.subheadline.weight(.bold)).padding(.horizontal, 16).padding(.vertical, 10)
+                Text(banner).font(.subheadline.weight(.bold)).foregroundStyle(bannerGreen ? Color.green : Color.primary)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(.ultraThinMaterial, in: Capsule()).padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
@@ -423,7 +425,7 @@ struct SessionView: View {
     private func tick(_ exId: UUID, _ setId: UUID) {
         guard let i = index(exId), let j = s.exercises[i].sets.firstIndex(where: { $0.id == setId }) else { return }
         var set = s.exercises[i].sets[j]
-        set.done.toggle(); set.pb = false
+        set.done.toggle(); set.pb = false; set.setPb = false
         if set.done {
             s.lastAt = Double(nowMs())
             Self.remindIfIdle()
@@ -431,9 +433,9 @@ struct SessionView: View {
             let name = s.exercises[i].name
             // the bigger lifts rest longer (rule sheet)
             s.restUntil = Double(nowMs() + store.rest(for: name) * 1000)
-            if let said = store.setBest(name, index: j, set: set, in: s) {
-                set.pb = true
-                show(said)
+            if let best = store.setBest(name, index: j, set: set, in: s) {
+                set.pb = true; set.setPb = best.setOnly
+                show(best.said, green: best.setOnly)
             }
         }
         withAnimation(.snappy) { s.exercises[i].sets[j] = set }
@@ -459,7 +461,9 @@ struct SessionView: View {
         _ = withAnimation { s.exercises[i].sets.removeLast() }
     }
 
-    private func show(_ text: String) {
+    /// A note across the top; green for a set's own PB (4 Dec, design/set-pb-colour-mockup.html A).
+    private func show(_ text: String, green: Bool = false) {
+        bannerGreen = green
         withAnimation(.snappy) { banner = text }
         Task { try? await Task.sleep(nanoseconds: 2_600_000_000); withAnimation { if banner == text { banner = nil } } }
     }
@@ -553,7 +557,7 @@ struct SetRow: View {
         HStack(spacing: 10) {
             Text(set.pb ? "PB" : label)
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(set.pb ? Color.yellow : (isNext ? Theme.accent : Color.secondary))
+                .foregroundStyle(set.pb ? (set.setPb ? Color.green : Color.yellow) : (isNext ? Theme.accent : Color.secondary))
                 .frame(width: 46, alignment: .leading)
             box($repsText, "reps", field: "reps")
             box($kgText, "kg", field: "kg")

@@ -53,6 +53,8 @@ struct LiveSet: Identifiable, Equatable {
     var kg: Double
     var done = false
     var pb = false
+    /// The PB is the best this set number has been, not the best ever (4 Dec): green, not yellow.
+    var setPb = false
     /// Reps left in the tank on a move's last set (4 Dec, design/plan-workout-additions-mockup.html): optional.
     var left: Int? = nil
 }
@@ -95,7 +97,7 @@ struct LiveSession: Equatable {
         pain = ((j["pain"] as? [String: Any]) ?? [:]).compactMapValues { (v: Any) -> Int? in num(v).map { Int($0) } }
         exercises = list(j["exercises"]).map { e in
             LiveExercise(name: str(e["exercise"]), sets: list(e["sets"]).map { s in
-                LiveSet(reps: num(s["reps"]) ?? 0, kg: num(s["kg"]) ?? 0, done: (s["done"] as? Bool) ?? false, pb: (s["pb"] as? Bool) ?? false,
+                LiveSet(reps: num(s["reps"]) ?? 0, kg: num(s["kg"]) ?? 0, done: (s["done"] as? Bool) ?? false, pb: (s["pb"] as? Bool) ?? false, setPb: (s["setPb"] as? Bool) ?? false,
                         left: num(s["left"]).map { Int($0) })
             })
         }
@@ -107,7 +109,7 @@ struct LiveSession: Equatable {
         j["restUntil"] = restUntil.map { Int($0) as Any } ?? NSNull()
         j["lastAt"] = lastAt.map { Int($0) as Any } ?? NSNull()
         j["exercises"] = exercises.map { e -> JSON in
-            ["exercise": e.name, "sets": e.sets.map { s -> JSON in var o: JSON = ["reps": s.reps, "kg": s.kg, "done": s.done, "pb": s.pb]; if let l = s.left { o["left"] = l }; return o }]
+            ["exercise": e.name, "sets": e.sets.map { s -> JSON in var o: JSON = ["reps": s.reps, "kg": s.kg, "done": s.done, "pb": s.pb]; if let l = s.left { o["left"] = l }; if s.setPb { o["setPb"] = true }; return o }]
         }
         if !pain.isEmpty { j["pain"] = pain }
         return j
@@ -247,13 +249,13 @@ extension Store {
     /// A just-ticked set as a best (4 Dec, the owner: "set 2/3/4 PBs"): the best estimated one-rep max ever, or the
     /// best that set number has ever been for this exercise (weight and reps as an estimated max; reps alone with no
     /// weight). Returns the banner's words, or nil. Nothing to beat (a first time, or a set number never done) is no PB.
-    func setBest(_ name: String, index j: Int, set: LiveSet, in s: LiveSession) -> String? {
+    func setBest(_ name: String, index j: Int, set: LiveSet, in s: LiveSession) -> (said: String, setOnly: Bool)? {
         let what: String = "\(set.kg > 0 ? "\(Fmt.kg(set.kg)) kg × " : "")\(Fmt.one(set.reps))\(set.kg > 0 ? "" : " reps")"
         let e1: Double = Store.est(kg: set.kg, reps: set.reps)
         let prev: Double = num(exercise(name)?["best1rm"]) ?? 0
         let sessionBest: Double = s.exercises.filter { $0.name.lowercased() == name.lowercased() }.flatMap(\.sets)
-            .filter { $0.pb && $0.id != set.id }.map { Store.est(kg: $0.kg, reps: $0.reps) }.max() ?? 0
-        if prev > 0, e1 > max(prev, sessionBest) { return "New best for \(name): \(what)" }
+            .filter { $0.pb && !$0.setPb && $0.id != set.id }.map { Store.est(kg: $0.kg, reps: $0.reps) }.max() ?? 0
+        if prev > 0, e1 > max(prev, sessionBest) { return ("New best for \(name): \(what)", false) }
         func score(_ kg: Double, _ reps: Double) -> Double { kg > 0 ? Store.est(kg: kg, reps: reps) : reps }
         var best: Double? = nil
         for l in sessions(of: name).map(\.lift) {
@@ -263,7 +265,7 @@ extension Store {
             best = max(best ?? 0, v)
         }
         guard let best, best > 0, score(set.kg, set.reps) > best else { return nil }
-        return "Best set \(j + 1) yet for \(name): \(what)"
+        return ("Best set \(j + 1) yet for \(name): \(what)", true)
     }
 
     func lastLine(_ name: String) -> String {
