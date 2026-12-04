@@ -174,8 +174,9 @@ struct WorkoutsView: View {
             .scrollContentBackground(.hidden)
             .background(Theme.bg)
             // (25 Nov, "weird hanging in place": the page was held down, with no spinner, until all four were done, the
-            // Apple Health ones slow; now it goes back up within a moment and they finish behind it)
-            .refreshable { await briefly { await store.sync(); await Steps.shared.refresh(); await HealthSync.tickPlan(); await HealthSync.matchWatch() } }
+            // Apple Health ones slow. 4 Dec, the owner's recording: even 0.8 s held down still read as stuck, so now it
+            // springs straight back and the page updates as they land)
+            .refreshable { Task { @MainActor in await store.sync(); await Steps.shared.refresh(); await HealthSync.tickPlan(); await HealthSync.matchWatch() } }
             // (planned runs and classes a watch saved to Apple Health, ticked off: 25 Nov)
             .task { await Steps.shared.refresh(); await HealthSync.tickPlan(); await HealthSync.matchWatch(); store.moveCycleOn() }
             // an in-order plan moves on past what's been done
