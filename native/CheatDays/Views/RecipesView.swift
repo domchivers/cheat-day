@@ -45,6 +45,11 @@ struct RecipesView: View {
                                     if s != .yours { BookBrowse(compact: s == .all) { go(.book) } }
                                 }
                                 .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 28)
+                                // (4 Dec, the owner: "you can't scroll down here", the last cuisines cut off) each page at its
+                                // own full height, never the pager's: offered the pager's height (the one measured before the
+                                // book or its cuisines were in), the page squeezed into it and measured that again, so the
+                                // pager never grew and the bottom of the page sat past the end of the scroll
+                                .fixedSize(horizontal: false, vertical: true)
                                 .background(GeometryReader { g in Color.clear.preference(key: PageHeights.self, value: [s.rawValue: g.size.height]) })
                                 .containerRelativeFrame(.horizontal)
                                 .id(s)
