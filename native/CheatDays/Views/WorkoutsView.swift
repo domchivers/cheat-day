@@ -1,10 +1,8 @@
 import Charts
 import SwiftUI
 
-private struct DayBar: Identifiable { let id: String; let label: String; let kcal: Double; let walk: Double; let today: Bool }
-
-/// Workouts, laid out like Progress: the week in big type and bars, Weights, Run and Log one side by side, today's and
-/// your routines, then the rest in a list. With no plan, getting one sits under the three.
+/// Workouts (4 Dec, design/workouts-home-redesign-mockup.html): this week Monday to Sunday, one Today card, Log a
+/// workout and Something else, Coming up, then today's, your bests and routines, and the rest in a list.
 struct WorkoutsView: View {
     @State private var showSession = false
     @State private var showActivity = false
@@ -27,7 +25,8 @@ struct WorkoutsView: View {
     @State private var renaming: JSON?
     @State private var renameText = ""
     @State private var nameTaken: String?
-    @State private var building = false
+    /// The plan builder, open at a step: the questions, your own routines, or the ready-made plans.
+    @State private var buildFrom: PlanBuilder.Step?
     @State private var lookAlike: (keep: String, merge: String, keepCount: Int, mergeCount: Int)?
     private var store: Store { Store.shared }
 
@@ -71,42 +70,48 @@ struct WorkoutsView: View {
                     }
                     .listRowBackground(Theme.hero)
                 }
-                if let plan = store.workoutPlan {
-                    Section {
-                        PlanCard(plan: plan, start: { ps in
-                            if store.session == nil { store.startPlanSession(ps, plan: plan) }
-                            showSession = true
-                        }, log: { a in planned = a }, run: { _ in runTimer = true })
-                        .listRowBackground(Theme.hero)
-                        if !plan.sessions.isEmpty { VolumeRows(plan: plan) }
-                        NavigationLink { PlanEditor() } label: { Label("Edit your week", systemImage: "slider.horizontal.3") }
-                    }
+                // this week, Monday to Sunday, and its bars; planned days to come as dashed outlines (4 Dec)
+                Section {
+                    WeekHero(plan: store.workoutPlan)
+                        .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 10, leading: 24, bottom: 6, trailing: 20))
                 }
-                Section { hero.padding(.leading, 8).padding(.vertical, 12).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
-                if tracked || weekHasBars { Section { weekCard } }
-                // three ways in, side by side (26 Nov, design/start-run-mockup.html): weights, a run, or one to log
+                if store.workoutPlan != nil, let back = store.backAfterGap {
+                    Section {
+                        (Text("Good to see you back. ").fontWeight(.semibold).foregroundColor(Theme.walk)
+                         + Text("\(back.day == "Today" ? "Today's" : back.day + " was") your first workout in \(back.gap) days. The plan carries on from here, nothing to catch up."))
+                            .font(.subheadline)
+                    }
+                    .listRowBackground(Theme.walk.opacity(0.12))
+                }
+                // one Today card: today's workout and one Start, a rest day, done, or the invitation to a plan
+                Section {
+                    TodayCard(plan: store.workoutPlan, start: { ps in
+                        if store.session == nil, let p = store.workoutPlan { store.startPlanSession(ps, plan: p) }
+                        showSession = true
+                    }, log: { a in planned = a }, run: { _ in runTimer = true }, move: { k in moving = k }, build: { s in buildFrom = s })
+                }
+                .listRowBackground(Theme.hero)
                 Section {
                     HStack(spacing: 10) {
-                        Button {
-                            // with a session going, Weights goes back to it rather than starting another
-                            if store.session == nil { store.startSession(nil) }
-                            showSession = true
-                        } label: { pill("dumbbell.fill", "Weights", filled: true) }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(store.session == nil ? "Start a weights session" : "Back to your session")
-                        Button { StartPanel.present(true, $startPicking) } label: { pill("play.fill", "Start", filled: true) }
-                            .buttonStyle(.borderless).accessibilityLabel("Start a run, ride, walk or timed workout")
-                        Button { showActivity = true } label: { pill("plus", "Log one", filled: false) }
-                            .buttonStyle(.borderless).accessibilityLabel("Log a walk, run or class")
+                        Button { showActivity = true } label: { pill("plus", "Log a workout") }
+                            .buttonStyle(.borderless).accessibilityLabel("Log a workout you've done")
+                        Menu {
+                            Button { weights() } label: { Label(store.session == nil ? "Weights session" : "Back to your session", systemImage: "dumbbell.fill") }
+                            Button { StartPanel.present(true, $startPicking) } label: { Label("Run, ride, walk or time it", systemImage: "figure.run") }
+                        } label: { pill("play.fill", store.workoutPlan == nil ? "Start a workout" : "Something else") }
+                        .accessibilityLabel("Start a weights session, run, ride or walk")
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 }
-                // no plan yet: getting one sits right under the ways in, however long they've been tracking
-                if store.workoutPlan == nil {
-                    Section { planRow("Get a workout plan", "Runs, classes, weights or moves at home") }
+                if let plan = store.workoutPlan {
+                    let up: [UpNext] = UpNext.list(plan, store: store)
+                    Section {
+                        ForEach(up) { (u: UpNext) in upRow(u) }
+                        if !plan.sessions.isEmpty && plan.sessions.allSatisfy({ $0.routineId == nil }) { VolumeRows(plan: plan) }
+                        NavigationLink { PlanEditor() } label: { Label("Edit your week", systemImage: "slider.horizontal.3") }
+                    } header: { head("Coming up") }
                 }
-                bestsSection
                 let walked = Steps.shared.today
                 if !store.todayWorkouts.isEmpty || walked != nil {
                     Section {
@@ -117,9 +122,10 @@ struct WorkoutsView: View {
                                 .swipeActions { Button(role: .destructive) { store.deleteWorkout(str(w["id"])) } label: { Label("Delete", systemImage: "trash") } }
                         }
                     } header: { head("Today") } footer: {
-                        if walked != nil { Text("Walking is counted from your steps and weight. It isn't a workout, so it doesn't add to your workout count, badges or budget.") }
+                        if walked != nil { Text("Walking is counted from your steps and weight. It isn't a workout, so it doesn't add to your workout count, badges or budget. A walk you start or log is a workout.") }
                     }
                 }
+                bestsSection
                 if !store.routines.isEmpty {
                     Section {
                         ForEach(keyed(store.routines)) { entry in
@@ -171,8 +177,9 @@ struct WorkoutsView: View {
             // Apple Health ones slow; now it goes back up within a moment and they finish behind it)
             .refreshable { await briefly { await store.sync(); await Steps.shared.refresh(); await HealthSync.tickPlan(); await HealthSync.matchWatch() } }
             // (planned runs and classes a watch saved to Apple Health, ticked off: 25 Nov)
-            .task { await Steps.shared.refresh(); await HealthSync.tickPlan(); await HealthSync.matchWatch() }
-            .onAppear { checkNames() }
+            .task { await Steps.shared.refresh(); await HealthSync.tickPlan(); await HealthSync.matchWatch(); store.moveCycleOn() }
+            // an in-order plan moves on past what's been done
+            .onAppear { checkNames(); store.moveCycleOn() }
             .confirmationDialog("Are these the same exercise?", isPresented: Binding(get: { lookAlike != nil }, set: { if !$0 { lookAlike = nil } }), titleVisibility: .visible, presenting: lookAlike) { pair in
                 Button("Merge into \(pair.keep)") { store.mergeExercise(pair.merge, into: pair.keep); lookAlike = nil; checkNames() }
                 Button("Keep them separate") { ExerciseNames.keepApart(pair.keep, pair.merge); lookAlike = nil }
@@ -181,7 +188,7 @@ struct WorkoutsView: View {
             }
             .navigationDestination(isPresented: $showSession) { SessionView() }
             .navigationDestination(isPresented: $showBests) { BestsView() }
-            .sheet(isPresented: $building) { PlanBuilder() }
+            .sheet(item: $buildFrom) { s in PlanBuilder(start: s) }
             .alert("Rename routine", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                 TextField("Routine name", text: $renameText)
                 Button("Save") { if let r = renaming { rename(r, to: renameText) }; renaming = nil }
@@ -213,40 +220,6 @@ struct WorkoutsView: View {
                 ActivitySheet(type: a.type, minutes: Double(a.minutes), effort: a.effort, name: a.name).presentationDetents([.medium, .large])
             }
         }
-    }
-
-    /// Whether there's anything of theirs here yet: a workout in the last months, one today, or a routine.
-    private var tracked: Bool { !store.pastWorkouts.isEmpty || !store.todayWorkouts.isEmpty || !store.routines.isEmpty }
-    private var weekHasBars: Bool { store.week.contains { $0.kcal > 0 || Steps.shared.kcal(on: $0.date) > 0 } }
-
-    private func head(_ t: String) -> some View {
-        Text(t).font(.headline.weight(.heavy)).foregroundStyle(.secondary).textCase(nil)
-    }
-
-    /// The week in three lines, as Progress has your weight: a quiet label, the count in big type, the calories.
-    /// (1.4.65 put the weekly goal here, bars, "of 5" and weeks in a row; the owner preferred this, 25 Nov.)
-    private var hero: some View {
-        let days = store.week
-        let count = days.reduce(0) { $0 + $1.count }, total = days.reduce(0) { $0 + $1.kcal }
-        let walked = days.reduce(0) { $0 + Steps.shared.kcal(on: $1.date) }
-        // walking alone still counts here: no workouts, but the calories it burned
-        let line = total > 0 || walked == 0 ? "\(Fmt.int(total)) kcal\(walked > 0 ? " · \(Fmt.int(walked)) more from walking" : "")" : "\(Fmt.int(walked)) kcal from walking"
-        let said = count > 0 || tracked || walked > 0 ? "This week: \(count) workout\(count == 1 ? "" : "s"), \(line)" : "This week: no workouts yet"
-        return VStack(alignment: .leading, spacing: 2) {
-            Text("This week").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            if count > 0 || tracked || walked > 0 {
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text("\(count)").font(.system(size: 48, weight: .heavy, design: .rounded)).monospacedDigit()
-                    Text(count == 1 ? "workout" : "workouts").font(.headline).foregroundStyle(.secondary)
-                }
-                Text(line).font(.subheadline).foregroundStyle(.primary.opacity(0.8)).monospacedDigit()
-            } else {
-                Text("No workouts yet").font(.title.weight(.heavy)).padding(.top, 2)
-                Text("Start a session, or log one you've done.").font(.subheadline).foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore).accessibilityLabel(said).accessibilityAddTraits(.isStaticText)
     }
 
     /// Your bests, newest first, in a row of tiles; All opens them by kind (26 Nov, design/bests-weekgoal-mockup.html).
@@ -282,17 +255,40 @@ struct WorkoutsView: View {
         return p.finished ? nil : (p.week, p.run)
     }
 
-    /// One of the three ways in: an icon over its word, a third of the row each.
-    private func pill(_ symbol: String, _ title: String, filled: Bool) -> some View {
-        VStack(spacing: 6) {
-            // a fixed height, so the words line up whatever the icon's shape (figure.run is taller)
-            Image(systemName: symbol).font(.system(size: 19, weight: .bold)).frame(height: 24)
-            Text(title).font(.subheadline.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.8)
+    private func head(_ t: String) -> some View {
+        Text(t).font(.headline.weight(.heavy)).foregroundStyle(.secondary).textCase(nil)
+    }
+
+    /// Log a workout and Something else, side by side: an icon beside its words.
+    private func pill(_ symbol: String, _ title: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: symbol).font(.system(size: 13, weight: .bold))
+            Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .foregroundStyle(filled ? Theme.onAccent : Theme.accent)
-        .frame(maxWidth: .infinity).frame(height: 72)
-        .background(filled ? Theme.accent : Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .foregroundStyle(Color.primary)
+        .frame(maxWidth: .infinity).frame(height: 50)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// With a session going, Weights goes back to it rather than starting another.
+    private func weights() {
+        if store.session == nil { store.startSession(nil) }
+        showSession = true
+    }
+
+    private func upRow(_ u: UpNext) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: u.symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.accent)
+                .frame(width: 34, height: 34).background(Theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(u.title).font(.body.weight(.semibold))
+                Text(u.sub).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(u.when).font(.subheadline).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func moreRow(_ symbol: String, _ title: String, _ sub: String) -> some View {
@@ -304,19 +300,6 @@ struct WorkoutsView: View {
                 Text(sub).font(.footnote).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
             }
         }
-    }
-
-    /// Getting a workout plan, as a row under the three ways in, whenever there's no plan.
-    private func planRow(_ title: String, _ sub: String) -> some View {
-        Button { building = true } label: {
-            HStack {
-                moreRow("calendar.badge.plus", title, sub)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 
     private func liveCard(_ s: LiveSession) -> some View {
@@ -332,48 +315,6 @@ struct WorkoutsView: View {
                 .font(.title2.weight(.heavy)).monospacedDigit().foregroundStyle(Theme.accent)
         }
         .padding(.vertical, 6)
-    }
-
-    private static func barFill(_ b: DayBar) -> LinearGradient {
-        let all = b.kcal + b.walk, split = all > 0 ? b.kcal / all : 0
-        let low = all > 0 ? Theme.accent : Theme.track, high = all > 0 ? Theme.walk : Theme.track
-        return LinearGradient(stops: [.init(color: low, location: 0), .init(color: low, location: split), .init(color: high, location: split), .init(color: high, location: 1)], startPoint: .bottom, endPoint: .top)
-    }
-
-    private var weekCard: some View {
-        let days = store.week
-        let bars = days.map { d in DayBar(id: d.date, label: String(DayKey.date(d.date).formatted(.dateTime.weekday(.narrow))), kcal: d.kcal,
-                                          walk: Steps.shared.kcal(on: d.date), today: d.date == store.today) }
-        let walked = bars.reduce(0) { $0 + $1.walk }
-        return VStack(alignment: .leading, spacing: 10) {
-            // one bar a day: workouts from the bottom, the walking share in green on top; an empty day keeps a small grey stub
-            Chart(bars) { b in
-                BarMark(x: .value("Day", b.id), y: .value("kcal", b.kcal + b.walk > 0 ? b.kcal + b.walk : 4))
-                    .foregroundStyle(Self.barFill(b))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-            }
-            .chartXAxis {
-                AxisMarks(values: bars.map(\.id)) { v in
-                    AxisValueLabel { if let id = v.as(String.self), let b = bars.first(where: { $0.id == id }) { Text(b.today ? "Today" : b.label).fontWeight(b.today ? .bold : .regular) } }
-                }
-            }
-            .chartYAxis(.hidden)
-            .frame(height: 110)
-            if walked > 0 {
-                HStack(spacing: 14) {
-                    key(Theme.accent, "Workouts")
-                    key(Theme.walk, "Walking")
-                }
-            }
-        }
-        .padding(.vertical, 6)
-    }
-
-    private func key(_ colour: Color, _ name: String) -> some View {
-        HStack(spacing: 5) {
-            RoundedRectangle(cornerRadius: 3).fill(colour).frame(width: 9, height: 9)
-            Text(name).font(.caption).foregroundStyle(.secondary)
-        }
     }
 
     /// Today's walking: the steps Apple Health counted, as calories. Not a workout.

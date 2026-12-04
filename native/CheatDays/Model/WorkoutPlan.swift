@@ -26,17 +26,25 @@ struct PlanSession: Identifiable, Equatable {
     var weekday: Int          // 0 Sunday … 6 Saturday
     var name: String
     var moves: [PlanMove]
+    /// Their own routine, when the day is one (4 Dec, design/own-routines-plan-mockup.html): the routine itself is
+    /// what's started and shown, so changing it changes the plan too. The moves here are a copy for the week's sums.
+    var routineId: String? = nil
 
-    init(id: String = uid(), weekday: Int, name: String, moves: [PlanMove]) {
-        self.id = id; self.weekday = weekday; self.name = name; self.moves = moves
+    init(id: String = uid(), weekday: Int, name: String, moves: [PlanMove], routineId: String? = nil) {
+        self.id = id; self.weekday = weekday; self.name = name; self.moves = moves; self.routineId = routineId
     }
     init(_ j: JSON) {
         id = str(j["id"]).isEmpty ? uid() : str(j["id"])
         weekday = Int(num(j["weekday"]) ?? 1)
         name = str(j["name"])
         moves = list(j["moves"]).map(PlanMove.init)
+        routineId = str(j["routineId"]).isEmpty ? nil : str(j["routineId"])
     }
-    var json: JSON { ["id": id, "weekday": weekday, "name": name, "moves": moves.map(\.json)] }
+    var json: JSON {
+        var j: JSON = ["id": id, "weekday": weekday, "name": name, "moves": moves.map(\.json)]
+        if let routineId { j["routineId"] = routineId }
+        return j
+    }
     var minutes: Int { max(15, Int((Double(moves.reduce(0) { $0 + $1.sets }) * 2.6).rounded() / 5) * 5) }
 }
 
@@ -53,10 +61,17 @@ struct WorkoutPlan: Equatable {
     /// Everything that isn't a weights session: runs, classes, matches (25 Nov, design/plan-any-workout-mockup.html).
     /// A plan can be only these.
     var activities: [PlanActivity] = []
+    /// In order, not on weekdays (4 Dec): the sessions' and activities' ids in the order they're done, "rest" for a
+    /// rest day in the cycle. Empty: the plan is on weekdays. `at` is the one up now, current since `since`.
+    var order: [String] = []
+    var at: Int = 0
+    var since: String = ""
 
-    init(goal: String, experience: String, kit: String, minutes: Int, focus: [String], start: String, weeks: Int = 6, sessions: [PlanSession], activities: [PlanActivity] = []) {
+    init(goal: String, experience: String, kit: String, minutes: Int, focus: [String], start: String, weeks: Int = 6, sessions: [PlanSession], activities: [PlanActivity] = [],
+         order: [String] = [], at: Int = 0, since: String = "") {
         self.goal = goal; self.experience = experience; self.kit = kit; self.minutes = minutes; self.focus = focus
         self.start = start; self.weeks = weeks; self.sessions = sessions; self.activities = activities
+        self.order = order; self.at = at; self.since = since
         sort()
     }
 
@@ -71,12 +86,60 @@ struct WorkoutPlan: Equatable {
         start = str(j["start"])
         weeks = max(2, Int(num(j["weeks"]) ?? 6))
         sessions = list(j["sessions"]).map(PlanSession.init)
+        order = (j["order"] as? [Any] ?? []).map { "\($0)" }
+        at = Int(num(j["at"]) ?? 0)
+        since = str(j["since"])
         sort()
     }
 
     var json: JSON {
         ["goal": goal, "experience": experience, "kit": kit, "minutes": minutes, "focus": focus, "start": start, "weeks": weeks,
-         "sessions": sessions.map(\.json), "activities": activities.map(\.json), "updatedAt": ISO.now()]
+         "sessions": sessions.map(\.json), "activities": activities.map(\.json), "order": order, "at": at, "since": since, "updatedAt": ISO.now()]
+    }
+
+    // MARK: in order
+
+    var inOrder: Bool { !order.isEmpty }
+    /// The id up now in an in-order plan ("rest" for a rest day), or nil on weekdays.
+    var current: String? { order.isEmpty ? nil : order[((at % order.count) + order.count) % order.count] }
+    /// The one after the current, or after that.
+    func upNext(_ ahead: Int = 1) -> String? { order.isEmpty ? nil : order[(((at + ahead) % order.count) + order.count) % order.count] }
+    func sessionNamed(_ id: String) -> PlanSession? { sessions.first { $0.id == id } }
+    func activityNamed(_ id: String) -> PlanActivity? { activities.first { $0.id == id } }
+    /// What an id in the order is called: "Push", "Run", "Rest day".
+    func label(of id: String) -> String { id == "rest" ? "Rest day" : sessionNamed(id)?.name ?? activityNamed(id)?.label ?? "" }
+
+    /// The cycle moved on past what's been done since the current one came up: each done one moves it on to the next,
+    /// from the day after; a rest day moves on once its day has passed. `done` says what was done on a date: a weights
+    /// session, and the kinds of activity logged.
+    func advanced(today: String, done: (String) -> (lifted: Bool, types: Set<String>)) -> WorkoutPlan {
+        guard !order.isEmpty else { return self }
+        var p: WorkoutPlan = self
+        if p.since.isEmpty { p.since = today }
+        var steps: Int = 0
+        while steps < order.count * 3 {
+            steps += 1
+            guard let cur = p.current, p.since <= today else { break }
+            if cur == "rest" {
+                guard p.since < today else { break }
+                p.at = (p.at + 1) % order.count; p.since = DayKey.shift(p.since, days: 1)
+                continue
+            }
+            var found: String? = nil
+            var d: String = p.since, n: Int = 0
+            while d <= today && n < 60 {
+                let o = done(d)
+                let hit: Bool
+                if p.sessionNamed(cur) != nil { hit = o.lifted }
+                else if let a = p.activityNamed(cur) { hit = a.type == "Other" ? !o.types.subtracting(["Gym weights"]).isEmpty : o.types.contains(a.type) }
+                else { hit = true }   // an id that's gone: skip past it
+                if hit { found = d; break }
+                d = DayKey.shift(d, days: 1); n += 1
+            }
+            guard let f = found else { break }
+            p.at = (p.at + 1) % order.count; p.since = DayKey.shift(f, days: 1)
+        }
+        return p
     }
 
     /// The activities planned on a date's weekday.
@@ -106,7 +169,10 @@ struct WorkoutPlan: Equatable {
         return days < 0 ? 1 : (days / 7) % weeks + 1
     }
     func isDeload(on date: String) -> Bool { weeks >= 4 && week(on: date) == weeks }
-    func session(on date: String) -> PlanSession? { sessions.first { $0.weekday == DayKey.weekday(date) } }
+    func session(on date: String) -> PlanSession? {
+        if let c = current { return sessionNamed(c) }
+        return sessions.first { $0.weekday == DayKey.weekday(date) }
+    }
     func next(after date: String) -> (date: String, session: PlanSession)? {
         for i in 1...7 { let d = DayKey.shift(date, days: i); if let s = session(on: d) { return (d, s) } }
         return nil
@@ -183,11 +249,11 @@ enum PlanKinds {
         Kind(id: "Racket sport", short: "Tennis", symbol: "figure.tennis", type: "Tennis / padel", minutes: 60, effort: "moderate"),
         Kind(id: "Climbing", short: "Climb", symbol: "figure.climbing", type: "Climbing", minutes: 60, effort: "moderate"),
         Kind(id: "Dance", short: "Dance", symbol: "figure.dance", type: "Dance", minutes: 45, effort: "moderate"),
-        Kind(id: "Walking / hiking", short: "Hike", symbol: "figure.hiking", type: "Hike", minutes: 60, effort: "moderate"),
+        Kind(id: "Walking / hiking", short: "Walk", symbol: "figure.walk", type: "Walk", minutes: 30, effort: "moderate"),
         Kind(id: steady, short: "Strong and steady", symbol: "chair.fill", type: nil, minutes: 30, effort: "easy"),
     ]
     static func kind(_ id: String) -> Kind? { all.first { $0.id == id } }
-    static func kind(type: String) -> Kind? { all.first { $0.type == type } }
+    static func kind(type: String) -> Kind? { all.first { $0.type == (type == "Hike" ? "Walk" : type) } }
 
     /// Days for something new, off the ones already taken where it can be: weekends first, then midweek.
     static func freeDays(_ count: Int, taken: Set<Int>) -> [Int] {
@@ -383,8 +449,49 @@ extension Store {
         perform(["type": "workoutPlan", "plan": plan?.json ?? NSNull()], syncAfter: 2)
     }
 
-    /// A planned day as a live session, with this week's targets filled in.
+    /// The routine a plan day is, if it's one of theirs and still there.
+    func routine(for ps: PlanSession) -> JSON? {
+        guard let rid = ps.routineId else { return nil }
+        return routines.first { str($0["id"]) == rid }
+    }
+
+    /// A plan day's exercises as they are now: their routine's, for one of theirs, else the plan's own.
+    func moves(of ps: PlanSession) -> [PlanMove] {
+        guard let r = routine(for: ps) else { return ps.moves }
+        return list(r["exercises"]).map { (e: JSON) -> PlanMove in
+            let reps: Int = Int(num(e["reps"]) ?? 8)
+            return PlanMove(exercise: str(e["exercise"]), sets: Int(num(e["sets"]) ?? 3), low: reps, high: reps + 2)
+        }
+    }
+
+    /// What was done on a date, for moving an in-order plan on: a weights session, and the kinds logged.
+    func doneOn(_ date: String) -> (lifted: Bool, types: Set<String>) {
+        let ws: [JSON] = workouts(on: date)
+        return (ws.contains { !list($0["lifts"]).isEmpty }, Set(ws.map { str($0["type"]) }))
+    }
+
+    /// An in-order plan moved on past what's been done; saved only when it moved.
+    func moveCycleOn() {
+        guard let p = workoutPlan, p.inOrder else { return }
+        let n: WorkoutPlan = p.advanced(today: today) { (d: String) -> (lifted: Bool, types: Set<String>) in self.doneOn(d) }
+        if n.at != p.at || n.since != p.since { saveWorkoutPlan(n) }
+    }
+
+    /// "Not today" on today's planned workout (4 Dec): skipped, just today; the plan carries on. Kept on this phone.
+    var skippedToday: Bool { UserDefaults.standard.string(forKey: "plan.skipped") == today }
+    func skipToday(_ on: Bool) { UserDefaults.standard.set(on ? today : nil, forKey: "plan.skipped") }
+
+    /// Skip the one up now in an in-order plan: the next comes up today.
+    func skipCurrent() {
+        guard var p = workoutPlan, p.inOrder else { return }
+        p.at = (p.at + 1) % p.order.count; p.since = today
+        saveWorkoutPlan(p)
+    }
+
+    /// A planned day as a live session, with this week's targets filled in. One of their own routines starts as the
+    /// routine does, from last time's sets, so finishing it can update the routine as ever.
     func startPlanSession(_ ps: PlanSession, plan: WorkoutPlan) {
+        if let r = routine(for: ps) { startSession(r); return }
         let deload = plan.isDeload(on: today)
         let exercises = ps.moves.map { m -> LiveExercise in
             let t = Progression.target(m, last: lastSets(m.exercise), deload: deload)

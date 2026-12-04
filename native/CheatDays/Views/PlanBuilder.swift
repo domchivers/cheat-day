@@ -1,209 +1,399 @@
 import SwiftUI
 
-/// Build a plan around whatever they do (25 Nov, design/plan-any-workout-mockup.html): what's in your week (any mix of
-/// tiles, weights only one of them), a card for each asking only what fits it, then the week laid out with a coach's
-/// word on clashes. It was weights-only: what it's for, days, time, kit, experience; those are now behind Set up weights.
+/// New plan (4 Dec, design/new-plan-flow-mockup.html and own-routines-plan-mockup.html): how to start (made for
+/// you, your own routines, or a ready one), then one question a screen (what it's for, what you enjoy, which days,
+/// how long, how active now; where you lift, only with weights), then the whole week to change before you start.
+/// Your own routines go on days, or in the order you do them, with no questions.
 struct PlanBuilder: View {
+    enum Step: Int { case start, goal, enjoy, days, time, level, kit, week, routines, ready }
+
     @Environment(\.dismiss) private var dismiss
-    @State private var step = 0
-    @State private var picked: [String] = []           // PlanKinds ids
-    @State private var acts: [PlanActivity] = []        // the non-weights ones, with their days
-    @State private var liftDays: Set<Int> = []          // weights or Strong and steady days
-    @State private var goal = "muscle"
-    @State private var minutes = 45
-    @State private var kit = "gym"
-    @State private var experience = "some"
-    @State private var focus: Set<String> = []
-    @State private var keep: Set<String> = []
-    @State private var settingUp = false
+    @State private var step: Step
+    @State private var trail: [Step] = []
+    @State private var how: String = "make"            // make, own, ready
+    @State private var a = PlanAnswers()
+    @State private var draft: WorkoutPlan?
+    @State private var editing: PlanDayEdit?
+    @State private var naming = false
+    @State private var ownText = ""
+    @State private var more = false
+    // your own routines: on days (routine id → days) or in order (routine ids, "rest" for a rest day)
+    @State private var ownMode = "days"
+    @State private var placed: [String: Set<Int>] = [:]
+    @State private var cycle: [String] = []
     @State private var loaded = false
     private var store: Store { Store.shared }
 
-    private var lifting: Bool { picked.contains(PlanKinds.weights) }
-    private var steady: Bool { picked.contains(PlanKinds.steady) }
+    init(start: Step = .start) { _step = State(initialValue: start) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    switch step {
-                    case 0: pickStep
-                    case 1: setupStep
-                    default: weekStep
-                    }
+                VStack(alignment: .leading, spacing: 0) {
+                    stepView
                 }
-                .padding(.horizontal, 18).padding(.bottom, 30)
+                .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 30)
             }
             .background(Theme.bg.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) { bottomButton }
-            .navigationTitle(step == 2 ? "Your week" : "New plan")
+            .safeAreaInset(edge: .top, spacing: 0) { progress }
+            .safeAreaInset(edge: .bottom) { bottom }
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if step == 0 { Button("Cancel") { dismiss() } }
-                    else { Button { withAnimation(.snappy) { step -= 1 } } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Back") }
-                }
+            .toolbar { toolbar }
+            .sheet(item: $editing) { e in daySheet(e) }
+            .sheet(isPresented: $more) { moreSheet }
+            .alert("What is it?", isPresented: $naming) {
+                TextField("Football, gardening, boxing…", text: $ownText)
+                Button("Add") { addOwn() }
+                Button("Cancel", role: .cancel) { }
             }
-            .sheet(isPresented: $settingUp) { weightsSheet }
             .onAppear { if !loaded { prefill(); loaded = true } }
         }
     }
 
-    // MARK: 1 what's in your week
-
-    private var pickStep: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("What's in your week?").font(.title2.weight(.heavy))
-                Text("Pick everything you do, or want to start.").font(.subheadline).foregroundStyle(.secondary)
-            }
-            .padding(.top, 8)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                ForEach(PlanKinds.all, id: \.id) { k in tile(k) }
-            }
-            Text("Not there? Add your own on the next screen.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 2)
+    @ViewBuilder private var stepView: some View {
+        switch step {
+        case .start: startStep
+        case .goal: goalStep
+        case .enjoy: enjoyStep
+        case .days: daysStep
+        case .time: timeStep
+        case .level: levelStep
+        case .kit: kitStep
+        case .week: weekStep
+        case .routines: routinesStep
+        case .ready: readyStep
         }
     }
 
-    private func tile(_ k: PlanKinds.Kind) -> some View {
-        let on: Bool = picked.contains(k.id)
-        return Button { withAnimation(.snappy) { toggle(k.id) } } label: {
-            VStack(spacing: 6) {
-                Image(systemName: k.symbol).font(.title2).foregroundStyle(on ? Theme.accent : Color.primary).frame(height: 28)
-                Text(k.id).font(.footnote.weight(.bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
+    private var title: String {
+        switch step {
+        case .week: return "Your week"
+        case .routines: return "Your routines"
+        default: return "New plan"
+        }
+    }
+
+    /// Which of the five questions this is, or nil off them.
+    private var questionNumber: Int? {
+        switch step {
+        case .goal: return 1
+        case .enjoy: return 2
+        case .days: return 3
+        case .time: return 4
+        case .level, .kit: return 5
+        default: return nil
+        }
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            if trail.isEmpty { Button("Cancel") { dismiss() } }
+            else { Button { back() } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Back") }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            if let n = questionNumber { Text(step == .kit ? "Weights" : "\(n) of 5").font(.subheadline).foregroundStyle(.secondary) }
+        }
+    }
+
+    @ViewBuilder private var progress: some View {
+        if let n = questionNumber {
+            HStack(spacing: 4) {
+                ForEach(1...5, id: \.self) { i in
+                    Capsule().fill(i <= n ? Theme.accent : Color(.tertiarySystemFill)).frame(height: 3)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 82).padding(.horizontal, 4)
-            .background(on ? Theme.hero : Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(on ? Theme.accent : .clear, lineWidth: 2))
+            .padding(.horizontal, 18).padding(.vertical, 6)
+            .background(Theme.bg)
+            .accessibilityElement(children: .ignore).accessibilityLabel("Question \(n) of 5")
+        }
+    }
+
+    private func go(_ s: Step) { withAnimation(.snappy) { trail.append(step); step = s } }
+    private func back() { withAnimation(.snappy) { if let s = trail.popLast() { step = s } } }
+
+    // MARK: the pieces each screen is made of
+
+    private func head(_ t: String, _ sub: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(t).font(.title.weight(.bold)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            Text(sub).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.bottom, 20)
+    }
+
+    private func label(_ t: String, trailing: String = "") -> some View {
+        HStack {
+            Text(t.uppercased()).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+            Spacer()
+            if !trailing.isEmpty { Text(trailing).font(.footnote).foregroundStyle(Theme.accent) }
+        }
+        .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 8)
+    }
+
+    /// A tinted square with a symbol, as a row's icon.
+    private func icon(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.accent)
+            .frame(width: 32, height: 32).background(Theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+    }
+
+    /// One row of a grouped list, with a checkmark when it's the one (Apple's Settings).
+    private func row(_ title: String, _ sub: String = "", symbol: String? = nil, meter: Int? = nil, on: Bool, last: Bool = false, tap: @escaping () -> Void) -> some View {
+        VStack(spacing: 0) {
+            Button(action: tap) {
+                HStack(spacing: 12) {
+                    if let symbol { icon(symbol) }
+                    if let meter { Meter(level: meter) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
+                        if !sub.isEmpty { Text(sub).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading) }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent).opacity(on ? 1 : 0)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 56)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(on ? .isSelected : [])
+            .sensoryFeedback(.selection, trigger: on)
+            if !last { Divider().padding(.leading, symbol == nil && meter == nil ? 16 : 60) }
+        }
+    }
+
+    private func group<C: View>(@ViewBuilder _ c: () -> C) -> some View {
+        VStack(spacing: 0) { c() }
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    // MARK: how to start
+
+    private var startStep: some View {
+        let mine: Int = store.routines.filter { !list($0["exercises"]).isEmpty }.count
+        let names: [String] = store.routines.prefix(3).map { str($0["name"]) }
+        let own: String = mine == 0 ? "Save a routine first, from a workout" : names.joined(separator: ", ") + (mine > 3 ? " and \(mine - 3) more" : "")
+        return VStack(alignment: .leading, spacing: 0) {
+            head("How do you want to start?", "You can change anything afterwards.")
+            group {
+                row("Make a plan for me", "Five quick questions, about a minute", symbol: "wand.and.stars", on: how == "make") { how = "make" }
+                row("Use my own routines", own, symbol: "dumbbell.fill", on: how == "own") { if mine > 0 { how = "own" } }
+                    .opacity(mine == 0 ? 0.45 : 1)
+                row("Pick a ready-made plan", "Start running, Strong and steady…", symbol: "calendar", on: how == "ready", last: true) { how = "ready" }
+            }
+        }
+    }
+
+    // MARK: 1 what it's for
+
+    private var goalStep: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            head("What do you want from it?", "Pick the one that matters most.")
+            group {
+                ForEach(PlanMaker.goals, id: \.id) { g in
+                    row(g.title, g.sub, on: a.goal == g.id, last: g.id == PlanMaker.goals.last?.id) { setGoal(g.id) }
+                }
+            }
+        }
+    }
+
+    private func setGoal(_ g: String) {
+        let changed: Bool = a.goal != g
+        a.goal = g
+        // the first suggestion starts picked; their own picks stay if they've made some
+        if changed || a.picks.isEmpty {
+            let first: String = PlanMaker.suggested(g)[0]
+            a.picks = [first]
+            if g == "steady" { a.kit = "none"; a.minutes = 30 }
+            if ["stronger", "muscle"].contains(g) && a.kit == "none" { a.kit = "gym" }
+        }
+    }
+
+    // MARK: 2 what you enjoy
+
+    private var enjoyStep: some View {
+        let top: [String] = PlanMaker.suggested(a.goal)
+        let rest: [String] = PlanKinds.all.map(\.id).filter { !top.contains($0) && ($0 != PlanKinds.steady || a.goal == "steady") }
+        return VStack(alignment: .leading, spacing: 0) {
+            head("What do you enjoy?", "Up to 3. Your week is built around them.")
+            label("Suggested", trailing: "\(a.picks.count) of 3")
+            group {
+                ForEach(top, id: \.self) { id in
+                    row(id, symbol: PlanKinds.kind(id)?.symbol ?? "figure.mixed.cardio", on: a.picks.contains(id), last: id == top.last) { pick(id) }
+                }
+            }
+            label("More")
+            Flow(spacing: 8) {
+                ForEach(rest, id: \.self) { id in Chip(text: id, on: a.picks.contains(id)) { pick(id) } }
+                if a.picks.contains("Other") {
+                    Chip(text: a.own, on: true) { pick("Other") }
+                } else {
+                    Button { ownText = ""; naming = true } label: {
+                        Label("Your own", systemImage: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 13).padding(.vertical, 8)
+                            .overlay(Capsule().stroke(Theme.accent.opacity(0.4), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func pick(_ id: String) {
+        withAnimation(.snappy) {
+            if let i = a.picks.firstIndex(of: id) { a.picks.remove(at: i); return }
+            guard a.picks.count < 3 else { return }
+            // weights or Strong and steady, not both
+            if id == PlanKinds.weights { a.picks.removeAll { $0 == PlanKinds.steady } }
+            if id == PlanKinds.steady { a.picks.removeAll { $0 == PlanKinds.weights } }
+            a.picks.append(id)
+        }
+    }
+
+    private func addOwn() {
+        let t: String = ownText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, a.picks.count < 3 else { return }
+        a.own = String(t.prefix(30)); a.picks.append("Other")
+    }
+
+    // MARK: 3 which days
+
+    private var daysStep: some View {
+        let n: Int = a.anyDays ? a.perWeek : a.days.count
+        let hint: String = n <= 2 ? "\(n == 1 ? "One day" : "Two days") is a fine start." : n == 3 ? "3 days is a great start." : n >= 6 ? "Plenty. Keep at least one day easy." : "\(n) days. Good going."
+        return VStack(alignment: .leading, spacing: 0) {
+            head("Which days suit you?", a.anyDays ? "How many days a week, roughly?" : "Tap the days you could usually do something.")
+            if a.anyDays {
+                Stepper(value: $a.perWeek, in: 1...6) {
+                    Text("\(a.perWeek) a week").font(.title3.weight(.semibold)).monospacedDigit()
+                }
+                .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            } else {
+                BigDayChips(days: $a.days)
+            }
+            (Text(hint).fontWeight(.semibold) + Text(" The rest are rest days, and walking still counts on any of them."))
+                .font(.subheadline).foregroundStyle(.secondary)
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.hero, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.top, 16)
+            label("Days change week to week?")
+            group {
+                row("No set days", "Just \(n) a week, in order, whenever suits", symbol: "calendar", on: a.anyDays, last: true) {
+                    withAnimation(.snappy) {
+                        a.anyDays.toggle()
+                        if a.anyDays { a.perWeek = max(1, min(6, a.days.count)) }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: 4 how long
+
+    private var timeStep: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            head("How long have you got?", "On a usual day. Any day can be shorter later.")
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach([20, 30, 45, 75], id: \.self) { m in timeTile(m) }
+            }
+        }
+    }
+
+    private func timeTile(_ m: Int) -> some View {
+        let on: Bool = a.minutes == m
+        return Button { a.minutes = m } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(m == 75 ? "60+" : "\(m)").font(.system(size: 40, weight: .bold, design: .rounded)).foregroundStyle(on ? Theme.accent : Color.primary)
+                Text("min").font(.subheadline).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(18)
+            .background(on ? Theme.hero : Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(on ? Theme.accent : .clear, lineWidth: 1.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(k.id)
+        .accessibilityLabel(m == 75 ? "An hour or more" : "About \(m) minutes")
         .accessibilityAddTraits(on ? .isSelected : [])
         .sensoryFeedback(.selection, trigger: on)
     }
 
-    private func toggle(_ id: String) {
-        if let i = picked.firstIndex(of: id) {
-            picked.remove(at: i)
-            acts.removeAll { $0.name.isEmpty && PlanKinds.kind(type: $0.type)?.id == id }
-            if id == PlanKinds.weights || id == PlanKinds.steady { liftDays = [] }
-            return
-        }
-        if id == PlanKinds.steady {
-            picked.removeAll { $0 == PlanKinds.weights }
-            liftDays = Set(Training.weekdays(2)); minutes = 30
-            if kit == "gym" { kit = "none" }
-        } else if id == PlanKinds.weights {
-            picked.removeAll { $0 == PlanKinds.steady }
-            if liftDays.isEmpty { liftDays = Set(Training.weekdays(3)) }
-            if minutes == 30 { minutes = 45 }
-            if kit == "band" { kit = "none" }
-        }
-        picked.append(id)
-        if let k = PlanKinds.kind(id), let t = k.type {
-            let taken: Set<Int> = liftDays.union(acts.flatMap(\.days))
-            acts.append(PlanActivity(type: t, days: PlanKinds.freeDays(1, taken: taken), minutes: k.minutes, effort: k.effort))
-        }
-    }
+    // MARK: 5 how active now
 
-    // MARK: 2 a card each
-
-    private var setupStep: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if lifting { liftCard(PlanKinds.weights) }
-            if steady { liftCard(PlanKinds.steady) }
-            ForEach($acts) { $a in ActivityCard(act: $a) { remove(a.id) } }
-            Button {
-                let taken: Set<Int> = liftDays.union(acts.flatMap(\.days))
-                withAnimation(.snappy) { acts.append(PlanActivity(type: "Other", days: PlanKinds.freeDays(1, taken: taken), minutes: 45, effort: "moderate")) }
-            } label: {
-                Label("Add something else", systemImage: "plus.circle.fill").font(.subheadline.weight(.bold)).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .buttonStyle(.plain).foregroundStyle(Theme.accent)
-        }
-        .padding(.top, 8)
-    }
-
-    private func remove(_ id: String) {
-        withAnimation(.snappy) {
-            if let a = acts.first(where: { $0.id == id }), a.name.isEmpty, let k = PlanKinds.kind(type: a.type),
-               acts.filter({ $0.type == a.type }).count == 1 { picked.removeAll { $0 == k.id } }
-            acts.removeAll { $0.id == id }
-        }
-    }
-
-    /// Weights, or Strong and steady: its days, and the rest of its questions.
-    private func liftCard(_ id: String) -> some View {
-        let isSteady: Bool = id == PlanKinds.steady
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label(id, systemImage: PlanKinds.kind(id)?.symbol ?? "dumbbell.fill").font(.headline)
-                Spacer()
-                Button { withAnimation(.snappy) { toggle(id) } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
-                    .buttonStyle(.plain).accessibilityLabel("Remove \(id)")
-            }
-            DayChips(days: Binding(get: { liftDays }, set: { liftDays = $0 }), most: isSteady ? 3 : 6)
-            if isSteady {
-                Text("Any weights at home?").font(.subheadline.weight(.semibold))
-                Picker("Weights", selection: $kit) { Text("None").tag("none"); Text("Light dumbbells").tag("dumbbells"); Text("A band").tag("band") }.pickerStyle(.segmented)
-                Text(Training.steadyNote).font(.caption).foregroundStyle(.secondary)
-            } else {
-                Picker("Minutes", selection: $minutes) { ForEach([30, 45, 60, 75], id: \.self) { Text("\($0) min").tag($0) } }.pickerStyle(.segmented)
-                Text(liftSummary).font(.footnote).foregroundStyle(.secondary)
-                Button("Set up weights") { settingUp = true }.font(.subheadline.weight(.bold))
+    private var levelStep: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            head("How active are you right now?", "So the first week feels right, not too much.")
+            group {
+                ForEach(0..<4, id: \.self) { i in
+                    row(PlanMaker.levels[i].title, PlanMaker.levels[i].sub, meter: i + 1, on: a.level == i, last: i == 3) { a.level = i }
+                }
             }
         }
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    private var liftSummary: String {
-        let g: String = goal == "strength" ? "Get stronger" : goal == "fitness" ? "General fitness" : "Build muscle"
-        let w: String = kit == "gym" ? "a full gym" : kit == "dumbbells" ? "dumbbells" : "no kit"
-        let e: String = experience == "new" ? "new to it" : experience == "lots" ? "years of lifting" : "a year or two in"
-        return "\(g) · \(w) · \(e)"
+    // MARK: weights only: where
+
+    private var kitStep: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            head("Where will you lift?", "Only asked because you picked Weights.")
+            group {
+                row("A gym", "Machines, barbells, the lot", symbol: "dumbbell.fill", on: a.kit == "gym") { a.kit = "gym" }
+                row("At home with dumbbells", symbol: "house.fill", on: a.kit == "dumbbells") { a.kit = "dumbbells" }
+                row("No kit", "Bodyweight moves", symbol: "figure.cooldown", on: a.kit == "none", last: true) { a.kit = "none" }
+            }
+            label("Optional")
+            group {
+                Button { more = true } label: {
+                    HStack(spacing: 12) {
+                        icon("scope")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Want more of anything?").font(.body.weight(.medium)).foregroundStyle(.primary)
+                            Text(a.focus.isEmpty && a.keep.isEmpty ? "Arms, glutes, back, or keep your routines" : moreSummary).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
-    /// The weights questions, as they were: what it's for, where, how long lifting, muscles to bring up, routines to keep.
-    private var weightsSheet: some View {
+    private var moreSummary: String {
+        var parts: [String] = a.focus
+        if !a.keep.isEmpty { parts.append("\(a.keep.count) routine\(a.keep.count == 1 ? "" : "s") kept") }
+        return parts.joined(separator: ", ")
+    }
+
+    private var moreSheet: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    label("What's it for?")
-                    ChoiceCard(title: "Build muscle", sub: "Moderate weights, 6–15 reps", symbol: "figure.strengthtraining.traditional", on: goal == "muscle") { goal = "muscle" }
-                    ChoiceCard(title: "Get stronger", sub: "Heavier on the big lifts, 3–6 reps", symbol: "scalemass.fill", on: goal == "strength") { goal = "strength" }
-                    ChoiceCard(title: "General fitness", sub: "Lighter, more reps, keeps you moving well", symbol: "heart.fill", on: goal == "fitness") { goal = "fitness" }
-                    label("Where?")
-                    Picker("Kit", selection: $kit) { Text("Full gym").tag("gym"); Text("Dumbbells").tag("dumbbells"); Text("No kit").tag("none") }.pickerStyle(.segmented)
-                    label("How long have you been lifting?")
-                    Picker("Experience", selection: $experience) { Text("New to it").tag("new"); Text("A year or two").tag("some"); Text("Years").tag("lots") }.pickerStyle(.segmented)
-                    label("Want more of")
+                    Text("Want more of").font(.headline).padding(.top, 10)
                     Flow {
                         ForEach(WorkoutPlanner.focusOptions, id: \.self) { f in
-                            Chip(text: f, on: focus.contains(f)) { if focus.contains(f) { focus.remove(f) } else { focus.insert(f) } }
+                            Chip(text: f, on: a.focus.contains(f)) { if let i = a.focus.firstIndex(of: f) { a.focus.remove(at: i) } else { a.focus.append(f) } }
                         }
                     }
-                    routinesToKeep
+                    keepList
                 }
                 .padding(.horizontal, 20).padding(.bottom, 30)
             }
             .background(Theme.bg.ignoresSafeArea())
             .navigationTitle("Weights")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { settingUp = false }.fontWeight(.bold) } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { more = false }.fontWeight(.bold) } }
         }
     }
 
-    @ViewBuilder private var routinesToKeep: some View {
+    @ViewBuilder private var keepList: some View {
         let mine: [JSON] = store.routines.filter { !list($0["exercises"]).isEmpty }
         if !mine.isEmpty {
-            label("Start from what you already do")
+            Text("Start from what you already do").font(.headline).padding(.top, 14)
             VStack(spacing: 0) {
                 ForEach(mine.indices, id: \.self) { i in
                     let r: JSON = mine[i], id: String = str(r["id"])
-                    Toggle(isOn: Binding(get: { keep.contains(id) }, set: { if $0 { keep.insert(id) } else { keep.remove(id) } })) {
+                    Toggle(isOn: Binding(get: { a.keep.contains { str($0["id"]) == id } },
+                                         set: { if $0 { a.keep.append(r) } else { a.keep.removeAll { str($0["id"]) == id } } })) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(str(r["name"]))
                             Text("\(list(r["exercises"]).count) exercises").font(.caption).foregroundStyle(.secondary)
@@ -214,104 +404,344 @@ struct PlanBuilder: View {
                 }
             }
             .padding(.horizontal, 16)
-            .background(Theme.hero, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 
-    private func label(_ t: String) -> some View {
-        Text(t).font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
-    }
+    // MARK: a ready-made plan
 
-    // MARK: 3 your week
-
-    private var plan: WorkoutPlan {
-        var sessions: [PlanSession] = []
-        if (lifting || steady) && !liftDays.isEmpty {
-            let g: String = steady ? "steady" : goal
-            let kept: [JSON] = steady ? [] : store.routines.filter { keep.contains(str($0["id"])) }
-            sessions = WorkoutPlanner.build(goal: g, days: liftDays.count, experience: experience, kit: kit, minutes: steady ? 30 : minutes,
-                                            focus: focus.sorted(), keep: kept, start: store.today, weekdays: Array(liftDays)).sessions
+    private var readyStep: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            head("Pick a ready-made plan", "Each one is a starting point. Change any day once it's made.")
+            group {
+                row("Start running", "Walk-run 3 times a week, to 30 minutes in 8 weeks", symbol: "figure.run", on: false) { ready("run") }
+                row("Strong and steady", "Two gentle strength and balance days at home", symbol: "figure.cooldown", on: false) { ready("steady") }
+                row("Full body weights", "3 days in the gym, new to it", symbol: "dumbbell.fill", on: false) { ready("weights") }
+                row("Walk more", "A brisk 30-minute walk, 3 times a week", symbol: "figure.walk", on: false, last: true) { ready("walk") }
+            }
         }
-        let named: [PlanActivity] = acts.filter { !$0.days.isEmpty && ($0.type != "Other" || !$0.name.trimmingCharacters(in: .whitespaces).isEmpty) }
-        return WorkoutPlan(goal: steady ? "steady" : goal, experience: steady ? "new" : experience, kit: kit, minutes: steady ? 30 : minutes,
-                           focus: steady ? [] : focus.sorted(), start: WorkoutPlan.monday(store.today), sessions: sessions, activities: named)
     }
 
-    private var weekStep: some View {
-        let p: WorkoutPlan = plan
-        let tips: [String] = PlanKinds.tips(sessions: p.sessions, activities: p.activities)
-        let fromActs: Double = p.activities.reduce(0) { (t: Double, a: PlanActivity) -> Double in t + store.burn(a.type, minutes: Double(a.minutes), effort: a.effort) * Double(a.days.count) }
-        let fromLifts: Double = p.sessions.reduce(0) { (t: Double, s: PlanSession) -> Double in t + store.burn("Gym weights", minutes: Double(s.minutes), effort: "moderate") }
-        let kcal: Double = fromActs + fromLifts
-        let busy: Int = p.activeDays.count
-        return VStack(alignment: .leading, spacing: 10) {
+    private func ready(_ kind: String) {
+        var r = PlanAnswers()
+        r.level = 0
+        switch kind {
+        case "run": r.goal = "run"; r.picks = ["Running"]; r.days = [2, 4, 6]
+        case "steady": r.goal = "steady"; r.picks = [PlanKinds.steady]; r.days = [1, 4]; r.kit = "none"; r.minutes = 30
+        case "weights": r.goal = "muscle"; r.picks = [PlanKinds.weights]; r.days = [1, 3, 5]; r.kit = "gym"; r.minutes = 45
+        default: r.goal = "move"; r.picks = ["Walking / hiking"]; r.days = [1, 3, 6]; r.minutes = 30
+        }
+        a = r
+        draft = PlanMaker.make(r, start: store.today)
+        go(.week)
+    }
+
+    // MARK: your own routines
+
+    private var routinesStep: some View {
+        let mine: [JSON] = store.routines.filter { !list($0["exercises"]).isEmpty }
+        return VStack(alignment: .leading, spacing: 0) {
+            head("Put them on days", ownMode == "days" ? "Tap the days each one goes on." : "Tap them in the order you do them.")
+            Picker("How", selection: $ownMode) {
+                Text("Same days each week").tag("days")
+                Text("In order").tag("order")
+            }
+            .pickerStyle(.segmented).padding(.bottom, 18)
+            if ownMode == "days" {
+                ForEach(mine.indices, id: \.self) { i in routineDays(mine[i]) }
+                Text("Leave one off and it stays in your list as it is.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4).padding(.top, 4)
+            } else {
+                orderPicker(mine)
+            }
+        }
+    }
+
+    private func routineDays(_ r: JSON) -> some View {
+        let id: String = str(r["id"])
+        let mine: Set<Int> = placed[id] ?? []
+        let taken: Set<Int> = Set(placed.filter { $0.key != id }.values.flatMap { $0 })
+        let n: Int = list(r["exercises"]).count
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 12) {
+                icon("dumbbell.fill")
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(str(r["name"])).font(.body.weight(.semibold))
+                    Text("\(n) exercise\(n == 1 ? "" : "s") · about \(PlanSession(weekday: 1, name: "", moves: PlanMaker.movesOf(r)).minutes) min").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            HStack(spacing: 5) {
+                ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { d in
+                    let on: Bool = mine.contains(d), other: Bool = taken.contains(d)
+                    Button { placeRoutine(id, day: d) } label: {
+                        Text(Calendar.current.veryShortWeekdaySymbols[d]).font(.footnote.weight(.semibold))
+                            .frame(maxWidth: .infinity).padding(.vertical, 9)
+                            .background(on ? Theme.accent : Color(.tertiarySystemFill).opacity(other ? 0.4 : 1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .foregroundStyle(on ? Theme.onAccent : other ? Color.secondary.opacity(0.6) : Color.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(str(r["name"])) on \(Calendar.current.weekdaySymbols[d])")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.bottom, 10)
+    }
+
+    /// A day on or off for a routine; a day another routine has moves over to this one (one routine a day).
+    private func placeRoutine(_ id: String, day d: Int) {
+        withAnimation(.snappy) {
+            if placed[id]?.contains(d) == true { placed[id]?.remove(d); return }
+            for k in placed.keys { placed[k]?.remove(d) }
+            placed[id, default: []].insert(d)
+        }
+    }
+
+    private func orderPicker(_ mine: [JSON]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !cycle.isEmpty {
+                group {
+                    ForEach(cycle.indices, id: \.self) { i in
+                        let id: String = cycle[i]
+                        HStack(spacing: 12) {
+                            Text("\(i + 1)").font(.footnote.weight(.semibold)).foregroundStyle(i == 0 ? Theme.onAccent : .secondary)
+                                .frame(width: 24, height: 24).background(i == 0 ? Theme.accent : Color(.tertiarySystemFill), in: Circle())
+                            Text(id == "rest" ? "Rest day" : str(mine.first { str($0["id"]) == id }?["name"])).font(.body.weight(.medium))
+                            Spacer()
+                            Button { withAnimation(.snappy) { _ = cycle.remove(at: i) } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
+                                .buttonStyle(.plain).accessibilityLabel("Take it out")
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 11)
+                        if i < cycle.count - 1 { Divider().padding(.leading, 52) }
+                    }
+                }
+                Text(cycleLine).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4).padding(.top, 8)
+            }
+            label(cycle.isEmpty ? "Tap to add, in order" : "Add next")
+            Flow(spacing: 8) {
+                ForEach(mine.indices, id: \.self) { i in
+                    let r: JSON = mine[i]
+                    Chip(text: str(r["name"]), on: false) { withAnimation(.snappy) { cycle.append(str(r["id"])) } }
+                }
+                Chip(text: "Rest day", on: false, quiet: true) { withAnimation(.snappy) { cycle.append("rest") } }
+            }
+        }
+    }
+
+    private var cycleLine: String {
+        "Train when you can. Today always shows the next one, so a missed day never throws the order out."
+    }
+
+    // MARK: your week
+
+    @ViewBuilder private var weekStep: some View {
+        if let p = draft {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(p.sessions.contains { $0.routineId != nil } ? "Your routines, exactly as they are. Tap a day to change it." : "Tap any day to move, swap or remove it.")
+                    .font(.callout).foregroundStyle(.secondary).padding(.bottom, 12)
+                if p.inOrder { orderWeek(p) } else { dayWeek(p) }
+                weekStats(p)
+                ForEach(PlanKinds.tips(sessions: p.sessions, activities: p.activities), id: \.self) { t in
+                    Label(t, systemImage: "lightbulb.fill").font(.footnote).foregroundStyle(Theme.warn)
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.warn.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(.top, 10)
+                }
+                if store.workoutPlan != nil {
+                    Text("This replaces your current plan. Your logged workouts stay.").font(.footnote).foregroundStyle(Theme.warn).padding(.top, 10).padding(.horizontal, 2)
+                }
+            }
+        }
+    }
+
+    private func dayWeek(_ p: WorkoutPlan) -> some View {
+        group {
+            ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { wd in
+                dayRow(wd, p)
+                if wd != 0 { Divider().padding(.leading, 62) }
+            }
+        }
+    }
+
+    @ViewBuilder private func dayRow(_ wd: Int, _ p: WorkoutPlan) -> some View {
+        let s: [PlanSession] = p.sessions.filter { $0.weekday == wd }
+        let acts: [PlanActivity] = p.activities.filter { $0.days.contains(wd) }
+        if s.isEmpty && acts.isEmpty {
+            HStack(spacing: 12) {
+                Text(Calendar.current.shortWeekdaySymbols[wd]).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).frame(width: 36, alignment: .leading)
+                Text("Rest").foregroundStyle(.tertiary)
+                Spacer()
+                addMenu(wd)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 14)
+        } else {
             VStack(spacing: 0) {
-                ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { wd in
-                    dayRow(wd, p)
-                    if wd != 0 { Divider().padding(.leading, 58) }
-                }
-            }
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .padding(.top, 8)
-            ForEach(tips, id: \.self) { t in
-                Label(t, systemImage: "lightbulb.fill").font(.footnote).foregroundStyle(Theme.warn)
-                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.warn.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-            Text("\(busy) active day\(busy == 1 ? "" : "s"), \(7 - busy) rest. About \(Fmt.int(kcal)) kcal a week from it. To move something, go back and change its days.")
-                .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 2)
-            if store.workoutPlan != nil {
-                Text("This replaces your current plan.").font(.footnote).foregroundStyle(Theme.warn).padding(.horizontal, 2)
+                ForEach(s) { x in item(wd, symbol: p.goal == "steady" ? "figure.cooldown" : "dumbbell.fill", title: x.name,
+                                       sub: "\(store.moves(of: x).count) exercises · \(x.minutes) min") { editing = PlanDayEdit(session: x.id, weekday: wd) } }
+                ForEach(acts) { x in item(wd, symbol: x.symbol, title: x.label, sub: "\(x.minutes) min · \(x.effort)") { editing = PlanDayEdit(activity: x.id, weekday: wd) } }
             }
         }
     }
 
-    private func dayRow(_ wd: Int, _ p: WorkoutPlan) -> some View {
-        let s: PlanSession? = p.sessions.first { $0.weekday == wd }
-        let a: [PlanActivity] = p.activities.filter { $0.days.contains(wd) }
-        return HStack(alignment: .top, spacing: 12) {
-            Text(Calendar.current.shortWeekdaySymbols[wd]).font(.subheadline.weight(.heavy)).foregroundStyle(Theme.accent).frame(width: 34, alignment: .leading)
-            VStack(alignment: .leading, spacing: 6) {
-                if s == nil && a.isEmpty { Text("Rest").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary) }
-                if let s {
-                    item(p.goal == "steady" ? "chair.fill" : "dumbbell.fill", "\(p.goal == "steady" ? "Strong and steady" : "Weights") · \(s.name)",
-                         "\(s.minutes) min · \(s.moves.count) exercises")
+    private func item(_ wd: Int, symbol: String, title: String, sub: String, tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            HStack(spacing: 12) {
+                Text(Calendar.current.shortWeekdaySymbols[wd]).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).frame(width: 36, alignment: .leading)
+                icon(symbol)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
+                    Text(sub).font(.footnote).foregroundStyle(.secondary)
                 }
-                ForEach(a) { x in item(x.symbol, x.label, x.line) }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, 14).padding(.vertical, 10).contentShape(Rectangle())
         }
-        .padding(.horizontal, 14).padding(.vertical, 11)
+        .buttonStyle(.plain)
     }
 
-    private func item(_ symbol: String, _ title: String, _ sub: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: symbol).font(.subheadline).foregroundStyle(Theme.accent).frame(width: 20)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.subheadline.weight(.bold))
-                Text(sub).font(.caption).foregroundStyle(.secondary)
+    /// On a rest day: something to put on it.
+    private func addMenu(_ wd: Int) -> some View {
+        Menu {
+            ForEach(PlanKinds.all.filter { $0.type != nil }, id: \.id) { k in
+                Button { addActivity(k, on: wd) } label: { Label(k.id, systemImage: k.symbol) }
+            }
+        } label: {
+            Label("Add", systemImage: "plus").font(.subheadline.weight(.medium)).foregroundStyle(Theme.accent)
+        }
+        .accessibilityLabel("Add something on \(Calendar.current.weekdaySymbols[wd])")
+    }
+
+    private func addActivity(_ k: PlanKinds.Kind, on wd: Int) {
+        guard var p = draft, let t = k.type else { return }
+        if let i = p.activities.firstIndex(where: { $0.type == t && $0.name.isEmpty && !$0.startRunning }) {
+            p.activities[i].days.append(wd)
+        } else {
+            p.activities.append(PlanActivity(type: t, days: [wd], minutes: k.minutes, effort: PlanMaker.effort(a.level, kind: k)))
+            if p.inOrder, let last = p.activities.last { p.order.append(last.id) }
+        }
+        withAnimation(.snappy) { draft = p }
+    }
+
+    private func orderWeek(_ p: WorkoutPlan) -> some View {
+        group {
+            ForEach(p.order.indices, id: \.self) { i in
+                let id: String = p.order[i]
+                HStack(spacing: 12) {
+                    Text("\(i + 1)").font(.footnote.weight(.semibold)).foregroundStyle(i == 0 ? Theme.onAccent : .secondary)
+                        .frame(width: 24, height: 24).background(i == 0 ? Theme.accent : Color(.tertiarySystemFill), in: Circle())
+                    Text(p.label(of: id)).font(.body.weight(.medium)).foregroundStyle(id == "rest" ? .secondary : .primary)
+                    Spacer()
+                    if i == 0 { Text("Up first").font(.footnote).foregroundStyle(Theme.accent) }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                if i < p.order.count - 1 { Divider().padding(.leading, 52) }
             }
         }
+    }
+
+    private func weekStats(_ p: WorkoutPlan) -> some View {
+        let busy: Int = p.inOrder ? p.order.filter { $0 != "rest" }.count : p.activeDays.count
+        let fromActs: Double = p.activities.reduce(0) { (t: Double, x: PlanActivity) -> Double in t + store.burn(x.type, minutes: Double(x.minutes), effort: x.effort) * Double(max(1, p.inOrder ? p.order.filter { $0 == x.id }.count : x.days.count)) }
+        let fromLifts: Double = p.sessions.reduce(0) { (t: Double, s: PlanSession) -> Double in t + store.burn("Gym weights", minutes: Double(s.minutes), effort: "moderate") * Double(p.inOrder ? max(1, p.order.filter { $0 == s.id }.count) : 1) }
+        return VStack(spacing: 10) {
+            HStack {
+                stat("\(busy)", p.inOrder ? "in the cycle" : "active days")
+                stat(p.inOrder ? "\(p.order.filter { $0 == "rest" }.count)" : "\(7 - busy)", "rest days")
+                stat("~" + Fmt.int(fromActs + fromLifts), p.inOrder ? "kcal a round" : "kcal a week")
+            }
+            Text("Miss a day and the plan carries on. It never starts over.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+        .padding(.top, 18)
+    }
+
+    private func stat(_ v: String, _ l: String) -> some View {
+        VStack(spacing: 1) {
+            Text(v).font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
+            Text(l).font(.footnote).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: changing a day
+
+    private func daySheet(_ e: PlanDayEdit) -> some View {
+        PlanDaySheet(plan: Binding(get: { draft ?? WorkoutPlan(goal: "fitness", experience: "new", kit: "none", minutes: 30, focus: [], start: store.today, sessions: []) },
+                                   set: { draft = $0 }), edit: e)
+            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
     }
 
     // MARK: the button
 
-    private var bottomButton: some View {
-        let ready: Bool = step == 0 ? !picked.isEmpty : !(plan.sessions.isEmpty && plan.activities.isEmpty)
-        let title: String = step == 0 ? "Next" : step == 1 ? "See my week" : "Start this plan"
-        return Button {
-            if step < 2 { withAnimation(.snappy) { step += 1 } } else { save() }
-        } label: {
-            Text(title).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
+    private var bottom: some View {
+        VStack(spacing: 10) {
+            if step == .week && how == "make" {
+                Button("Change my answers") { withAnimation(.snappy) { trail = [.start]; step = .goal } }.font(.body.weight(.medium))
+            }
+            Button(action: next) {
+                Text(buttonTitle).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
+            }
+            .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 14)).foregroundStyle(Theme.onAccent)
+            .disabled(!ready)
         }
-        .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 18)).foregroundStyle(Theme.onAccent)
-        .disabled(!ready)
         .padding(.horizontal, 18).padding(.vertical, 8)
         .background(Theme.bg)
+        .opacity(step == .ready ? 0 : 1)
+    }
+
+    private var buttonTitle: String {
+        switch step {
+        case .level, .kit, .routines: return "Show my week"
+        case .week: return "Start this plan"
+        default: return "Continue"
+        }
+    }
+
+    private var ready: Bool {
+        switch step {
+        case .enjoy: return !a.picks.isEmpty
+        case .days: return a.anyDays || !a.days.isEmpty
+        case .routines: return ownMode == "days" ? placed.values.contains { !$0.isEmpty } : cycle.contains { $0 != "rest" }
+        case .week: return draft.map { !$0.sessions.isEmpty || !$0.activities.isEmpty } ?? false
+        default: return true
+        }
+    }
+
+    private func next() {
+        switch step {
+        case .start: go(how == "own" ? .routines : how == "ready" ? .ready : .goal)
+        case .goal: go(.enjoy)
+        case .enjoy: go(.days)
+        case .days: go(.time)
+        case .time: go(.level)
+        case .level:
+            if a.picks.contains(PlanKinds.weights) { go(.kit) } else { makeDraft(); go(.week) }
+        case .kit: makeDraft(); go(.week)
+        case .routines: makeOwn(); go(.week)
+        case .week: save()
+        case .ready: break
+        }
+    }
+
+    private func makeDraft() { draft = PlanMaker.make(a, start: store.today) }
+
+    private func makeOwn() {
+        let mine: [JSON] = store.routines
+        if ownMode == "days" {
+            let list: [(routine: JSON, days: [Int])] = mine.compactMap { (r: JSON) -> (routine: JSON, days: [Int])? in
+                guard let d = placed[str(r["id"])], !d.isEmpty else { return nil }
+                return (r, Array(d))
+            }
+            draft = PlanMaker.fromRoutines(list, start: store.today)
+        } else {
+            let steps: [JSON?] = cycle.map { (id: String) -> JSON? in id == "rest" ? nil : mine.first { str($0["id"]) == id } }
+            draft = PlanMaker.inOrder(steps, start: store.today)
+        }
     }
 
     private func save() {
-        let p: WorkoutPlan = plan
+        guard let p = draft else { return }
         store.saveWorkoutPlan(p)
         // runs and classes a watch saves to Apple Health tick themselves off: ask to read workouts (once)
         if !p.activities.isEmpty && HealthSync.available {
@@ -324,105 +754,229 @@ struct PlanBuilder: View {
 
     private func prefill() {
         let p: JSON = dict(store.doc["prefs"])
+        if let k = p["kit"] as? String, ["gym", "dumbbells", "none"].contains(k) { a.kit = k }
+        if let e = p["experience"] as? String { a.level = e == "lots" ? 3 : e == "some" ? 2 : 0 }
         if let old = store.workoutPlan {
-            goal = old.goal == "steady" ? "muscle" : old.goal; experience = old.experience; kit = old.kit; minutes = old.minutes; focus = Set(old.focus)
-            if !old.sessions.isEmpty {
-                picked.append(old.goal == "steady" ? PlanKinds.steady : PlanKinds.weights)
-                liftDays = Set(old.sessions.map(\.weekday))
+            a.kit = old.kit == "band" ? "none" : old.kit; a.focus = old.focus
+            a.level = old.experience == "lots" ? 3 : old.experience == "some" ? 2 : 0
+            let days: Set<Int> = old.activeDays
+            if !days.isEmpty && !old.inOrder { a.days = days }
+            // their own routines already on days: start from those
+            for s in old.sessions { if let r = s.routineId { placed[r, default: []].insert(s.weekday) } }
+            if old.inOrder && old.sessions.contains(where: { $0.routineId != nil }) {
+                ownMode = "order"
+                cycle = old.order.map { (id: String) -> String in id == "rest" ? "rest" : old.sessionNamed(id)?.routineId ?? "" }.filter { !$0.isEmpty }
             }
-            acts = old.activities
-            for a in old.activities { if let k = PlanKinds.kind(type: a.type), !picked.contains(k.id) { picked.append(k.id) } }
-            return
         }
-        if let e = p["experience"] as? String { experience = e }
-        if let k = p["kit"] as? String { kit = k }
-        let days: Int = Int(num(p["gymDays"]) ?? 0)
-        if p["steady"] as? Bool == true, days > 0 { toggle(PlanKinds.steady) }
-        else if days > 0 { toggle(PlanKinds.weights); liftDays = Set(Training.weekdays(min(6, days))) }
-        // sign-up's other picks (old names too: Running, Yoga, Sport…)
-        let old: [String: String] = ["Running": "Running", "Cycling": "Cycling", "Swimming": "Swimming", "Classes": "Classes / HIIT", "Sport": "Team sport", "Yoga": "Yoga / Pilates"]
-        for e in (p["extras"] as? [String] ?? []) {
-            let id: String = old[e] ?? e
-            if id != "Walking", PlanKinds.kind(id) != nil, !picked.contains(id) { toggle(id) }
-        }
-        if !steady && kit == "band" { kit = "none" }
+        setGoal(a.goal)
+        if step == .routines { how = "own" }
     }
 }
 
-/// One non-weights thing in the plan: what (named, for Other), its days, how long and how hard.
-private struct ActivityCard: View {
-    @Binding var act: PlanActivity
-    var remove: () -> Void
+/// Which day of the week being made is open: a weights day, or one day of an activity.
+struct PlanDayEdit: Identifiable {
+    var id: String { (session ?? activity ?? "") + "-\(weekday)" }
+    var session: String? = nil
+    var activity: String? = nil
+    var weekday: Int
+    init(session: String, weekday: Int) { self.session = session; self.weekday = weekday }
+    init(activity: String, weekday: Int) { self.activity = activity; self.weekday = weekday }
+}
+
+/// One day of the week being made, in a sheet: move it, change how long, swap it for something else, or take it out.
+struct PlanDaySheet: View {
+    @Binding var plan: WorkoutPlan
+    let edit: PlanDayEdit
+    @State private var day: Int
+    @Environment(\.dismiss) private var dismiss
     private var store: Store { Store.shared }
 
+    init(plan: Binding<WorkoutPlan>, edit: PlanDayEdit) {
+        _plan = plan; self.edit = edit; _day = State(initialValue: edit.weekday)
+    }
+
+    private var session: PlanSession? { edit.session.flatMap { plan.sessionNamed($0) } }
+    private var activity: PlanActivity? { edit.activity.flatMap { plan.activityNamed($0) } }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Image(systemName: act.symbol).font(.headline).foregroundStyle(Theme.accent)
-                if act.type == "Other" {
-                    TextField("What is it?", text: $act.name).font(.headline)
-                } else {
-                    Text(PlanKinds.kind(type: act.type)?.id ?? act.type).font(.headline)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    header
+                    if !plan.inOrder {
+                        caption("Day")
+                        dayPicker
+                    }
+                    if let x = activity, !x.startRunning {
+                        caption("Length")
+                        Picker("Length", selection: Binding(get: { x.minutes }, set: { setMinutes($0) })) {
+                            ForEach(lengths(x.minutes), id: \.self) { m in Text("\(m) min").tag(m) }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    if let s = session {
+                        caption("Exercises")
+                        Text(store.moves(of: s).map(\.exercise).joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)
+                        Text(s.routineId != nil ? "This is your routine. Change it as you train: when you finish, the app offers to save the changes to it."
+                                                : "Swap exercises, sets and reps in Your week once the plan's started.")
+                            .font(.footnote).foregroundStyle(.secondary).padding(.top, 6)
+                    }
+                    actions.padding(.top, 20)
                 }
-                Spacer()
-                Button(action: remove) { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
-                    .buttonStyle(.plain).accessibilityLabel("Remove \(act.label)")
+                .padding(.horizontal, 18).padding(.vertical, 12)
             }
-            DayChips(days: Binding(get: { Set(act.days) }, set: { act.days = Array($0).sorted() }), most: 7)
-            if act.type == "Run" {
-                // what it's for (25 Nov, design/start-running-mockup.html)
-                HStack(spacing: 6) {
-                    aimChip("Keep it up", "")
-                    aimChip("Start running", "start")
+            .background(Color(.systemGroupedBackground))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.fontWeight(.bold) } }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Image(systemName: activity?.symbol ?? (plan.goal == "steady" ? "figure.cooldown" : "dumbbell.fill")).font(.system(size: 20, weight: .medium)).foregroundStyle(Theme.accent)
+                .frame(width: 42, height: 42).background(Theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(activity?.label ?? session?.name ?? "").font(.title3.weight(.bold))
+                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var subtitle: String {
+        let d: String = plan.inOrder ? "In order" : Calendar.current.weekdaySymbols[day]
+        if let x = activity { return "\(d) · \(x.minutes) min · about \(Fmt.int(store.burn(x.type, minutes: Double(x.minutes), effort: x.effort))) kcal" }
+        if let s = session { return "\(d) · \(s.minutes) min" }
+        return d
+    }
+
+    private func caption(_ t: String) -> some View {
+        Text(t.uppercased()).font(.footnote.weight(.medium)).foregroundStyle(.secondary).padding(.top, 20).padding(.bottom, 8).padding(.horizontal, 4)
+    }
+
+    private var dayPicker: some View {
+        HStack(spacing: 5) {
+            ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { d in
+                let on: Bool = d == day
+                Button { move(to: d) } label: {
+                    Text(Calendar.current.veryShortWeekdaySymbols[d]).font(.footnote.weight(.semibold))
+                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                        .background(on ? Theme.accent : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .foregroundStyle(on ? Theme.onAccent : Color.primary)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Calendar.current.weekdaySymbols[d])
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
-            if act.startRunning {
-                startWeeks
+        }
+    }
+
+    private var actions: some View {
+        VStack(spacing: 0) {
+            if let x = activity, !x.startRunning {
+                Menu {
+                    ForEach(PlanKinds.all.filter { $0.type != nil && $0.type != x.type }, id: \.id) { k in
+                        Button { swap(to: k) } label: { Label(k.id, systemImage: k.symbol) }
+                    }
+                } label: {
+                    HStack { Text("Swap for something else").foregroundStyle(.primary); Spacer(); Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
+                        .padding(.horizontal, 16).padding(.vertical, 14)
+                }
+                Divider().padding(.leading, 16)
+            }
+            Button(role: .destructive) { remove() } label: {
+                HStack { Text("Remove from plan"); Spacer() }.padding(.horizontal, 16).padding(.vertical, 14)
+            }
+        }
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func lengths(_ now: Int) -> [Int] { Array(Set([20, 30, 45, 60, now])).sorted() }
+
+    private func setMinutes(_ m: Int) {
+        guard let id = edit.activity, let i = plan.activities.firstIndex(where: { $0.id == id }) else { return }
+        plan.activities[i].minutes = m
+    }
+
+    /// Moving to a day: a weights day onto one that has weights swaps the two; an activity just changes that day.
+    private func move(to d: Int) {
+        guard d != day else { return }
+        if let id = edit.session, let i = plan.sessions.firstIndex(where: { $0.id == id }) {
+            if let j = plan.sessions.firstIndex(where: { $0.weekday == d && $0.id != id }) { plan.sessions[j].weekday = day }
+            plan.sessions[i].weekday = d
+            plan.sort()
+        } else if let id = edit.activity, let i = plan.activities.firstIndex(where: { $0.id == id }) {
+            var days: [Int] = plan.activities[i].days.filter { $0 != day }
+            if !days.contains(d) { days.append(d) }
+            plan.activities[i].days = days.sorted()
+        }
+        day = d
+    }
+
+    /// This day of the activity becomes the new kind (the rest of its days stay as they were).
+    private func swap(to k: PlanKinds.Kind) {
+        guard let t = k.type, let id = edit.activity, let i = plan.activities.firstIndex(where: { $0.id == id }) else { return }
+        let old: PlanActivity = plan.activities[i]
+        let only: Bool = plan.inOrder || old.days.count <= 1
+        if only {
+            plan.activities[i].type = t; plan.activities[i].name = ""; plan.activities[i].aim = ""
+        } else {
+            plan.activities[i].days.removeAll { $0 == day }
+            plan.activities.append(PlanActivity(type: t, days: [day], minutes: old.minutes, effort: old.effort))
+        }
+        dismiss()
+    }
+
+    private func remove() {
+        if let id = edit.session {
+            plan.sessions.removeAll { $0.id == id }
+            plan.order.removeAll { $0 == id }
+        } else if let id = edit.activity, let i = plan.activities.firstIndex(where: { $0.id == id }) {
+            if plan.inOrder {
+                if let k = plan.order.firstIndex(of: id) { plan.order.remove(at: k) }
+                if !plan.order.contains(id) { plan.activities.remove(at: i) }
             } else {
-                Stepper("\(act.minutes) min", value: $act.minutes, in: 10...240, step: 5).font(.subheadline.weight(.semibold))
-                Picker("Effort", selection: $act.effort) { Text("Easy").tag("easy"); Text("Moderate").tag("moderate"); Text("Hard").tag("hard") }.pickerStyle(.segmented)
-                Text("About \(Fmt.int(store.burn(act.type, minutes: Double(act.minutes), effort: act.effort))) kcal each time."
-                     + (HealthSync.ticks(act.type) ? " One your watch saves to Apple Health ticks it off on its own." : ""))
-                    .font(.caption).foregroundStyle(.secondary)
+                plan.activities[i].days.removeAll { $0 == day }
+                if plan.activities[i].days.isEmpty { plan.activities.remove(at: i) }
             }
         }
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        if plan.inOrder && !plan.order.isEmpty { plan.at = min(plan.at, plan.order.count - 1) }
+        dismiss()
     }
+}
 
-    private func aimChip(_ title: String, _ aim: String) -> some View {
-        let on: Bool = act.aim == aim
-        return Button {
-            withAnimation(.snappy) {
-                act.aim = aim
-                if aim == "start" {
-                    act.effort = "easy"; act.minutes = RunStart.minutes(week: store.startRun.week)
-                    if act.days.count < 3 { act.days = [2, 4, 6] }   // three a week, a day apart
-                }
+/// The level meter beside How active are you: one to four bars.
+struct Meter: View {
+    let level: Int
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 3) {
+            ForEach(1...4, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 1.5).fill(i <= level ? Theme.accent : Color(.tertiarySystemFill))
+                    .frame(width: 4, height: 4 + CGFloat(i) * 3.5)
             }
-        } label: {
-            Text(title).font(.footnote.weight(.bold)).padding(.horizontal, 11).padding(.vertical, 6)
-                .background(on ? Theme.accent : Color(.tertiarySystemFill), in: Capsule())
-                .foregroundStyle(on ? Theme.onAccent : Color.primary)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .frame(width: 32, height: 24)
+        .accessibilityHidden(true)
     }
+}
 
-    /// The 8 weeks Start running builds through, the one they're on marked.
-    private var startWeeks: some View {
-        let now: Int = store.startRun.week
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("Run and walk, building to 30 minutes without stopping over 8 weeks. Each run starts and ends with 5 minutes' walking, and the app times every switch for you.")
-                .font(.caption).foregroundStyle(.secondary)
-            ForEach(1...RunStart.lastWeek, id: \.self) { w in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("Week \(w)").font(.caption.weight(.heavy)).foregroundStyle(Theme.accent).frame(width: 52, alignment: .leading)
-                    Text(RunStart.middle(week: w)).font(.caption).foregroundStyle(w == now ? Color.primary : .secondary)
-                    if w == now && store.startRunsDone > 0 { Text("you're here").font(.caption2.weight(.bold)).foregroundStyle(Theme.accent) }
+/// The week's days as big chips, Monday first, for Which days suit you.
+struct BigDayChips: View {
+    @Binding var days: Set<Int>
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { d in
+                let on: Bool = days.contains(d)
+                Button { withAnimation(.snappy) { if on { days.remove(d) } else { days.insert(d) } } } label: {
+                    Text(Calendar.current.veryShortWeekdaySymbols[d]).font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity).frame(height: 52)
+                        .background(on ? Theme.accent : Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .foregroundStyle(on ? Theme.onAccent : Color.primary)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Calendar.current.weekdaySymbols[d])
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .sensoryFeedback(.selection, trigger: on)
             }
-            Text("Too hard? Repeat a week: the app only moves on when you've done three runs of it.").font(.caption).foregroundStyle(.secondary)
         }
     }
 }

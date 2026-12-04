@@ -7,54 +7,88 @@ final class StrongSteadyUITests: XCTestCase {
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
     }
 
-    /// Build a plan (25 Nov, design/plan-any-workout-mockup.html): the tiles, a card each, then the week.
-    /// Strong and steady asks about weights at home, and leaves out the lifting questions.
+    /// A row of the plan's grouped lists: its title, then its line, in one button.
+    private func row(_ app: XCUIApplication, _ title: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+    }
+
+    /// New plan (4 Dec, design/new-plan-flow-mockup.html): how to start, then one question a screen. Strong and
+    /// steady leaves out where you lift, and goes straight to the week.
     func testBuildAPlanStrongAndSteady() {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest-workoutplan"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["What's in your week?"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["How do you want to start?"].waitForExistence(timeout: 6))
         sleep(1)
-        shot(app, "build-plan-tiles")
-        app.buttons["Strong and steady"].tap()
-        app.buttons["Next"].tap()
-        XCTAssertTrue(app.staticTexts["Any weights at home?"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["How long have you been lifting?"].exists)
-        let dumbbells = app.buttons["Light dumbbells"]
-        XCTAssertTrue(dumbbells.waitForExistence(timeout: 3))
-        dumbbells.tap()
+        shot(app, "plan-how-to-start")
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["What do you want from it?"].waitForExistence(timeout: 3))
+        row(app, "Strong and steady").tap()
         sleep(1)
-        shot(app, "build-plan-steady")
-        app.buttons["See my week"].tap()
+        shot(app, "plan-goal")
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["What do you enjoy?"].waitForExistence(timeout: 3))
+        sleep(1)
+        shot(app, "plan-enjoy")
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["Which days suit you?"].waitForExistence(timeout: 3))
+        sleep(1)
+        shot(app, "plan-days")
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["How long have you got?"].waitForExistence(timeout: 3))
+        shot(app, "plan-time")
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["How active are you right now?"].waitForExistence(timeout: 3))
+        shot(app, "plan-level")
+        app.buttons["Show my week"].tap()
+        XCTAssertFalse(app.staticTexts["Where will you lift?"].exists)
         XCTAssertTrue(app.buttons["Start this plan"].waitForExistence(timeout: 3))
         sleep(1)
-        shot(app, "build-plan-steady-week")
+        shot(app, "plan-steady-week")
     }
 
-    /// No weights at all: a run and yoga make a plan on their own, with rest days between.
+    /// No weights: a run and yoga make a plan on their own, with rest days between, and where you lift isn't asked.
     func testBuildAPlanWithNoWeights() {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest-workoutplan"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["What's in your week?"].waitForExistence(timeout: 6))
-        app.buttons["Running"].tap()
-        app.buttons["Yoga / Pilates"].tap()
-        app.buttons["Next"].tap()
-        XCTAssertTrue(app.staticTexts["Running"].waitForExistence(timeout: 3), "the run's card")
-        XCTAssertFalse(app.buttons["Set up weights"].exists)
-        sleep(1)
-        shot(app, "build-plan-run-yoga")
-        app.buttons["Start running"].tap()
-        XCTAssertTrue(app.staticTexts["Run 30 min without stopping"].waitForExistence(timeout: 3), "the 8 weeks")
-        sleep(1)
-        shot(app, "build-plan-start-running")
-        app.buttons["See my week"].tap()
+        XCTAssertTrue(app.staticTexts["How do you want to start?"].waitForExistence(timeout: 6))
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["What do you want from it?"].waitForExistence(timeout: 3))
+        row(app, "Start running").tap()
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["What do you enjoy?"].waitForExistence(timeout: 3))
+        row(app, "Yoga / Pilates").tap()
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["Which days suit you?"].waitForExistence(timeout: 3))
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["How long have you got?"].waitForExistence(timeout: 3))
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["How active are you right now?"].waitForExistence(timeout: 3))
+        app.buttons["Show my week"].tap()
         let start = app.buttons["Start this plan"]
         XCTAssertTrue(start.waitForExistence(timeout: 3))
         XCTAssertTrue(start.isEnabled)
         XCTAssertTrue(app.staticTexts["Rest"].exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Start running")).firstMatch.exists, "the run is Start running")
         sleep(1)
-        shot(app, "build-plan-run-yoga-week")
+        shot(app, "plan-run-yoga-week")
+    }
+
+    /// A ready-made plan goes straight to its week.
+    func testReadyMadePlan() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest-workoutplan"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["How do you want to start?"].waitForExistence(timeout: 6))
+        row(app, "Pick a ready-made plan").tap()
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["Pick a ready-made plan"].waitForExistence(timeout: 3))
+        shot(app, "plan-ready-made")
+        row(app, "Walk more").tap()
+        XCTAssertTrue(app.buttons["Start this plan"].waitForExistence(timeout: 3))
+        sleep(1)
+        shot(app, "plan-walk-more-week")
     }
 
     /// Start running's timer (25 Nov): before Start, then a few seconds into the warm-up walk.
@@ -86,19 +120,17 @@ final class StrongSteadyUITests: XCTestCase {
         shot(app, "run-map")
     }
 
-    /// Workouts' three ways in (26 Nov, design/start-run-mockup.html): Weights, Run and Log one side by side, and with
-    /// no plan, Get a workout plan right under them.
-    func testWorkoutsThreeWaysIn() {
+    /// Workouts (4 Dec, design/workouts-home-redesign-mockup.html): the week, one Today card (with no plan, the
+    /// invitation to one), and Log a workout beside Start a workout.
+    func testWorkoutsHome() {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest-walk"]
         app.launch()
-        XCTAssertTrue(app.buttons["Start a run, ride, walk or timed workout"].waitForExistence(timeout: 6))
-        // (the fixture has a session left going, so Weights reads as going back to it)
-        XCTAssertTrue(app.buttons["Start a weights session"].exists || app.buttons["Back to your session"].exists)
-        XCTAssertTrue(app.buttons["Log a walk, run or class"].exists)
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Get a workout plan'")).firstMatch.exists, "under the three, with no plan")
+        XCTAssertTrue(app.buttons["Log a workout you've done"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["Start a weights session, run, ride or walk"].exists)
+        XCTAssertTrue(app.buttons["Make my plan"].exists || app.buttons["Choose days"].exists, "the Today card, with no plan")
         sleep(1)
-        shot(app, "workouts-three-ways-in")
+        shot(app, "workouts-home")
     }
 
     /// Run's ready screen: map, time, km, pace, Start run, and Start running's run offered; then a moment in.

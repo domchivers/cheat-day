@@ -21,10 +21,12 @@ enum WatchGymSide {
     static func starts(_ store: Store) -> [WatchGym.Start] {
         var out: [WatchGym.Start] = []
         let plan: WorkoutPlan? = store.workoutPlan
-        let todays: PlanSession? = plan?.session(on: store.today)
+        // (in order, the one up now, unless today's is done: 4 Dec)
+        let items: [PlanItem] = plan?.items(on: store.today, today: store.today) ?? []
+        let todays: PlanSession? = items.compactMap { (x: PlanItem) -> PlanSession? in if case .session(let s) = x { return s } else { return nil } }.first
         if let p = todays {
             out.append(WatchGym.Start(id: "plan:\(p.id)", name: p.name.isEmpty ? "Today's session" : p.name,
-                                      line: "Today in your plan · \(p.moves.count)", today: true))
+                                      line: "Today in your plan · \(store.moves(of: p).count)", today: true))
         }
         for r in store.routines.prefix(8) {
             let name: String = str(r["name"])

@@ -216,7 +216,9 @@ extension HealthSync {
             let key: String = w.uuid.uuidString
             guard !seen.contains(key), let type = planType(w.workoutActivityType) else { continue }
             let day: String = DayKey.string(w.startDate)
-            guard day <= store.today, let a = plan.activities(on: day).first(where: { $0.type == type }) else { continue }
+            // (in order, any day: 4 Dec)
+            let planned: [PlanActivity] = plan.inOrder ? plan.activities : plan.activities(on: day)
+            guard day <= store.today, let a = planned.first(where: { $0.type == type }) else { continue }
             seen.insert(key)
             // logged by hand already: that's the one that counts
             if store.workouts(on: day).contains(where: { str($0["type"]) == type }) { continue }
