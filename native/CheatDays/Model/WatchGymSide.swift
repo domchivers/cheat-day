@@ -141,7 +141,7 @@ enum WatchGymSide {
             if set.reps <= 0 { set.reps = 1 }
             set.done = true; set.pb = false
             s.lastAt = now
-            s.restUntil = now + Double(store.restSeconds * 1000)
+            s.restUntil = now + Double(store.rest(for: s.exercises[i].name) * 1000)
             SessionView.remindIfIdle()
             // a new best, as SessionView finds one
             let name: String = s.exercises[i].name

@@ -74,6 +74,12 @@ struct WorkoutPlan: Equatable {
     /// This week's days changed by hand (4 Dec): a date and what's on it instead, as plan ids; empty is a day off.
     /// Saved with the plan, so the watch and other devices see a swap or a day off too.
     var changes: [String: [String]] = [:]
+    /// Sore spots worked around (4 Dec, design/plan-injury-mockup-v2.html), and what was changed for them.
+    var areas: [SoreArea] = []
+    var adjusted: [String] = []
+    /// The Monday of an easier week they said yes to, and the day "Not yet" was last tapped: offered, never forced.
+    var deloadWeek: String = ""
+    var deloadSnooze: String = ""
 
     init(goal: String, experience: String, kit: String, minutes: Int, focus: [String], start: String, weeks: Int = 6, sessions: [PlanSession], activities: [PlanActivity] = [],
          order: [String] = [], at: Int = 0, since: String = "") {
@@ -98,12 +104,17 @@ struct WorkoutPlan: Equatable {
         at = Int(num(j["at"]) ?? 0)
         since = str(j["since"])
         changes = ((j["changes"] as? [String: Any]) ?? [:]).mapValues { (v: Any) -> [String] in ((v as? [Any]) ?? []).map { "\($0)" } }
+        areas = list(j["areas"]).map(SoreArea.init)
+        adjusted = j["adjusted"] as? [String] ?? []
+        deloadWeek = str(j["deloadWeek"]); deloadSnooze = str(j["deloadSnooze"])
         sort()
     }
 
     var json: JSON {
-        ["goal": goal, "experience": experience, "kit": kit, "minutes": minutes, "focus": focus, "start": start, "weeks": weeks,
-         "sessions": sessions.map(\.json), "activities": activities.map(\.json), "order": order, "at": at, "since": since, "changes": changes, "updatedAt": ISO.now()]
+        let a: [JSON] = areas.map(\.json)
+        return ["goal": goal, "experience": experience, "kit": kit, "minutes": minutes, "focus": focus, "start": start, "weeks": weeks,
+                "sessions": sessions.map(\.json), "activities": activities.map(\.json), "order": order, "at": at, "since": since, "changes": changes,
+                "areas": a, "adjusted": adjusted, "deloadWeek": deloadWeek, "deloadSnooze": deloadSnooze, "updatedAt": ISO.now()]
     }
 
     // MARK: in order
@@ -177,7 +188,8 @@ struct WorkoutPlan: Equatable {
         let days = Calendar.current.dateComponents([.day], from: DayKey.date(start), to: DayKey.date(Self.monday(date))).day ?? 0
         return days < 0 ? 1 : (days / 7) % weeks + 1
     }
-    func isDeload(on date: String) -> Bool { weeks >= 4 && week(on: date) == weeks }
+    /// An easier week only when they said yes to one (rule sheet: offered, never forced).
+    func isDeload(on date: String) -> Bool { !deloadWeek.isEmpty && deloadWeek == Self.monday(date) }
     func session(on date: String) -> PlanSession? {
         if let c = current { return sessionNamed(c) }
         return sessions.first { $0.weekday == DayKey.weekday(date) }
@@ -324,21 +336,17 @@ enum WorkoutPlanner {
         "Arms": ("Dumbbell curl", upperDays)
     ]
 
-    static func ranges(goal: String, compound: Bool) -> (Int, Int) {
-        switch goal {
-        case "strength": return compound ? (3, 6) : (8, 12)
-        case "fitness": return compound ? (8, 12) : (12, 15)
-        default: return compound ? (6, 10) : (10, 15)
-        }
+    static func ranges(goal: String, compound: Bool, experience: String = "some", kit: String = "gym", older: Bool = false) -> (Int, Int) {
+        PlanRules.ranges(goal: goal, compound: compound, experience: experience, kit: kit, older: older)
     }
 
-    static func session(_ template: String, goal: String, experience: String, kit: String, minutes: Int, focus: [String]) -> PlanSession {
+    static func session(_ template: String, goal: String, experience: String, kit: String, minutes: Int, focus: [String], older: Bool = false) -> PlanSession {
         if goal == "steady" {
             let steady: [PlanMove] = Training.steady(template, kit: kit).map { PlanMove(exercise: $0.name, sets: $0.sets, low: $0.low, high: $0.high) }
             return PlanSession(weekday: 1, name: template, moves: steady)
         }
         var moves = Training.moves(template, experience: experience, kit: kit).enumerated().map { pair -> PlanMove in
-            let r = ranges(goal: goal, compound: pair.offset < 2)
+            let r = ranges(goal: goal, compound: pair.offset < 2, experience: experience, kit: kit, older: older)
             let sets = goal == "strength" && pair.offset < 2 ? pair.element.sets + 1 : goal == "fitness" ? min(3, pair.element.sets) : pair.element.sets
             return PlanMove(exercise: pair.element.name, sets: sets, low: r.0, high: r.1)
         }
@@ -347,12 +355,13 @@ enum WorkoutPlanner {
         for f in focus {
             guard let fm = focusMoves[f], fm.1.contains(template) else { continue }
             let n = Training.swap(fm.0, kit: kit)
-            if !moves.contains(where: { $0.exercise == n }) { let r = ranges(goal: goal, compound: false); moves.append(PlanMove(exercise: n, sets: 3, low: r.0, high: r.1)) }
+            if !moves.contains(where: { $0.exercise == n }) { let r = ranges(goal: goal, compound: false, experience: experience, kit: kit, older: older); moves.append(PlanMove(exercise: n, sets: 3, low: r.0, high: r.1)) }
         }
         return PlanSession(weekday: 1, name: template, moves: moves)
     }
 
-    static func build(goal: String, days: Int, experience: String, kit: String, minutes: Int, focus: [String], keep: [JSON], start: String, weekdays: [Int]? = nil) -> WorkoutPlan {
+    static func build(goal: String, days: Int, experience: String, kit: String, minutes: Int, focus: [String], keep: [JSON], start: String, weekdays: [Int]? = nil,
+                      older: Bool = false, areas: [SoreArea] = []) -> WorkoutPlan {
         let n = max(1, min(6, days))
         // the days they picked, Monday first; or the usual spread for that many
         var picked: [Int]? = nil
@@ -366,7 +375,10 @@ enum WorkoutPlanner {
                 s.weekday = wds[i % wds.count]
                 return s
             }
-            return WorkoutPlan(goal: goal, experience: "new", kit: kit, minutes: minutes, focus: [], start: WorkoutPlan.monday(start), sessions: steady)
+            let fit = PlanRules.adjust(steady, areas: areas, kit: kit)
+            var sp = WorkoutPlan(goal: goal, experience: "new", kit: kit, minutes: minutes, focus: [], start: WorkoutPlan.monday(start), sessions: fit.sessions)
+            sp.areas = areas; sp.adjusted = fit.lines
+            return sp
         }
         var sessions: [PlanSession] = keep.prefix(n).map { r in
             PlanSession(weekday: 1, name: str(r["name"]), moves: list(r["exercises"]).map { e in
@@ -375,7 +387,9 @@ enum WorkoutPlanner {
             })
         }
         if sessions.isEmpty {
-            sessions = Training.split(n).map { session($0, goal: goal, experience: experience, kit: kit, minutes: minutes, focus: focus) }
+            sessions = Training.split(n).map { session($0, goal: goal, experience: experience, kit: kit, minutes: minutes, focus: focus, older: older) }
+            // sets to the weekly aim for their experience, within the time they've got
+            sessions = PlanRules.balance(sessions, experience: experience, minutes: minutes)
         } else {
             // fill the gaps: each extra day is the one that does most for the muscles still short of their sets
             let pool = ["Lower", "Upper", "Legs", "Push", "Pull", "Full body A", "Full body B"].map { session($0, goal: goal, experience: experience, kit: kit, minutes: minutes, focus: focus) }
@@ -387,7 +401,11 @@ enum WorkoutPlanner {
         }
         let wds: [Int] = picked ?? Training.weekdays(n)
         for i in sessions.indices { sessions[i].weekday = wds[i % wds.count] }
-        return WorkoutPlan(goal: goal, experience: experience, kit: kit, minutes: minutes, focus: focus, start: WorkoutPlan.monday(start), sessions: sessions)
+        if older { sessions = PlanRules.balanceWork(sessions) }
+        let fit = PlanRules.adjust(sessions, areas: areas, kit: kit)
+        var p = WorkoutPlan(goal: goal, experience: experience, kit: kit, minutes: minutes, focus: focus, start: WorkoutPlan.monday(start), sessions: fit.sessions)
+        p.areas = areas; p.adjusted = fit.lines
+        return p
     }
 
     static func volume(_ sessions: [PlanSession]) -> [String: Int] {
@@ -421,7 +439,34 @@ enum Progression {
 
     static func snap(_ kg: Double, _ step: Double) -> Double { max(step, (kg / step).rounded() * step) }
 
-    static func target(_ m: PlanMove, last: [(reps: Double, kg: Double)]?, deload: Bool) -> Target {
+    /// Today's aim for a move (4 Dec, rule sheet): double progression, plus reps left (`left`, 4 or more on the last
+    /// set is an early go-up), a sore spot that hurt 4–5 last time holding the weight (`hold`, the area's name), and
+    /// the morning after a sore day one set fewer with nothing going up (`ease`).
+    static func target(_ m: PlanMove, last: [(reps: Double, kg: Double)]?, deload: Bool, left: Int? = nil, hold: String? = nil, ease: String? = nil) -> Target {
+        let t: Target = plain(m, last: last, deload: deload)
+        guard let last, !last.isEmpty, !deload else { return t }
+        let kg: Double = last.map { $0.kg }.max() ?? 0
+        let said: String = last.map { Fmt.one($0.reps) }.joined(separator: ", ")
+        if let ease {
+            return Target(reps: m.low, kg: kg, sets: max(1, m.sets - 1),
+                          hint: "One set fewer today\(kg > 0 ? " at \(Fmt.kg(kg)) kg" : ""), nothing going up, while your \(ease) settles.", up: false)
+        }
+        if let hold, t.up, kg > 0 {
+            return Target(reps: max(m.low, min(m.high, Int(last.map { $0.reps }.min() ?? 0))), kg: kg, sets: t.sets,
+                          hint: "Stay at \(Fmt.kg(kg)) kg this time: your \(hold) was sore on it last time.", up: false)
+        }
+        let lowest: Int = Int(last.map { $0.reps }.min() ?? 0)
+        if !t.up, hold == nil, let left, left >= 4, kg > 0, lowest >= m.low {
+            let k: Double = kg + step(m.exercise, kg: kg)
+            return Target(reps: m.low, kg: k, sets: t.sets, hint: "Go up to \(Fmt.kg(k)) kg. \(said) at \(Fmt.kg(kg)) kg felt easy, with \(left) left.", up: true)
+        }
+        if t.up, let left, kg > 0 {
+            return Target(reps: t.reps, kg: t.kg, sets: t.sets, hint: "Up to \(Fmt.kg(t.kg)) kg. Last time every set hit \(m.high) with \(left) left.", up: true)
+        }
+        return t
+    }
+
+    private static func plain(_ m: PlanMove, last: [(reps: Double, kg: Double)]?, deload: Bool) -> Target {
         let sets = deload ? max(1, (m.sets + 1) / 2) : m.sets
         let range: String = m.low == m.high ? "\(m.low)" : "\(m.low)–\(m.high)"
         guard let last, !last.isEmpty else {
@@ -506,9 +551,8 @@ extension Store {
     /// routine does, from last time's sets, so finishing it can update the routine as ever.
     func startPlanSession(_ ps: PlanSession, plan: WorkoutPlan) {
         if let r = routine(for: ps) { startSession(r); return }
-        let deload = plan.isDeload(on: today)
-        let exercises = ps.moves.map { m -> LiveExercise in
-            let t = Progression.target(m, last: lastSets(m.exercise), deload: deload)
+        let exercises = ps.moves.map { (m: PlanMove) -> LiveExercise in
+            let t: Target = target(for: m, plan: plan)
             return LiveExercise(name: m.exercise, sets: (0..<max(1, t.sets)).map { _ in LiveSet(reps: Double(t.reps), kg: t.kg) })
         }
         saveSession(LiveSession(startedAt: Double(nowMs()), name: ps.name, routineId: "plan:\(ps.id)", exercises: exercises))
@@ -516,7 +560,120 @@ extension Store {
 
     func liftedOn(_ date: String) -> Bool { workouts(on: date).contains { !list($0["lifts"]).isEmpty } }
 
+    // MARK: the plan's rules at the gym (4 Dec, design/plan-workout-additions-mockup.html, plan-injury-mockup-v2.html)
+
+    /// Today's aim for a plan move: its sore spot, if it has one, holding it or easing it; reps left from last time.
+    func target(for m: PlanMove, plan: WorkoutPlan) -> Target {
+        let sore: SoreArea? = plan.areas.first { $0.uses(m.exercise) }
+        let pain: Int = sore == nil ? 0 : (lastPain(m.exercise) ?? 0)
+        let hold: String? = pain >= 4 ? sore?.name : nil
+        let ease: String? = sore.flatMap { stillSore($0) ? $0.name : nil }
+        let left: Int? = toFailure ? 0 : lastLeft(m.exercise)
+        return Progression.target(m, last: lastSets(m.exercise), deload: plan.isDeload(on: today), left: left, hold: hold, ease: ease)
+    }
+
+    /// A day with moves that use one of their sore spots.
+    func usedArea(on date: String, _ area: SoreArea) -> Bool {
+        workouts(on: date).contains { (w: JSON) -> Bool in list(w["lifts"]).contains { area.uses(str($0["exercise"])) } }
+    }
+
+    /// The last morning check said still sore, and no day with that area's moves has been done since.
+    func stillSore(_ area: SoreArea) -> Bool {
+        guard let last = areaChecks.filter({ $0.value != "skip" }).max(by: { $0.key < $1.key }), last.value == "sore" else { return false }
+        for i in 1...28 {
+            let d: String = DayKey.shift(today, days: -i)
+            if d < last.key { break }
+            if usedArea(on: d, area) { return false }
+        }
+        return true
+    }
+
+    /// The area to ask about this morning: yesterday used it, and today hasn't been answered.
+    var areaToCheck: SoreArea? {
+        guard let p = workoutPlan, areaChecks[today] == nil else { return nil }
+        let y: String = DayKey.shift(today, days: -1)
+        return p.areas.first { !$0.leftOut && usedArea(on: y, $0) }
+    }
+
+    /// Still sore the last two times asked.
+    var soreTwice: Bool {
+        let a: [String] = areaChecks.filter { $0.value != "skip" }.sorted { $0.key > $1.key }.prefix(2).map(\.value)
+        return a.count == 2 && a.allSatisfy { $0 == "sore" }
+    }
+
+    /// Sore three or more times in two weeks: worth getting looked at.
+    var soreOften: Bool {
+        let cut: String = DayKey.shift(today, days: -14)
+        return areaChecks.filter { $0.key >= cut && $0.value == "sore" }.count >= 3
+    }
+
+    /// Sore twice running: the area's moves swapped for ones that spare it, in the plan as it is.
+    func swapAreaMoves(_ area: SoreArea) {
+        guard var p = workoutPlan, let i = p.areas.firstIndex(where: { $0.area == area.area }) else { return }
+        p.areas[i].feel = "some"
+        p.areas[i].bother = SoreArea.options(for: area.area)
+        let r = PlanRules.adjust(p.sessions, areas: [p.areas[i]], kit: p.kit)
+        p.sessions = r.sessions
+        for l in r.lines where !p.adjusted.contains(l) { p.adjusted.append(l) }
+        saveWorkoutPlan(p)
+    }
+
+    /// Why an easier week's worth it now, or nil (rule sheet: offered, never forced): 6 weeks since the last, or 4
+    /// with two moves stalled; not again within two weeks of "Not yet".
+    func easierWeekReason(_ p: WorkoutPlan) -> String? {
+        let r: String = cached("easier-\(today)-\(p.deloadWeek)-\(p.deloadSnooze)-\(p.start)") { () -> String in
+            guard !p.sessions.isEmpty, p.goal != "steady", !p.isDeload(on: today) else { return "" }
+            if !p.deloadSnooze.isEmpty && p.deloadSnooze >= DayKey.shift(today, days: -14) { return "" }
+            let from: String = p.deloadWeek.isEmpty || p.deloadWeek < p.start ? p.start : DayKey.shift(p.deloadWeek, days: 7)
+            let days: Int = Calendar.current.dateComponents([.day], from: DayKey.date(from), to: DayKey.date(today)).day ?? 0
+            let weeks: Int = days / 7
+            let names: Set<String> = Set(p.sessions.flatMap { moves(of: $0) }.map(\.exercise))
+            let stuck: Int = names.filter { stalled($0) }.count
+            guard weeks >= 6 || (weeks >= 4 && stuck >= 2) else { return "" }
+            return "\(weeks) weeks in" + (stuck > 0 ? ", \(stuck) move\(stuck == 1 ? "" : "s") stalled" : "") + ". Half the sets, same moves."
+        }
+        return r.isEmpty ? nil : r
+    }
+
+    func takeEasierWeek(_ yes: Bool) {
+        guard var p = workoutPlan else { return }
+        if yes { p.deloadWeek = WorkoutPlan.monday(today) } else { p.deloadSnooze = today }
+        saveWorkoutPlan(p)
+    }
+
+    /// Plan moves going up today: today's session's moves whose aim is up, with the reason and the weights.
+    func goingUp(_ ps: PlanSession, plan: WorkoutPlan) -> [(name: String, why: String, from: Double, to: Double)] {
+        guard routine(for: ps) == nil else { return [] }
+        return ps.moves.compactMap { (m: PlanMove) -> (name: String, why: String, from: Double, to: Double)? in
+            let t: Target = target(for: m, plan: plan)
+            guard t.up, t.kg > 0, let last = lastSets(m.exercise) else { return nil }
+            let from: Double = last.map { $0.kg }.max() ?? 0
+            let left: Int? = toFailure ? nil : lastLeft(m.exercise)
+            let top: Bool = last.allSatisfy { $0.reps >= Double(m.high) }
+            return (m.exercise, top ? "Every set hit \(m.high)" : "Felt easy, \(left ?? 0) left", from, t.kg)
+        }
+    }
+
     /// Hard sets done since Monday, for each muscle.
+    /// Hard sets done since Monday per muscle, counted the plan's way (4 Dec): 1 for the main muscle, half a helper.
+    var workThisWeek: [String: Double] {
+        cached("workWeek-" + today) { () -> [String: Double] in
+            var v: [String: Double] = [:]
+            let mon: String = WorkoutPlan.monday(today)
+            for i in 0..<7 {
+                let d: String = DayKey.shift(mon, days: i)
+                if d > today { break }
+                for w in workouts(on: d) {
+                    for l in list(w["lifts"]) {
+                        let sets: Double = Double(max(list(l["detail"]).count, Int(num(l["sets"]) ?? 0)))
+                        for (k, x) in MuscleWork.work(str(l["exercise"])) { v[k, default: 0] += sets * x }
+                    }
+                }
+            }
+            return v
+        }
+    }
+
     var setsThisWeek: [String: Int] {
         cached("setsWeek-" + today) {
             var v: [String: Int] = [:]

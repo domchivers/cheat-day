@@ -16,6 +16,9 @@ struct PlanAnswers {
     var kit: String = "gym"            // gym, dumbbells, none (band for Strong and steady)
     var focus: [String] = []
     var keep: [JSON] = []
+    /// Sore spots to work around (4 Dec), and their age from the profile: 65 and over gets balance work.
+    var areas: [SoreArea] = []
+    var age: Int = 0
 }
 
 /// Makes a week from the answers. Each thing picked gets at least a day; what the goal is about gets the rest
@@ -115,16 +118,19 @@ enum PlanMaker {
         let exp: String = a.lifting
 
         var sessions: [PlanSession] = []
+        var lines: [String] = []
         var goal: String = liftGoal(a.goal)
         let lift: [Int] = daysOf(PlanKinds.weights), steady: [Int] = daysOf(PlanKinds.steady)
         if !lift.isEmpty {
             if goal == "steady" { goal = "fitness" }
-            sessions = WorkoutPlanner.build(goal: goal, days: lift.count, experience: exp, kit: a.kit, minutes: liftMinutes(a.minutes), focus: a.focus,
-                                            keep: a.keep, start: start, weekdays: lift).sessions
+            let built: WorkoutPlan = WorkoutPlanner.build(goal: goal, days: lift.count, experience: exp, kit: a.kit, minutes: liftMinutes(a.minutes), focus: a.focus,
+                                                          keep: a.keep, start: start, weekdays: lift, older: a.age >= 65, areas: a.areas)
+            sessions = built.sessions; lines = built.adjusted
         } else if !steady.isEmpty {
             goal = "steady"
-            sessions = WorkoutPlanner.build(goal: "steady", days: steady.count, experience: "new", kit: a.kit, minutes: 30, focus: [], keep: [],
-                                            start: start, weekdays: steady).sessions
+            let built: WorkoutPlan = WorkoutPlanner.build(goal: "steady", days: steady.count, experience: "new", kit: a.kit, minutes: 30, focus: [], keep: [],
+                                                          start: start, weekdays: steady, areas: a.areas)
+            sessions = built.sessions; lines = built.adjusted
         }
         var acts: [PlanActivity] = []
         for p in picks where p != PlanKinds.weights && p != PlanKinds.steady {
@@ -141,6 +147,18 @@ enum PlanMaker {
             acts.append(PlanActivity(type: t, days: d, minutes: starting ? 30 : long ? 60 : min(60, a.minutes), effort: starting ? "easy" : effort(a.level, kind: k),
                                      aim: starting ? "start" : ""))
         }
+        // Sore spots (4 Dec, design/plan-injury-mockup-v2.html): runs become rides (walks, for a back) where running
+        // bothers it.
+        if let sore = a.areas.first(where: { $0.noRuns }) {
+            for i in acts.indices where acts[i].type == "Run" {
+                acts[i].type = sore.area == "back" ? "Walk" : "Cycle"
+                acts[i].effort = "easy"; acts[i].aim = ""
+                let l: String = sore.area == "back" ? "Runs → walks" : "Runs → rides"
+                if !lines.contains(l) { lines.append(l) }
+            }
+        }
+        // a hard run never the day before heavy legs
+        if !a.anyDays { acts = PlanRules.spaceRuns(acts, sessions: sessions, allowed: dayList) }
         var order: [String] = []
         if a.anyDays {
             for d in dayList {
@@ -148,8 +166,11 @@ enum PlanMaker {
                 for x in acts where x.days.contains(d) { order.append(x.id) }
             }
         }
-        return WorkoutPlan(goal: goal, experience: goal == "steady" ? "new" : exp, kit: a.kit, minutes: liftMinutes(a.minutes), focus: a.focus,
-                           start: WorkoutPlan.monday(start), sessions: sessions, activities: acts, order: order, at: 0, since: order.isEmpty ? "" : start)
+        var made: WorkoutPlan = WorkoutPlan(goal: goal, experience: goal == "steady" ? "new" : exp, kit: a.kit, minutes: liftMinutes(a.minutes), focus: a.focus,
+                                            start: WorkoutPlan.monday(start), sessions: sessions, activities: acts, order: order, at: 0, since: order.isEmpty ? "" : start)
+        made.areas = a.areas
+        made.adjusted = lines
+        return made
     }
 
     /// Their own routines as the week (4 Dec, design/own-routines-plan-mockup.html): each on the days given, the

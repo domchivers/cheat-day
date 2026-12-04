@@ -5,7 +5,7 @@ import SwiftUI
 /// how long, how active now; where you lift, only with weights), then the whole week to change before you start.
 /// Your own routines go on days, or in the order you do them, with no questions.
 struct PlanBuilder: View {
-    enum Step: Int { case start, goal, enjoy, days, time, level, kit, week, routines, ready }
+    enum Step: Int { case start, goal, enjoy, days, time, level, kit, week, routines, ready, sore, area, flags, checked }
 
     @Environment(\.dismiss) private var dismiss
     @State private var step: Step
@@ -22,6 +22,11 @@ struct PlanBuilder: View {
     @State private var placed: [String: Set<Int>] = [:]
     @State private var cycle: [String] = []
     @State private var loaded = false
+    // sore spots (4 Dec, design/plan-injury-mockup-v2.html): which one is being asked about, and the warning signs ticked
+    @State private var areaIdx = 0
+    @State private var idxTrail: [Int] = []
+    @State private var ticks: [String: Set<String>] = [:]
+    @State private var showAdjusted = false
     private var store: Store { Store.shared }
 
     init(start: Step = .start) { _step = State(initialValue: start) }
@@ -63,6 +68,10 @@ struct PlanBuilder: View {
         case .week: weekStep
         case .routines: routinesStep
         case .ready: readyStep
+        case .sore: soreStep
+        case .area: areaStep
+        case .flags: flagsStep
+        case .checked: checkedStep
         }
     }
 
@@ -82,6 +91,7 @@ struct PlanBuilder: View {
         case .days: return 3
         case .time: return 4
         case .level, .kit: return 5
+        case .sore, .area, .flags, .checked: return 6
         default: return nil
         }
     }
@@ -92,25 +102,25 @@ struct PlanBuilder: View {
             else { Button { back() } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Back") }
         }
         ToolbarItem(placement: .primaryAction) {
-            if let n = questionNumber { Text(step == .kit ? "Weights" : "\(n) of 5").font(.subheadline).foregroundStyle(.secondary) }
+            if let n = questionNumber { Text(step == .kit ? "Weights" : "\(n) of 6").font(.subheadline).foregroundStyle(.secondary) }
         }
     }
 
     @ViewBuilder private var progress: some View {
         if let n = questionNumber {
             HStack(spacing: 4) {
-                ForEach(1...5, id: \.self) { i in
+                ForEach(1...6, id: \.self) { i in
                     Capsule().fill(i <= n ? Theme.accent : Color(.tertiarySystemFill)).frame(height: 3)
                 }
             }
             .padding(.horizontal, 18).padding(.vertical, 6)
             .background(Theme.bg)
-            .accessibilityElement(children: .ignore).accessibilityLabel("Question \(n) of 5")
+            .accessibilityElement(children: .ignore).accessibilityLabel("Question \(n) of 6")
         }
     }
 
-    private func go(_ s: Step) { withAnimation(.snappy) { trail.append(step); step = s } }
-    private func back() { withAnimation(.snappy) { if let s = trail.popLast() { step = s } } }
+    private func go(_ s: Step) { withAnimation(.snappy) { trail.append(step); idxTrail.append(areaIdx); step = s } }
+    private func back() { withAnimation(.snappy) { if let s = trail.popLast() { step = s; if let i = idxTrail.popLast() { areaIdx = i } } } }
 
     // MARK: the pieces each screen is made of
 
@@ -175,7 +185,7 @@ struct PlanBuilder: View {
         return VStack(alignment: .leading, spacing: 0) {
             head("How do you want to start?", "You can change anything afterwards.")
             group {
-                row("Make a plan for me", "Five quick questions, about a minute", symbol: "wand.and.stars", on: how == "make") { how = "make" }
+                row("Make a plan for me", "Six quick questions, about a minute", symbol: "wand.and.stars", on: how == "make") { how = "make" }
                 row("Use my own routines", own, symbol: "dumbbell.fill", on: how == "own") { if mine > 0 { how = "own" } }
                     .opacity(mine == 0 ? 0.45 : 1)
                 row("Pick a ready-made plan", "Start running, Strong and steady…", symbol: "calendar", on: how == "ready", last: true) { how = "ready" }
@@ -415,6 +425,183 @@ struct PlanBuilder: View {
         }
     }
 
+    // MARK: 6 anything to work around (4 Dec, design/plan-injury-mockup-v2.html)
+
+    /// On every injury screen.
+    private var notAdvice: some View {
+        Text("This isn't medical advice. If you're unsure, check with a physio or doctor.")
+            .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4).padding(.top, 14)
+    }
+
+    private func cap(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
+
+    private var soreStep: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            head("Anything to work around?", "Your plan avoids loading a sore spot and still trains everything else.")
+            group {
+                ForEach(SoreArea.all.indices, id: \.self) { (i: Int) in
+                    let x: (id: String, title: String, symbol: String) = SoreArea.all[i]
+                    let on: Bool = a.areas.contains { $0.area == x.id }
+                    let side: String = a.areas.first { $0.area == x.id }.map { (y: SoreArea) -> String in y.side.isEmpty ? "" : cap(y.side) } ?? ""
+                    row(x.title, side, symbol: x.symbol, on: on, last: i == SoreArea.all.count - 1) { toggleArea(x.id) }
+                }
+            }
+            Text("Pick any that apply. You can change this later in your plan.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4).padding(.top, 8)
+            notAdvice
+        }
+    }
+
+    private func toggleArea(_ id: String) {
+        withAnimation(.snappy) {
+            if let i = a.areas.firstIndex(where: { $0.area == id }) { a.areas.remove(at: i) } else { a.areas.append(SoreArea(area: id)) }
+        }
+    }
+
+    /// The area being asked about, read and written.
+    private var cur: Binding<SoreArea> {
+        Binding(get: { a.areas.indices.contains(areaIdx) ? a.areas[areaIdx] : SoreArea(area: "knee") },
+                set: { if a.areas.indices.contains(areaIdx) { a.areas[areaIdx] = $0 } })
+    }
+
+    private var areaStep: some View {
+        let x: SoreArea = cur.wrappedValue
+        return VStack(alignment: .leading, spacing: 0) {
+            head(cap(x.name), "So the plan knows what to change.")
+            if x.area != "back" {
+                Picker("Side", selection: cur.side) {
+                    Text("Left").tag("left"); Text("Right").tag("right"); Text("Both").tag("both")
+                }
+                .pickerStyle(.segmented)
+            }
+            label("When you train, it's")
+            Picker("When you train", selection: cur.feel) {
+                Text("Mostly fine").tag("fine"); Text("Sore on some").tag("some"); Text("Hard to train").tag("hard")
+            }
+            .pickerStyle(.segmented).padding(.horizontal, 2)
+            label("Moves that bother it")
+            group {
+                let opts: [String] = SoreArea.options(for: x.area)
+                ForEach(opts, id: \.self) { o in
+                    row(o, on: x.bother.contains(o), last: o == opts.last) {
+                        var y: SoreArea = cur.wrappedValue
+                        if let i = y.bother.firstIndex(of: o) { y.bother.remove(at: i) } else { y.bother.append(o) }
+                        cur.wrappedValue = y
+                    }
+                }
+            }
+            label("Limits you've been given")
+            TextField("e.g. no deep bending", text: cur.limits, axis: .vertical)
+                .lineLimit(1...3).submitLabel(.done)
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            Text("Shown on every workout that uses your \(x.area == "back" ? "back" : x.area == "wrist" ? "elbow or wrist" : x.area).")
+                .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4).padding(.top, 8)
+            notAdvice
+        }
+    }
+
+    private var flagsStep: some View {
+        let x: SoreArea = cur.wrappedValue
+        let f = SoreArea.flags(for: x.area)
+        let all: [String] = f.check + f.urgent
+        let on: Set<String> = ticks[x.area] ?? []
+        return VStack(alignment: .leading, spacing: 0) {
+            head("Does any of this apply?", "These are worth having looked at before you train it.")
+            group {
+                ForEach(all, id: \.self) { t in
+                    Button { tick(t, area: x.area) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: on.contains(t) ? "checkmark.circle.fill" : "circle").font(.title3)
+                                .foregroundStyle(on.contains(t) ? Theme.accent : Color(.tertiaryLabel))
+                            Text(t).font(.body).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 50).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on.contains(t) ? .isSelected : [])
+                    if t != all.last { Divider().padding(.leading, 52) }
+                }
+            }
+            notAdvice
+        }
+    }
+
+    private func tick(_ t: String, area: String) {
+        var s: Set<String> = ticks[area] ?? []
+        if s.contains(t) { s.remove(t) } else { s.insert(t) }
+        ticks[area] = s
+    }
+
+    private var checkedStep: some View {
+        let x: SoreArea = cur.wrappedValue
+        let part: String = x.area == "back" ? "back" : x.area == "wrist" ? "elbow or wrist" : x.area
+        return VStack(alignment: .center, spacing: 0) {
+            Image(systemName: x.urgent ? "cross.case.fill" : "stethoscope").font(.system(size: 40, weight: .medium)).foregroundStyle(Theme.accent)
+                .frame(width: 76, height: 76).background(Theme.accent.opacity(0.14), in: Circle())
+                .padding(.top, 10).padding(.bottom, 16)
+            Text(x.urgent ? "Please get seen today" : "Get your \(part) checked first").font(.title.weight(.bold)).multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(x.urgent ? "These need a doctor quickly. Call your doctor today, or your local emergency number if it's sudden or severe. Your plan leaves your \(part) out."
+                          : "A physio or doctor should look at it before you load it. Until then, your plan leaves it out.")
+                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.top, 8).padding(.bottom, 6)
+            VStack(alignment: .leading, spacing: 0) {
+                label("Your plan meanwhile")
+                group {
+                    meanwhile("Everything else", "As normal", last: false)
+                    meanwhile(cap(part) + " moves", "Left out", last: !["knee", "hip", "ankle"].contains(x.area))
+                    if ["knee", "hip", "ankle"].contains(x.area) { meanwhile("Runs", "Rides", last: true) }
+                }
+                if !x.urgent {
+                    group {
+                        Button {
+                            var y: SoreArea = cur.wrappedValue; y.cleared = true; cur.wrappedValue = y; nextArea()
+                        } label: {
+                            HStack {
+                                Text("I've been cleared to train it").foregroundStyle(Theme.accent)
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
+                            .padding(.horizontal, 16).padding(.vertical, 14).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 14)
+                    Text("Once cleared, it starts gently and builds up, with your limits kept.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4).padding(.top, 8)
+                }
+                notAdvice
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func meanwhile(_ t: String, _ v: String, last: Bool) -> some View {
+        VStack(spacing: 0) {
+            HStack { Text(t); Spacer(); Text(v).foregroundStyle(.secondary) }.padding(.horizontal, 16).padding(.vertical, 13)
+            if !last { Divider().padding(.leading, 16) }
+        }
+    }
+
+    /// After the warning signs: the next area, or the week.
+    private func nextArea() {
+        if areaIdx + 1 < a.areas.count {
+            // Back from the next one returns to this one
+            withAnimation(.snappy) { trail.append(step); idxTrail.append(areaIdx); areaIdx += 1; step = .area }
+        } else { makeDraft(); go(.week) }
+    }
+
+    /// Their answer to the warning signs: none, a check first, or urgent.
+    private func answerFlags() {
+        var y: SoreArea = cur.wrappedValue
+        let on: Set<String> = ticks[y.area] ?? []
+        let f = SoreArea.flags(for: y.area)
+        y.flagged = !on.isEmpty
+        y.urgent = f.urgent.contains { on.contains($0) }
+        if on.isEmpty { y.cleared = false }
+        cur.wrappedValue = y
+        if on.isEmpty { nextArea() } else { go(.checked) }
+    }
+
     // MARK: a ready-made plan
 
     private var readyStep: some View {
@@ -548,6 +735,8 @@ struct PlanBuilder: View {
                 Text(p.sessions.contains { $0.routineId != nil } ? "Your routines, exactly as they are. Tap a day to change it." : "Tap any day to move, swap or remove it.")
                     .font(.callout).foregroundStyle(.secondary).padding(.bottom, 12)
                 if p.inOrder { orderWeek(p) } else { dayWeek(p) }
+                if !p.areas.isEmpty { adjustedRow(p) }
+                setsTable(p)
                 weekStats(p)
                 ForEach(PlanKinds.tips(sessions: p.sessions, activities: p.activities), id: \.self) { t in
                     Label(t, systemImage: "lightbulb.fill").font(.footnote).foregroundStyle(Theme.warn)
@@ -648,6 +837,104 @@ struct PlanBuilder: View {
         }
     }
 
+    /// "Adjusted for your left knee": the swaps folded into one row that opens their list.
+    private func adjustedRow(_ p: WorkoutPlan) -> some View {
+        let names: String = p.areas.map(\.name).joined(separator: " and ")
+        let swaps: Int = p.adjusted.filter { $0.contains("→") && !$0.hasPrefix("Runs") }.count
+        let out: Int = p.adjusted.filter { $0.hasSuffix("left out for now") }.count
+        var bits: [String] = []
+        if swaps > 0 { bits.append("\(swaps) move\(swaps == 1 ? "" : "s") swapped") }
+        if out > 0 { bits.append("\(out) left out") }
+        if p.adjusted.contains("Runs → rides") { bits.append("runs are rides") }
+        if p.adjusted.contains("Runs → walks") { bits.append("runs are walks") }
+        let sub: String = bits.isEmpty ? "Nothing needed changing" : cap(bits.joined(separator: ", "))
+        return group {
+            Button { showAdjusted = true } label: {
+                HStack(spacing: 12) {
+                    icon("bandage.fill")
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Adjusted for your \(names)").font(.body.weight(.medium)).foregroundStyle(.primary)
+                        Text(sub).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.top, 14)
+        .sheet(isPresented: $showAdjusted) { adjustedSheet(p) }
+    }
+
+    private func adjustedSheet(_ p: WorkoutPlan) -> some View {
+        NavigationStack {
+            List {
+                Section {
+                    if p.adjusted.isEmpty { Text("Nothing in this week needed changing.").foregroundStyle(.secondary) }
+                    ForEach(p.adjusted, id: \.self) { l in Text(l) }
+                } footer: {
+                    Text("This isn't medical advice. If you're unsure, check with a physio or doctor.")
+                }
+                ForEach(p.areas) { x in
+                    Section(cap(x.name)) { Text(x.note.replacingOccurrences(of: x.your + ": ", with: "")).foregroundStyle(.secondary) }
+                }
+            }
+            .navigationTitle("Adjusted for you")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showAdjusted = false }.fontWeight(.bold) } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    /// Hard sets a week for each muscle against the aim for how long they've lifted (rule sheet): weights plans only.
+    @ViewBuilder private func setsTable(_ p: WorkoutPlan) -> some View {
+        let days: [[PlanMove]] = p.sessions.map { store.moves(of: $0) }
+        let v: [String: Double] = MuscleWork.volume(days)
+        let aim: ClosedRange<Double> = MuscleWork.aim(p.experience)
+        if !p.sessions.isEmpty && p.goal != "steady" && v.values.contains(where: { $0 > 0 }) {
+            VStack(alignment: .leading, spacing: 0) {
+                label("Hard sets a week", trailing: "Aim \(Fmt.int(aim.lowerBound))–\(Fmt.int(aim.upperBound))")
+                group {
+                    ForEach(MuscleWork.shown, id: \.self) { m in
+                        setsRow(m, have: v[m] ?? 0, aim: aim, last: m == MuscleWork.shown.last)
+                    }
+                }
+                if !p.areas.isEmpty && MuscleWork.shown.contains(where: { (v[$0] ?? 0) < aim.lowerBound }) {
+                    Text("Lower while your \(p.areas.map(\.name).joined(separator: " and ")) settle\(p.areas.count == 1 && !p.areas[0].name.hasSuffix("s") ? "s" : "").")
+                        .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4).padding(.top, 8)
+                }
+            }
+        }
+    }
+
+    private func setsRow(_ m: String, have: Double, aim: ClosedRange<Double>, last: Bool) -> some View {
+        let top: Double = aim.upperBound + 6
+        let low: Bool = have < aim.lowerBound
+        return VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text(m).font(.subheadline).frame(width: 92, alignment: .leading)
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color(.tertiarySystemFill))
+                        // the aim, shaded behind the bar
+                        Rectangle().fill(Theme.accent.opacity(0.16))
+                            .frame(width: g.size.width * CGFloat((aim.upperBound - aim.lowerBound) / top))
+                            .offset(x: g.size.width * CGFloat(aim.lowerBound / top))
+                        Capsule().fill(low ? Theme.warn : Theme.accent).frame(width: max(4, g.size.width * CGFloat(min(have, top) / top)))
+                    }
+                }
+                .frame(height: 8)
+                Text(have.rounded() == have ? Fmt.int(have) : String(format: "%.1f", have)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    .frame(width: 36, alignment: .trailing)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 11)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(m): \(Fmt.int(have)) sets a week\(low ? ", under the aim" : "")")
+            if !last { Divider().padding(.leading, 16) }
+        }
+    }
+
     private func weekStats(_ p: WorkoutPlan) -> some View {
         let busy: Int = p.inOrder ? p.order.filter { $0 != "rest" }.count : p.activeDays.count
         let fromActs: Double = p.activities.reduce(0) { (t: Double, x: PlanActivity) -> Double in t + store.burn(x.type, minutes: Double(x.minutes), effort: x.effort) * Double(max(1, p.inOrder ? p.order.filter { $0 == x.id }.count : x.days.count)) }
@@ -683,8 +970,11 @@ struct PlanBuilder: View {
 
     private var bottom: some View {
         VStack(spacing: 10) {
+            if step == .sore {
+                Button("Nothing to work around") { a.areas = []; makeDraft(); go(.week) }.font(.body.weight(.medium))
+            }
             if step == .week && how == "make" {
-                Button("Change my answers") { withAnimation(.snappy) { trail = [.start]; step = .goal } }.font(.body.weight(.medium))
+                Button("Change my answers") { withAnimation(.snappy) { trail = [.start]; idxTrail = [0]; areaIdx = 0; step = .goal } }.font(.body.weight(.medium))
             }
             Button(action: next) {
                 Text(buttonTitle).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
@@ -699,8 +989,10 @@ struct PlanBuilder: View {
 
     private var buttonTitle: String {
         switch step {
-        case .level, .kit, .routines: return "Show my week"
+        case .routines: return "Show my week"
         case .week: return "Start this plan"
+        case .flags: return (ticks[cur.wrappedValue.area] ?? []).isEmpty ? "None of these" : "One of these applies"
+        case .checked: return "Continue without my " + (cur.wrappedValue.area == "back" ? "back" : cur.wrappedValue.area == "wrist" ? "elbow or wrist" : cur.wrappedValue.area)
         default: return "Continue"
         }
     }
@@ -709,6 +1001,7 @@ struct PlanBuilder: View {
         switch step {
         case .enjoy: return !a.picks.isEmpty
         case .days: return a.anyDays || !a.days.isEmpty
+        case .sore: return !a.areas.isEmpty
         case .routines: return ownMode == "days" ? placed.values.contains { !$0.isEmpty } : cycle.contains { $0 != "rest" }
         case .week: return draft.map { !$0.sessions.isEmpty || !$0.activities.isEmpty } ?? false
         default: return true
@@ -723,8 +1016,14 @@ struct PlanBuilder: View {
         case .days: go(.time)
         case .time: go(.level)
         case .level:
-            if a.picks.contains(PlanKinds.weights) { go(.kit) } else { makeDraft(); go(.week) }
-        case .kit: makeDraft(); go(.week)
+            if a.picks.contains(PlanKinds.weights) { go(.kit) } else { go(.sore) }
+        case .kit: go(.sore)
+        case .sore: areaIdx = 0; go(.area)
+        case .area: go(.flags)
+        case .flags: answerFlags()
+        case .checked:
+            var y: SoreArea = cur.wrappedValue; y.cleared = false; cur.wrappedValue = y
+            nextArea()
         case .routines: makeOwn(); go(.week)
         case .week: save()
         case .ready: break
@@ -764,7 +1063,9 @@ struct PlanBuilder: View {
         if let k = p["kit"] as? String, ["gym", "dumbbells", "none"].contains(k) { a.kit = k }
         // (sign-up asked how long they've lifted: that's the lifting answer, not how active they are)
         if let e = p["experience"] as? String, ["new", "some", "lots"].contains(e) { a.lifting = e }
+        a.age = Int(num(dict(store.doc["profile"])["age"]) ?? 0)
         if let old = store.workoutPlan {
+            a.areas = old.areas
             a.kit = old.kit == "band" ? "none" : old.kit; a.focus = old.focus
             if !old.sessions.isEmpty && old.goal != "steady" { a.lifting = old.experience }
             let days: Set<Int> = old.activeDays

@@ -28,6 +28,9 @@ struct WorkoutsView: View {
     /// The plan builder, open at a step: the questions, your own routines, or the ready-made plans.
     @State private var buildFrom: PlanBuilder.Step?
     @State private var lookAlike: (keep: String, merge: String, keepCount: Int, mergeCount: Int)?
+    @State private var askEasier = false
+    /// The morning check's × (4 Dec): hidden for the rest of that day.
+    @AppStorage("areaCardHidden") private var areaCardHidden = ""
     private var store: Store { Store.shared }
 
     /// Two names that look like one exercise: asks about the next pair, with the one used most as the name to keep.
@@ -83,6 +86,10 @@ struct WorkoutsView: View {
                     }
                     .listRowBackground(Theme.walk.opacity(0.12))
                 }
+                // the morning after a day that used a sore spot (4 Dec, design/plan-injury-mockup-v2.html H)
+                if let m = morningArea, areaCardHidden != store.today {
+                    Section { areaCard(m.area, answered: m.answered) }
+                }
                 // one Today card: today's workout and one Start, a rest day, done, or the invitation to a plan
                 Section {
                     TodayCard(plan: store.workoutPlan, start: { ps in
@@ -105,6 +112,18 @@ struct WorkoutsView: View {
                     .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 }
                 if let plan = store.workoutPlan {
+                    // what goes up today, and why (design/plan-injury-mockup-v2.html I)
+                    let rising: [(name: String, why: String, from: Double, to: Double)] = goingUpToday(plan)
+                    if !rising.isEmpty {
+                        Section {
+                            ForEach(rising.indices, id: \.self) { (i: Int) in risingRow(rising[i]) }
+                        } header: { head("Going up today") }
+                    }
+                    if let why = store.easierWeekReason(plan) {
+                        Section {
+                            Button { askEasier = true } label: { easierRow(why) }.buttonStyle(.plain)
+                        } header: { head("Suggested") }
+                    }
                     let up: [UpNext] = UpNext.list(plan, store: store)
                     Section {
                         ForEach(up) { (u: UpNext) in upRow(u) }
@@ -198,6 +217,10 @@ struct WorkoutsView: View {
             .alert("That name's taken", isPresented: Binding(get: { nameTaken != nil }, set: { if !$0 { nameTaken = nil } })) {
                 Button("OK", role: .cancel) { nameTaken = nil }
             } message: { Text("You already have a routine called \(nameTaken ?? ""). Pick another name.") }
+            .alert("An easier week?", isPresented: $askEasier) {
+                Button("Start it this week") { store.takeEasierWeek(true) }
+                Button("Not yet", role: .cancel) { store.takeEasierWeek(false) }
+            } message: { Text(easierMessage) }
             .sheet(isPresented: $showActivity) { ActivitySheet().presentationDetents([.medium, .large]) }
             .fullScreenCover(isPresented: $runTimer) {
                 let p: (week: Int, run: Int, finished: Bool) = store.startRun
@@ -221,6 +244,90 @@ struct WorkoutsView: View {
                 ActivitySheet(type: a.type, minutes: Double(a.minutes), effort: a.effort, name: a.name).presentationDetents([.medium, .large])
             }
         }
+    }
+
+    // MARK: the plan's rules on the page (4 Dec, design/plan-injury-mockup-v2.html H and I)
+
+    /// The sore spot to ask about this morning (yesterday used it), or the one just answered as still sore.
+    private var morningArea: (area: SoreArea, answered: Bool)? {
+        if let a = store.areaToCheck { return (a, false) }
+        guard store.areaChecks[store.today] == "sore", let p = store.workoutPlan else { return nil }
+        let y: String = DayKey.shift(store.today, days: -1)
+        return p.areas.first { store.usedArea(on: y, $0) }.map { (area: $0, answered: true) }
+    }
+
+    private func areaCard(_ area: SoreArea, answered: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(answered ? "Got it: \(area.name) still sore" : "Is your \(area.name) back to usual?").font(.headline)
+                    Text(answered ? "Here's what changes" : "After yesterday's workout").font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button { areaCardHidden = store.today } label: { Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(.secondary).padding(6) }
+                    .buttonStyle(.borderless).accessibilityLabel("Hide for today")
+            }
+            if answered {
+                areaStep("1", "Next time, its moves are one set fewer with no weight going up.")
+                if store.soreTwice {
+                    areaStep("2", "Sore two times running: swap those moves for ones that spare it.")
+                    Button("Swap those moves") { store.swapAreaMoves(area); areaCardHidden = store.today }
+                        .buttonStyle(.bordered).font(.subheadline.weight(.semibold))
+                }
+                if store.soreOften { areaStep("!", "Sore a lot these two weeks. Worth getting it looked at by a physio or doctor.") }
+            } else {
+                HStack(spacing: 10) {
+                    Button("Still sore") { store.checkArea(store.today, "sore") }.buttonStyle(.bordered).frame(maxWidth: .infinity)
+                    Button("Back to usual") { store.checkArea(store.today, "fine") }.buttonStyle(.borderedProminent).foregroundStyle(Theme.onAccent).frame(maxWidth: .infinity)
+                }
+                .font(.subheadline.weight(.semibold))
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func areaStep(_ n: String, _ t: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(n).font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
+                .frame(width: 20, height: 20).background(Theme.accent.opacity(0.14), in: Circle())
+            Text(t).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Today's plan weights session, not done yet: its moves whose weight goes up.
+    private func goingUpToday(_ plan: WorkoutPlan) -> [(name: String, why: String, from: Double, to: Double)] {
+        guard store.session == nil, !store.liftedOn(store.today), let ps = plan.session(on: store.today) else { return [] }
+        return store.goingUp(ps, plan: plan)
+    }
+
+    private func risingRow(_ r: (name: String, why: String, from: Double, to: Double)) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(r.name).font(.body.weight(.medium))
+                Text(r.why).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text("\(Fmt.kg(r.from)) → \(Fmt.kg(r.to)) kg").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.accent)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func easierRow(_ why: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "leaf.fill").foregroundStyle(Theme.accent)
+                .frame(width: 32, height: 32).background(Theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("An easier week").font(.body.weight(.medium)).foregroundStyle(.primary)
+                Text(why).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var easierMessage: String {
+        "This week: half the sets, a little lighter, the same moves. Your body catches up and you come back stronger. Next week it's back to normal."
     }
 
     /// Your bests, newest first, in a row of tiles; All opens them by kind (26 Nov, design/bests-weekgoal-mockup.html).

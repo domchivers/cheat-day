@@ -38,7 +38,12 @@ final class WorkoutPlanTests: XCTestCase {
                             sessions: [PlanSession(weekday: 1, name: "Upper", moves: [])])
         XCTAssertEqual(p.week(on: "2026-09-09"), 1)
         XCTAssertEqual(p.week(on: "2026-10-12"), 6)
-        XCTAssertTrue(p.isDeload(on: "2026-10-14"))
+        // (4 Dec) offered, never forced: only the week they said yes to is easier
+        XCTAssertFalse(p.isDeload(on: "2026-10-14"))
+        var q = p
+        q.deloadWeek = "2026-10-12"
+        XCTAssertTrue(q.isDeload(on: "2026-10-14"))
+        XCTAssertFalse(q.isDeload(on: "2026-10-20"))
         XCTAssertEqual(p.week(on: "2026-10-19"), 1)
     }
 

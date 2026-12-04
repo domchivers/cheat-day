@@ -34,12 +34,12 @@ enum Activities {
 /// A library to pick exercises from (the web app's EX_LIBRARY).
 enum ExerciseLibrary {
     static let groups: [(String, [String])] = [
-        ("Chest", ["Bench press", "Incline bench press", "Dumbbell bench press", "Incline dumbbell press", "Machine chest press", "Chest fly", "Cable crossover", "Push-up", "Chest dip", "Wall push-up"]),
-        ("Back", ["Deadlift", "Lat pulldown", "Pull-up", "Chin-up", "Barbell row", "Dumbbell row", "Seated cable row", "T-bar row", "Face pull", "Back extension", "Bent-over row", "Band row"]),
-        ("Shoulders", ["Overhead press", "Dumbbell shoulder press", "Arnold press", "Lateral raise", "Front raise", "Rear delt fly", "Upright row", "Shrug"]),
+        ("Chest", ["Bench press", "Incline bench press", "Dumbbell bench press", "Incline dumbbell press", "Machine chest press", "Chest fly", "Cable crossover", "Push-up", "Chest dip", "Wall push-up", "Neutral-grip dumbbell press", "Incline push-up"]),
+        ("Back", ["Deadlift", "Lat pulldown", "Pull-up", "Chin-up", "Barbell row", "Dumbbell row", "Seated cable row", "T-bar row", "Face pull", "Back extension", "Bent-over row", "Band row", "Chest-supported row", "Trap bar deadlift"]),
+        ("Shoulders", ["Overhead press", "Dumbbell shoulder press", "Arnold press", "Lateral raise", "Front raise", "Rear delt fly", "Upright row", "Shrug", "Landmine press"]),
         ("Arms", ["Barbell curl", "Dumbbell curl", "Hammer curl", "Preacher curl", "Cable curl", "Tricep pushdown", "Skull crusher", "Overhead tricep extension", "Close-grip bench press", "Tricep dip", "Band curl"]),
         ("Legs", ["Squat", "Front squat", "Goblet squat", "Hack squat", "Leg press", "Romanian deadlift", "Lunge", "Bulgarian split squat", "Step-up", "Leg extension", "Leg curl", "Hip thrust", "Glute bridge", "Calf raise",
-                  "Sit to stand", "Heel raise", "Side leg raise"]),
+                  "Sit to stand", "Heel raise", "Side leg raise", "Box squat", "Reverse lunge", "Wall sit", "Seated calf raise"]),
         ("Core", ["Plank", "Side plank", "Crunch", "Cable crunch", "Hanging leg raise", "Russian twist", "Ab wheel rollout", "Dead bug", "Bird dog"]),
         ("Balance", ["Heel-to-toe walk", "Single-leg stand"]),
         ("Full body", ["Kettlebell swing", "Farmer's carry", "Burpee", "Box jump", "Battle ropes", "Sled push", "Rowing machine"])
@@ -53,6 +53,8 @@ struct LiveSet: Identifiable, Equatable {
     var kg: Double
     var done = false
     var pb = false
+    /// Reps left in the tank on a move's last set (4 Dec, design/plan-workout-additions-mockup.html): optional.
+    var left: Int? = nil
 }
 
 /// One exercise in a live session.
@@ -71,6 +73,8 @@ struct LiveSession: Equatable {
     var restUntil: Double?
     var exercises: [LiveExercise]
     var lastAt: Double?        // the last time a set was ticked
+    /// How a sore spot felt on a move's first set, 0 to 10, by exercise name (4 Dec).
+    var pain: [String: Int] = [:]
 
     init(startedAt: Double, name: String, routineId: String?, restUntil: Double? = nil, exercises: [LiveExercise]) {
         self.startedAt = startedAt; self.name = name; self.routineId = routineId; self.restUntil = restUntil; self.exercises = exercises
@@ -88,9 +92,11 @@ struct LiveSession: Equatable {
         routineId = (j["routineId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         restUntil = num(j["restUntil"])
         lastAt = num(j["lastAt"])
+        pain = ((j["pain"] as? [String: Any]) ?? [:]).compactMapValues { (v: Any) -> Int? in num(v).map { Int($0) } }
         exercises = list(j["exercises"]).map { e in
             LiveExercise(name: str(e["exercise"]), sets: list(e["sets"]).map { s in
-                LiveSet(reps: num(s["reps"]) ?? 0, kg: num(s["kg"]) ?? 0, done: (s["done"] as? Bool) ?? false, pb: (s["pb"] as? Bool) ?? false)
+                LiveSet(reps: num(s["reps"]) ?? 0, kg: num(s["kg"]) ?? 0, done: (s["done"] as? Bool) ?? false, pb: (s["pb"] as? Bool) ?? false,
+                        left: num(s["left"]).map { Int($0) })
             })
         }
     }
@@ -101,8 +107,9 @@ struct LiveSession: Equatable {
         j["restUntil"] = restUntil.map { Int($0) as Any } ?? NSNull()
         j["lastAt"] = lastAt.map { Int($0) as Any } ?? NSNull()
         j["exercises"] = exercises.map { e -> JSON in
-            ["exercise": e.name, "sets": e.sets.map { s -> JSON in ["reps": s.reps, "kg": s.kg, "done": s.done, "pb": s.pb] }]
+            ["exercise": e.name, "sets": e.sets.map { s -> JSON in var o: JSON = ["reps": s.reps, "kg": s.kg, "done": s.done, "pb": s.pb]; if let l = s.left { o["left"] = l }; return o }]
         }
+        if !pain.isEmpty { j["pain"] = pain }
         return j
     }
 
@@ -204,6 +211,39 @@ extension Store {
         return detail.isEmpty ? nil : detail.map { (num($0["reps"]) ?? 0, num($0["kg"]) ?? 0) }
     }
 
+    /// Reps left on the last set last time, if they said (4 Dec).
+    func lastLeft(_ name: String) -> Int? {
+        guard let lift = sessions(of: name).first?.lift else { return nil }
+        return list(lift["detail"]).compactMap { (d: JSON) -> Int? in num(d["left"]).map { Int($0) } }.last
+    }
+
+    /// How the sore spot felt on it last time, 0 to 10, if asked.
+    func lastPain(_ name: String) -> Int? { sessions(of: name).first.flatMap { num($0.lift["pain"]).map { Int($0) } } }
+
+    /// No better best set in three goes: it's stalled (rule sheet, for the easier week).
+    func stalled(_ name: String) -> Bool {
+        let last: [Double] = sessions(of: name).prefix(3).map(\.est)
+        return last.count == 3 && last.allSatisfy { $0 > 0 && $0 <= last[2] }
+    }
+
+    /// "I usually go to failure" (4 Dec): reps left isn't asked, and is taken as 0.
+    var toFailure: Bool { (doc["toFailure"] as? Bool) ?? false }
+    func setToFailure(_ on: Bool) { perform(["type": "set", "key": "toFailure", "value": on]) }
+
+    /// The morning check after a sore-area day: date → "sore" or "fine" (4 Dec).
+    var areaChecks: [String: String] { ((doc["areaChecks"] as? [String: Any]) ?? [:]).mapValues { (v: Any) -> String in "\(v)" } }
+    func checkArea(_ date: String, _ answer: String) {
+        var c: [String: String] = areaChecks
+        c[date] = answer
+        // only the last few weeks matter
+        let cut: String = DayKey.shift(today, days: -28)
+        c = c.filter { $0.key >= cut }
+        perform(["type": "set", "key": "areaChecks", "value": c])
+    }
+
+    /// Rest by the move (rule sheet): the bigger lifts get at least 2½ minutes, the rest what they've set.
+    func rest(for name: String) -> Int { MuscleWork.compound(name) ? max(restSeconds, 150) : restSeconds }
+
     func lastLine(_ name: String) -> String {
         let rec = exercise(name), sets = lastSets(name)
         guard rec != nil || sets != nil else { return "New exercise" }
@@ -254,8 +294,10 @@ extension Store {
             guard !sets.isEmpty else { continue }
             let kg = sets.map(\.kg).max() ?? 0
             let reps = max(1, (sets.reduce(0) { $0 + $1.reps } / Double(sets.count)).rounded())
-            lifts.append(["exercise": e.name.trimmingCharacters(in: .whitespaces), "sets": sets.count, "reps": reps, "kg": kg,
-                          "detail": sets.map { ["reps": $0.reps, "kg": $0.kg] as JSON }])
+            var lift: JSON = ["exercise": e.name.trimmingCharacters(in: .whitespaces), "sets": sets.count, "reps": reps, "kg": kg,
+                              "detail": sets.map { (x: LiveSet) -> JSON in var d: JSON = ["reps": x.reps, "kg": x.kg]; if let l = x.left { d["left"] = l }; return d }]
+            if let p = s.pain[e.name] { lift["pain"] = p }
+            lifts.append(lift)
         }
         var w = logged(type: "Gym weights", name: name, minutes: Double(minutes), effort: "moderate", lifts: lifts)
         // done on the watch (4 Dec): its calories, ours kept to say what they replaced, and its heart rate
@@ -379,7 +421,7 @@ extension Store {
             d["session"] = op["session"] ?? NSNull()
         case "set":
             let key = str(op["key"])
-            if ["restSeconds", "reminders", "weighDays", "shareDay", "onboarded", "goalWeight", "goalPace", "goalFat", "goalStart", "weekGoals", "notes", "dayKeep", "dayRolled", "shareWorkouts", "postWorkouts", "postSkips", "workoutsInDay", "profile"].contains(key) { d[key] = op["value"] ?? NSNull() }
+            if ["restSeconds", "reminders", "weighDays", "shareDay", "onboarded", "goalWeight", "goalPace", "goalFat", "goalStart", "weekGoals", "notes", "dayKeep", "dayRolled", "shareWorkouts", "postWorkouts", "postSkips", "workoutsInDay", "profile", "toFailure", "areaChecks"].contains(key) { d[key] = op["value"] ?? NSNull() }
         case "logWorkout":
             let w = dict(op["workout"]), id = str(w["id"])
             if op["clearSession"] as? Bool == true {

@@ -1,27 +1,31 @@
 import SwiftUI
 
-/// Sets done this week against what the plan has, for each muscle.
+/// Sets done this week against what the plan has, for each muscle, counted the plan's way (4 Dec): 1 for the
+/// muscle a move mainly trains, half for each helper.
 struct VolumeRows: View {
     let plan: WorkoutPlan
     private var store: Store { Store.shared }
 
+    private func sets(_ v: Double) -> String { v.rounded() == v ? Fmt.int(v) : String(format: "%.1f", v) }
+
     var body: some View {
-        let planned = plan.volume, done = store.setsThisWeek
-        let groups = Muscles.shown.filter { (planned[$0] ?? 0) > 0 }
+        let planned: [String: Double] = MuscleWork.volume(plan.sessions.map { store.moves(of: $0) })
+        let done: [String: Double] = store.workThisWeek
+        let groups: [String] = MuscleWork.shown.filter { (planned[$0] ?? 0) > 0 }
         VStack(alignment: .leading, spacing: 8) {
             Eyebrow(text: "Hard sets this week")
-            ForEach(groups, id: \.self) { g in
-                let p = planned[g] ?? 0, d = done[g] ?? 0
+            ForEach(groups, id: \.self) { (g: String) in
+                let p: Double = planned[g] ?? 0, d: Double = done[g] ?? 0
                 VStack(spacing: 3) {
                     HStack {
                         Text(g).font(.footnote)
                         Spacer()
-                        Text("\(d) / \(p)").font(.footnote.weight(.bold)).monospacedDigit().foregroundStyle(d >= p ? Color.green : .secondary)
+                        Text("\(sets(d)) / \(sets(p))").font(.footnote.weight(.bold)).monospacedDigit().foregroundStyle(d >= p ? Color.green : .secondary)
                     }
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
                             Capsule().fill(Theme.track)
-                            Capsule().fill(d >= p ? Color.green : Theme.accent).frame(width: geo.size.width * min(1, Double(d) / Double(max(1, p))))
+                            Capsule().fill(d >= p ? Color.green : Theme.accent).frame(width: geo.size.width * min(1, d / max(1, p)))
                         }
                     }
                     .frame(height: 5)

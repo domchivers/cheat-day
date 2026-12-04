@@ -128,9 +128,9 @@ enum Training {
     private static let templates: [String: [(String, Int, Int)]] = [
         "Full body A": [("Squat", 3, 8), ("Bench press", 3, 8), ("Barbell row", 3, 10), ("Romanian deadlift", 2, 10), ("Lateral raise", 2, 12), ("Dead bug", 2, 10)],
         "Full body B": [("Deadlift", 3, 5), ("Overhead press", 3, 8), ("Lat pulldown", 3, 10), ("Lunge", 2, 10), ("Dumbbell curl", 2, 12), ("Hanging leg raise", 2, 10)],
-        "Upper": [("Bench press", 3, 8), ("Barbell row", 3, 8), ("Overhead press", 3, 10), ("Lat pulldown", 3, 10), ("Lateral raise", 3, 12), ("Dumbbell curl", 2, 12), ("Tricep pushdown", 2, 12)],
+        "Upper": [("Bench press", 3, 8), ("Barbell row", 3, 8), ("Overhead press", 3, 10), ("Lat pulldown", 3, 10), ("Lateral raise", 3, 12), ("Dumbbell curl", 2, 12), ("Overhead tricep extension", 2, 12)],
         "Lower": [("Squat", 3, 8), ("Romanian deadlift", 3, 10), ("Leg press", 3, 12), ("Leg curl", 3, 12), ("Calf raise", 3, 15), ("Hanging leg raise", 2, 10)],
-        "Push": [("Bench press", 4, 8), ("Overhead press", 3, 8), ("Incline dumbbell press", 3, 10), ("Lateral raise", 3, 12), ("Tricep pushdown", 3, 12)],
+        "Push": [("Bench press", 4, 8), ("Overhead press", 3, 8), ("Incline dumbbell press", 3, 10), ("Lateral raise", 3, 12), ("Overhead tricep extension", 3, 12)],
         "Pull": [("Deadlift", 3, 5), ("Pull-up", 3, 8), ("Seated cable row", 3, 10), ("Face pull", 3, 15), ("Hammer curl", 3, 12)],
         "Legs": [("Squat", 4, 8), ("Romanian deadlift", 3, 10), ("Bulgarian split squat", 3, 10), ("Leg curl", 3, 12), ("Calf raise", 3, 15)]
     ]
@@ -140,7 +140,7 @@ enum Training {
                                     "Hanging leg raise": "Dead bug"]
     private static let bodyweight = ["Squat": "Bulgarian split squat", "Bench press": "Push-up", "Barbell row": "Back extension", "Overhead press": "Push-up",
                                      "Deadlift": "Glute bridge", "Romanian deadlift": "Glute bridge", "Lat pulldown": "Back extension", "Leg press": "Lunge", "Leg curl": "Glute bridge",
-                                     "Lateral raise": "Plank", "Dumbbell curl": "Side plank", "Tricep pushdown": "Tricep dip", "Incline dumbbell press": "Push-up",
+                                     "Lateral raise": "Plank", "Dumbbell curl": "Side plank", "Tricep pushdown": "Tricep dip", "Overhead tricep extension": "Tricep dip", "Incline dumbbell press": "Push-up",
                                      "Seated cable row": "Back extension", "Face pull": "Dead bug", "Pull-up": "Back extension", "Hammer curl": "Side plank",
                                      "Hanging leg raise": "Dead bug", "Goblet squat": "Lunge", "Calf raise": "Calf raise", "Bulgarian split squat": "Bulgarian split squat"]
 

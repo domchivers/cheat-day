@@ -81,6 +81,10 @@ struct SessionView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button { withAnimation { reordering = true } } label: { Label("Reorder exercises", systemImage: "arrow.up.arrow.down") }
+                        // on: reps left isn't asked after a move, and counts as 0
+                        Toggle(isOn: Binding(get: { store.toFailure }, set: { (on: Bool) in store.setToFailure(on) })) {
+                            Label("I usually go to failure", systemImage: "flame")
+                        }
                         Button(role: .destructive) { confirmDiscard = true } label: { Label("Discard session", systemImage: "trash") }
                     } label: { Image(systemName: "ellipsis.circle") }
                 }
@@ -295,11 +299,19 @@ struct SessionView: View {
             } else {
                 Text(store.lastLine(ex.name)).font(.footnote).foregroundStyle(.secondary).opacity(ex.complete ? 0.55 : 1)
             }
+            // a sore spot this move uses (4 Dec): its limits, on every set of it
+            if let area = soreArea(ex.name) {
+                Label(area.note, systemImage: "bandage").font(.footnote).foregroundStyle(.secondary).opacity(ex.complete ? 0.55 : 1)
+            }
             ForEach(e.sets) { $set in
                 let j = ex.sets.firstIndex { $0.id == set.id } ?? 0
                 SetRow(set: $set, label: "Set \(j + 1)", isNext: set.id == nextSetId,
                        onTick: { tick(ex.id, set.id) },
                        onEdit: { field, old, new in flowDown(ex.id, after: j, field: field, old: old, new: new) })
+                // how the sore spot felt, under the first set only (design/plan-workout-additions-mockup.html)
+                if j == 0 && set.done, let area = soreArea(ex.name) { painRow(ex, area: area) }
+                // reps left, after the move's last set, in a plan session (optional; not asked if they go to failure)
+                if j == ex.sets.count - 1 && set.done && inPlan && !store.toFailure { leftRow(ex.id, set) }
             }
             HStack(spacing: 22) {
                 Button { addSet(ex.id) } label: { Label("Set", systemImage: "plus") }.buttonStyle(.borderless)
@@ -334,7 +346,66 @@ struct SessionView: View {
         guard let rid = s.routineId, rid.hasPrefix("plan:"), let plan = store.workoutPlan,
               let ps = plan.sessions.first(where: { "plan:\($0.id)" == rid }),
               let m = ps.moves.first(where: { $0.exercise.lowercased() == name.lowercased() }) else { return nil }
-        return Progression.target(m, last: store.lastSets(m.exercise), deload: plan.isDeload(on: store.today))
+        return store.target(for: m, plan: plan)
+    }
+
+    /// A session started from the plan.
+    private var inPlan: Bool { s.routineId?.hasPrefix("plan:") == true }
+
+    /// The sore spot in their plan this move uses, if any (one left out isn't trained, so isn't asked about).
+    private func soreArea(_ name: String) -> SoreArea? {
+        guard let plan = store.workoutPlan else { return nil }
+        return plan.areas.first { !$0.leftOut && $0.uses(name) }
+    }
+
+    /// Reps left on that last set: 0 to 4+, optional, with the way out for those who always go to failure.
+    private func leftRow(_ exId: UUID, _ set: LiveSet) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Reps left on that last set?").font(.subheadline.weight(.medium))
+                Spacer()
+                Text("Optional").font(.caption).foregroundStyle(.secondary)
+            }
+            Picker("Reps left", selection: Binding(get: { set.left ?? -1 }, set: { (v: Int) in setLeft(exId, set.id, v) })) {
+                ForEach(0..<5, id: \.self) { (n: Int) in Text(n == 4 ? "4+" : "\(n)").tag(n) }
+            }
+            .pickerStyle(.segmented)
+            Button("I usually go to failure") { store.setToFailure(true) }
+                .font(.footnote).foregroundStyle(Theme.accent).buttonStyle(.borderless)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func setLeft(_ exId: UUID, _ setId: UUID, _ v: Int) {
+        guard let i = index(exId), let j = s.exercises[i].sets.firstIndex(where: { $0.id == setId }) else { return }
+        s.exercises[i].sets[j].left = v
+    }
+
+    /// How the sore spot felt during the first set, 0 to 10, and what that means (rule sheet: 0–3 carry on, 4–5
+    /// the weight holds, 6 or more swap the move).
+    private func painRow(_ ex: LiveExercise, area: SoreArea) -> some View {
+        let v: Int = s.pain[ex.name] ?? 0
+        let kg: Double = ex.sets.first?.kg ?? 0
+        let says: String = v >= 6 ? "That's a lot. Swap it for a move that spares your \(area.name)."
+            : v >= 4 ? "Fine to carry on. The weight stays\(kg > 0 ? " at \(Fmt.kg(kg)) kg" : "") next time rather than going up."
+            : "Fine to carry on."
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("How's your \(area.name) during that set?").font(.subheadline.weight(.medium))
+                Spacer()
+                Text("\(v)").font(.title3.weight(.bold)).monospacedDigit().foregroundStyle(v >= 6 ? Theme.warn : Theme.accent)
+            }
+            Slider(value: Binding(get: { Double(s.pain[ex.name] ?? 0) }, set: { (d: Double) in s.pain[ex.name] = Int(d.rounded()) }), in: 0...10, step: 1)
+                .accessibilityLabel("Pain, 0 no pain to 10 worst")
+            HStack { Text("0 No pain"); Spacer(); Text("10 Worst") }.font(.caption2).foregroundStyle(.secondary)
+            Text(says).font(.footnote).foregroundStyle(.secondary)
+            if v >= 6 {
+                Button { swapOut = ex } label: { Label("Swap move", systemImage: "arrow.triangle.swap") }
+                    .buttonStyle(.bordered).font(.subheadline.weight(.semibold))
+            }
+            Text("This isn't medical advice. If you're unsure, check with a physio or doctor.").font(.caption2).foregroundStyle(.tertiary)
+        }
+        .padding(.vertical, 4)
     }
 
     /// A reminder 35 minutes after the last ticked set, replaced with each tick; gone once the session ends.
@@ -357,8 +428,9 @@ struct SessionView: View {
             s.lastAt = Double(nowMs())
             Self.remindIfIdle()
             if set.reps <= 0 { set.reps = 1 }
-            s.restUntil = Double(nowMs() + store.restSeconds * 1000)
             let name = s.exercises[i].name
+            // the bigger lifts rest longer (rule sheet)
+            s.restUntil = Double(nowMs() + store.rest(for: name) * 1000)
             let prev = num(store.exercise(name)?["best1rm"]) ?? 0
             let e1 = Store.est(kg: set.kg, reps: set.reps)
             let sessionBest = s.exercises.filter { $0.name.lowercased() == name.lowercased() }.flatMap(\.sets)
