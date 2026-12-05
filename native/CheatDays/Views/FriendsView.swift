@@ -8,6 +8,10 @@ import SwiftUI
 final class HeaderSlide {
     var hide: CGFloat = 0
     var height: CGFloat = 0
+    /// How far below the screen's top it sits (the clock's strip): it goes up this much more to be out of sight.
+    /// Gone by its own height only, its tabs were left stuck behind the clock (6 Dec).
+    var lift: CGFloat = 0
+    private var reach: CGFloat { height + lift }
     @ObservationIgnored private var lastY: CGFloat = 0
 
     /// How far down the feed is, each time it moves.
@@ -16,16 +20,16 @@ final class HeaderSlide {
         lastY = y
         guard height > 0 else { return }
         if y <= 0 { if hide != 0 { hide = 0 }; return }
-        let h: CGFloat = min(height, max(0, hide + d), y)   // near the top it goes no further than the feed has
+        let h: CGFloat = min(reach, max(0, hide + d), y)   // near the top it goes no further than the feed has
         if abs(h - hide) > 0.01 { hide = h }
     }
 
     /// Left part way when the scrolling stopped: all the way gone if it was mostly gone, else all the way back. Near
     /// the top it stays where it is, with the stories.
     func settle() {
-        guard hide > 0, hide < height, lastY >= height else { return }
-        let gone: Bool = hide > height / 2
-        withAnimation(.snappy(duration: 0.25)) { hide = gone ? height : 0 }
+        guard hide > 0, hide < reach, lastY >= reach else { return }
+        let gone: Bool = hide > reach / 2
+        withAnimation(.snappy(duration: 0.25)) { hide = gone ? reach : 0 }
     }
 
     func reset() { hide = 0 }
@@ -43,6 +47,7 @@ private struct Sliding<C: View>: View {
             // once it's gone, as on Instagram (5 Dec)
             .background(Theme.bg.ignoresSafeArea(edges: .top))
             .onGeometryChange(for: CGFloat.self) { g in g.size.height } action: { h in if abs(h - slide.height) > 0.5 { slide.height = h } }
+            .onGeometryChange(for: CGFloat.self) { g in g.frame(in: .global).minY } action: { t in if abs(t - slide.lift) > 0.5 { slide.lift = max(0, t) } }
             .offset(y: -slide.hide)
     }
 }
