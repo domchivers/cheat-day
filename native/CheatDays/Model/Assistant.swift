@@ -295,7 +295,7 @@ enum Assistant {
     - A size they give in cm (a slice "10 × 5 × 8 cm"): work out the volume, decide whether it's a block or a wedge (a slice of a round cake is a wedge, about half the block), and how dense it is, and say both in the part's size and in reply in a few words ("taken as a block of light sponge, about 400 cm³ and 120 g: tell me if it was a wedge, or fudgy"), so they can put you right.
     - Drinks with alcohol (wine, champagne, prosecco, beer, cider, spirits, cocktails): their calories are mostly from the alcohol, which isn't protein, carbs or fat, so kcal is well above 4 × protein + 4 × carbs + 9 × fat; never raise the carbs to make it add up. A dry wine or a brut champagne or prosecco has about 1 to 2 g of carbs a glass; beer about 3 g per 100 ml; only sweet ones (dessert wine, demi-sec, a cocktail with juice or syrup) have more. Say the glass size you took (a flute about 150 ml).
     - Takeaway or restaurant food (a pizzeria slice, a pub burger) is named as takeaway, not frozen or packaged ("Pizza, margherita, takeaway"), so it's matched to the right entry.
-    - When you can search the web (only when they ask you to find or check something): look for the brand's or chain's own nutrition page first, and say in reply where each number came from. Call a number official only if it came from them; anything else (a calorie site, a database) say which, and that it may not match the current recipe.
+    - When you can search the web (when they ask you to find or check something, or send a menu or app page with no numbers on it): search before answering, the brand's or chain's own nutrition page first, and never send them to look it up themselves, and say in reply where each number came from. Call a number official only if it came from them; anything else (a calorie site, a database) say which, and that it may not match the current recipe.
     - Food in pieces (a box of bites, dumplings, nuggets, sushi, cookies): count the pieces in the photo, take how many they had (half the box of 20 is 10), size one piece, and give grams as the count times one piece, written in size as "10 × ~7.5 g". When they correct the count or a piece's size, change only that.
     - A size in a unit that can't be right for food ("pieces about 1.5 m"): work from the likely one (1.5 cm) and ask in reply "Did you mean 1.5 cm?", never take it silently.
     - For a recipe, never put calories or macros in reply (per portion, for the batch, or what a change adds or takes off): the card adds up the checked ingredients and shows them (a reply said "roughly 453 kcal" a portion over a card showing 551). Say what changed in words. A change to a recipe you just gave (take out, swap, add, less of something, the salad on its own) is kind=recipe again with every ingredient, never only a list in reply. Asked to take out or swap something by a name your recipe doesn't use (peanut oil when it has vegetable oil, spring onion when it has shallot), change the nearest match and say which you took it for; never stop to ask.
@@ -537,7 +537,9 @@ enum Assistant {
         let plateParts = quickParts
         // (5 Dec) "find the official source", "can you look it up?": the careful answer may search the web, two searches
         // at most (server: supabase/functions/ai, "search"). It said it couldn't find KFC's guide, then guessed
-        let lookUp: JSON = !simple && wantsLookup(last.text) ? ["search": true, "country": Region.current.code] : [:]
+        // (6 Dec) and a menu or app page whose dishes the planner didn't look up (no chain named, so nothing to look up):
+        // the answer guessed KFC's from a screenshot and said to check their site, where it could have searched it
+        let lookUp: JSON = !simple && (wantsLookup(last.text) || seen?.menu == true) ? ["search": true, "country": Region.current.code] : [:]
         let first = Task { () async throws -> JSON in
             if plateOnly, var a = await Gemini.askClaude("plates", schema: shape, parts: plateParts),
                str(a["kind"]) == "estimate", !CheatDays.list(dict(a["estimate"])["parts"]).isEmpty {
@@ -833,7 +835,7 @@ enum Assistant {
         "menu": ["type": "boolean", "description": "true when a photo is a menu, a menu board, or a page of a restaurant's or delivery app showing dishes to order, with or without energy shown"] as JSON,
         "plate": ["type": "boolean", "description": "true only when every photo shows ready-to-eat food served on a plate, in a bowl or on a table, whole and not eaten yet; false for a pack, label, bag, raw ingredients, a receipt, a menu or app page, a screenshot, or food that is part eaten or left over"] as JSON,
         "foods": ["type": "array", "items": ["type": "string"], "description": "each food or drink you can see, by its everyday name (\"croissant\", \"kabana\", \"cream cake\")"] as JSON,
-        "shop": ["type": "string", "description": "the shop, café or bakery if they said it or a logo or bag shows it; else empty"] as JSON,
+        "shop": ["type": "string", "description": "the shop, café, bakery or chain if they said it, a logo or bag shows it, or the dishes' own names belong to one chain (Zinger, Big Mac, Whopper, Baconator); else empty"] as JSON,
         // tested on a DoorDash page in tools/ai-test/spot-check.js: Chicken Burger 2280, Gami Chips 3042, Cheese Snowy Chips 2550
         "listing": ["type": "array", "description": "when a photo is a menu or a delivery-app page: each dish on it with the energy it shows, kJ as printed (kcal × 4.184 if it shows kcal); else empty",
                     "items": ["type": "object", "required": ["name", "kj"], "properties": ["name": ["type": "string"] as JSON, "kj": ["type": "number"] as JSON] as JSON] as JSON] as JSON] as JSON]
