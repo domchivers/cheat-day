@@ -124,7 +124,6 @@ struct ExploreView: View {
 
     private func tile(_ posts: [JSON], _ i: Int) -> some View {
         let p = posts[i], kind = str(p["kind"]), photo = str(p["photo"])
-        let pr = num(dict(p["macros"])["p"])
         return Button { opened = i } label: {
             Color.clear.aspectRatio(PostGrid.aspect, contentMode: .fit)
             .overlay {
@@ -137,14 +136,7 @@ struct ExploreView: View {
                 }
             }
             .clipped()
-            .overlay(alignment: .bottomLeading) {
-                Group {
-                    if kind == "workout" { Text("\(Int(num(dict(p["extra"])["minutes"]) ?? 0)) min") }
-                    else { Text(Fmt.int(num(p["kcal"]) ?? 0)) + Text(pr.map { " · \(Int($0)) g" } ?? "").foregroundStyle(Theme.walk) }
-                }
-                .font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
-                .padding(.horizontal, 5).padding(.vertical, 2).background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 5)).padding(5)
-            }
+            // no calories or minutes on the tile (6 Dec): odd on a grid, and "0" on a post that isn't food
         }
         .buttonStyle(.plain)
     }

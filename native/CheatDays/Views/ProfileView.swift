@@ -448,7 +448,6 @@ struct ProfileView: View {
 
     private func cell(_ post: JSON) -> some View {
         let photo = str(post["photo"]), kind = str(post["kind"])
-        let label = kind == "workout" ? "\(Int(num(dict(post["extra"])["minutes"]) ?? 0)) min" : kind == "moment" || kind == "photo" ? "" : Fmt.int(num(post["kcal"]) ?? 0) + " kcal"   // "kcal" said: the bare number read like a view count (19 Nov)
         return Button {
             if Feed.video(post) != nil { reels = ReelStart(id: str(post["id"])) } else if tab != 6 && tab != 7, let i = posts.firstIndex(where: { str($0["id"]) == str(post["id"]) }) { openAt = i } else { openTagged = str(post["id"]) }
         } label: {
@@ -468,12 +467,7 @@ struct ProfileView: View {
                     if Feed.video(post) != nil { Image(systemName: "play.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.white).shadow(radius: 3).padding(7) }
                     else if PostPhotos.all(post).count > 1 { Image(systemName: "square.fill.on.square.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.white).shadow(radius: 3).padding(7) }
                 }
-                .overlay(alignment: .bottomLeading) {
-                    if !label.isEmpty {
-                        Text(label).font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
-                            .padding(.horizontal, 5).padding(.vertical, 1).background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 5)).padding(5)
-                    }
-                }
+                // no calories or minutes on the tile (6 Dec): odd on a grid, and "0" on a post that isn't food
         }
         .buttonStyle(.plain)
     }
