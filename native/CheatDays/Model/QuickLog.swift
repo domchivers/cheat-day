@@ -77,10 +77,28 @@ enum QuickLog {
         let words = Set(t.lowercased().split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init))
         guard words.isDisjoint(with: wishWords) else { return nil }
         let lines = t.components(separatedBy: CharacterSet(charactersIn: "\n;")).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        let parsed = lines.compactMap(parseLine)
-        guard !parsed.isEmpty, parsed.count == lines.count,
-              parsed.allSatisfy({ $0.name.split(separator: " ").count <= 8 }) else { return nil }
+        // a name on its own line and its numbers on the next ("KFC Zinger Protein Pack (…) + 1 Double Chocolate Mousse\n
+        // 1,050 kcal · 43 g protein · 95 g carbs · 56 g fat") is one food with that name, however long: it went to the
+        // AI, which split it into parts and the food tables changed them (5 Dec)
+        var parsed: [Line] = []
+        var titled: Set<Int> = []
+        var i = 0
+        while i < lines.count {
+            if let l = parseLine(lines[i]) { parsed.append(l); i += 1; continue }
+            guard i + 1 < lines.count, var l = parseLine(lines[i + 1]), l.name == "Quick add" else { return nil }
+            l.name = title(lines[i])
+            titled.insert(parsed.count); parsed.append(l); i += 2
+        }
+        guard !parsed.isEmpty,
+              parsed.indices.allSatisfy({ titled.contains($0) || parsed[$0].name.split(separator: " ").count <= 8 }) else { return nil }
         return parsed
+    }
+
+    /// A name line as a food's name: no colon or dash left hanging at the end, first letter capital.
+    static func title(_ raw: String) -> String {
+        let s = raw.replacingOccurrences(of: #"[\s:\-–—|·•,]+$"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        return s.isEmpty ? "Quick add" : s.prefix(1).uppercased() + s.dropFirst()
     }
 
     static func summary(_ l: Line) -> String {

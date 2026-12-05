@@ -60,4 +60,18 @@ final class QuickLogTests: XCTestCase {
         XCTAssertEqual(Assistant.calorieTarget("what can I eat for 1,240 calories?"), 1240)
         XCTAssertEqual(Tweak.amount("1,200g"), 1200)
     }
+
+    /// 5 Dec: a name line then a numbers line went to the AI, which split it and the tables changed the parts.
+    func testNameLineThenNumbers() {
+        let msg = "KFC Zinger Protein Pack (Zinger Power Burger + Supercharged Power Slider, both with crunchy slaw and Supercharged sauce) + Sunkist No Sugar + 1 Double Chocolate Mousse\n1,050 kcal · 43 g protein · 95 g carbs · 56 g fat"
+        let got = QuickLog.instant(msg)
+        XCTAssertEqual(got?.count, 1)
+        XCTAssertEqual(got?.first?.kcal, 1050)
+        XCTAssertEqual(got?.first?.p, 43)
+        XCTAssertEqual(got?.first?.c, 95)
+        XCTAssertEqual(got?.first?.f, 56)
+        XCTAssertEqual(got?.first?.name.hasPrefix("KFC Zinger Protein Pack"), true)
+        XCTAssertEqual(QuickLog.instant("Lunch:\n600 kcal 40p")?.first?.name, "Lunch")
+        XCTAssertNil(QuickLog.instant("Had a big one\nsomething else"), "two lines without numbers")
+    }
 }
