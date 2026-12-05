@@ -47,7 +47,11 @@ private struct Sliding<C: View>: View {
             // once it's gone, as on Instagram (5 Dec)
             .background(Theme.bg.ignoresSafeArea(edges: .top))
             .onGeometryChange(for: CGFloat.self) { g in g.size.height } action: { h in if abs(h - slide.height) > 0.5 { slide.height = h } }
-            .onGeometryChange(for: CGFloat.self) { g in g.frame(in: .global).minY } action: { t in if abs(t - slide.lift) > 0.5 { slide.lift = max(0, t) } }
+            // where it sits on the screen, read only while it's all there: the offset below moves it too, so read as it
+            // went up its reach shrank with it and it stopped about half way, behind the clock (6 Dec, 1.5.20)
+            .onGeometryChange(for: CGFloat.self) { g in g.frame(in: .global).minY } action: { t in
+                if slide.hide == 0, abs(t - slide.lift) > 0.5 { slide.lift = max(0, t) }
+            }
             .offset(y: -slide.hide)
     }
 }
