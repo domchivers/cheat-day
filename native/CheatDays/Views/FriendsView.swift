@@ -1,5 +1,49 @@
 import SwiftUI
 
+/// How far Friends' header has gone up over the feed (5 Dec, option A of design/friends-header-scroll-mockup.html).
+/// It moves with the finger: scrolling down takes it up out of sight, scrolling up brings it straight back, and at
+/// the top of the feed it's always all there.
+@Observable @MainActor
+final class HeaderSlide {
+    var hide: CGFloat = 0
+    var height: CGFloat = 0
+    @ObservationIgnored private var lastY: CGFloat = 0
+
+    /// How far down the feed is, each time it moves.
+    func follow(_ y: CGFloat) {
+        let d: CGFloat = y - lastY
+        lastY = y
+        guard height > 0 else { return }
+        if y <= 0 { if hide != 0 { hide = 0 }; return }
+        var h: CGFloat = min(height, max(0, hide + d))
+        if y < height { h = min(h, y) }   // near the top there's no room for it to be gone
+        if abs(h - hide) > 0.01 { hide = h }
+    }
+
+    /// Left part way when the scrolling stopped: all the way gone if it was mostly gone, else all the way back.
+    func settle() {
+        guard hide > 0, hide < height else { return }
+        let gone: Bool = hide > height / 2 && lastY >= height
+        withAnimation(.snappy(duration: 0.25)) { hide = gone ? height : 0 }
+    }
+
+    func reset() { hide = 0 }
+}
+
+/// The header over the feed, on the app's background, moved up by however far it's gone. Its own view, so only it
+/// redraws as the feed scrolls, not the screen around it.
+private struct Sliding<C: View>: View {
+    let slide: HeaderSlide
+    let content: C
+    init(slide: HeaderSlide, @ViewBuilder content: () -> C) { self.slide = slide; self.content = content() }
+    var body: some View {
+        content
+            .background(Theme.bg)
+            .onGeometryChange(for: CGFloat.self) { g in g.size.height } action: { h in if abs(h - slide.height) > 0.5 { slide.height = h } }
+            .offset(y: -slide.hide)
+    }
+}
+
 /// Friends: each friend's day as a card (tap for what they had), the week as dots, requests, and the feed.
 struct FriendsView: View {
     @Bindable private var nav = Nav.shared
@@ -9,20 +53,28 @@ struct FriendsView: View {
     @State private var viewing: FriendWorkout?
     @State private var showMessages = false
     @State private var profileOf: String?
+    @State private var slide = HeaderSlide()
     private var model: Friends { Friends.shared }
     private struct FriendWorkout: Identifiable { let id = UUID(); let post: JSON; let by: String }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                header
-                switch nav.friendsSeg {
-                case 0: people
-                case 2: ExploreView()
-                default: FeedView { id in open.insert(id); withAnimation { nav.friendsSeg = 0 } }
+                if nav.friendsSeg != 0 && nav.friendsSeg != 2 {
+                    // the feed runs under the header, which goes up with the finger scrolling down and comes back
+                    // scrolling up (5 Dec, option A): the whole screen for posts while you're reading down them
+                    FeedView(showPerson: { id in open.insert(id); withAnimation { nav.friendsSeg = 0 } },
+                             topInset: slide.height, scrolled: { y in slide.follow(y) }, settled: { slide.settle() })
+                        .overlay(alignment: .top) { Sliding(slide: slide) { header } }
+                        // the strip under the clock stays solid, so the header goes up behind it, not over the time
+                        .overlay(alignment: .top) { Color.clear.frame(height: 0).background(Theme.bg.ignoresSafeArea(edges: .top)) }
+                } else {
+                    header
+                    if nav.friendsSeg == 0 { people } else { ExploreView() }
                 }
             }
             .background(Theme.bg)
+            .onChange(of: nav.friendsSeg) { _, _ in slide.reset() }
             .keyboardDone()
             .toolbar(.hidden, for: .navigationBar)   // its own slim top: the title and icons in one row, then text tabs
             .navigationDestination(isPresented: $showMessages) { MessagesView() }

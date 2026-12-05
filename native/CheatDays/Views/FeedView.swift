@@ -497,6 +497,19 @@ final class Feed {
     }
 }
 
+/// The feed's scrolling coming to rest, so a header left part way can finish going or coming back. iOS 18 and up;
+/// before that it stays where the finger left it.
+struct ScrollSettled: ViewModifier {
+    let settled: () -> Void
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollPhaseChange { _, now in if now == .idle { settled() } }
+        } else {
+            content
+        }
+    }
+}
+
 /// The feed, as social apps do it now: friends' days as rings along the top, posts edge to edge with the numbers on
 /// the photo, one heart (double-tap the photo; hold the heart for the rest), comments in their own sheet, and moments
 /// (a streak, a badge, a rank up) that friends can cheer.
@@ -507,6 +520,11 @@ struct FeedView: View {
     var only: [JSON]? = nil
     /// The post to open on, from a profile's grid.
     var startAt: String? = nil
+    /// Friends' header slides away over the feed (5 Dec, option A of design/friends-header-scroll-mockup.html): the
+    /// room left at the top for it, how far down the feed is as it scrolls, and the scrolling coming to rest.
+    var topInset: CGFloat = 0
+    var scrolled: (CGFloat) -> Void = { _ in }
+    var settled: () -> Void = {}
     @State private var recipe: JSON?
     @State private var flash: String?
     @State private var talking: PostBox?   // the post whose comments are open
@@ -552,7 +570,12 @@ struct FeedView: View {
                 }
             }
             .padding(.bottom, 120)
+            // how far down it's scrolled, for a header that goes with it (on the list itself: a lazy row at the top
+            // stops reporting once it's scrolled out of the way)
+            .onGeometryChange(for: CGFloat.self) { g in g.frame(in: .scrollView).minY } action: { y in scrolled(topInset - y) }
         }
+        .contentMargins(.top, topInset, for: .scrollContent)
+        .modifier(ScrollSettled(settled: settled))
         .scrollDisabled(zoomed != nil)   // the list keeps still while a picture's being pinched
         // the made-up feed's scroll view named on itself, for the scrolling test (21 Nov: named only from outside, on
         // the whole FeedView, the name stopped reaching it in 1.4.9; why isn't known). A name for tests, never read out.
@@ -564,7 +587,7 @@ struct FeedView: View {
         }
         .refreshable { if only == nil { await feed.load(); await Stories.shared.load() } }
         .task { if only == nil && feed.posts.isEmpty { await feed.load() } }
-        .overlay(alignment: .top) { if only == nil && feed.loading && feed.posts.isEmpty { Skeleton.posts().padding(.top, 120).allowsHitTesting(false) } }
+        .overlay(alignment: .top) { if only == nil && feed.loading && feed.posts.isEmpty { Skeleton.posts().padding(.top, 120 + topInset).allowsHitTesting(false) } }
         // no floating + here (17 Nov): it didn't match the Food page's and a post is made from your profile's + or a workout
         .sheet(item: Binding(get: { recipe.map { PostBox(post: $0) } }, set: { recipe = $0?.post })) { b in PostRecipeSheet(post: b.post) }
         .sheet(item: $talking) { b in CommentsSheet(post: b.post) }
