@@ -358,7 +358,10 @@ enum Takeaway {
     /// tools/ai-test/intent-check.js: 54 of 54 right over 18 ways of saying it (choose, log or other), where a yes/no
     /// "is it takeaway" missed "tomorrow" and "I'd like…". find-check.js: 54 of 54 again with find added, "the poke one"
     /// after a list of places included
-    static let routeSchema: JSON = ["type": "object", "required": ["intent", "restaurant", "area", "want", "avoid", "seen", "kcal", "protein"], "properties": [
+    static let routeSchema: JSON = ["type": "object", "required": ["intent", "restaurant", "area", "want", "avoid", "seen", "kcal", "protein", "lookup", "back"], "properties": [
+        // (6 Dec) two readings for the assistant's own answer, so it goes by what they mean, not a list of words:
+        // tools/ai-test/read-check.js
+        "lookup": ["type": "boolean"] as JSON, "back": ["type": "boolean"] as JSON,
         "intent": ["type": "string", "enum": ["choose", "find", "log", "other"]] as JSON, "restaurant": s, "area": s, "want": ["type": "array", "items": s] as JSON,
         "avoid": ["type": "array", "items": s] as JSON,
         "seen": ["type": "array", "items": ["type": "object", "required": ["name", "kj"], "properties": ["name": s, "kj": n] as JSON] as JSON] as JSON,
@@ -390,6 +393,7 @@ enum Takeaway {
         When the conversation so far was choosing from a restaurant, a reply changing that choice ("no milk left, I want the wings", "the lamb one instead") is choose, with that restaurant; so is asking for other or more options there, or saying a dish suggested isn't on their app or menu, or asking you to look at its menu again ("any other things?", "don't see the boneless option", "check on DoorDash"), with each dish they said they can't see in avoid; a question about the order already suggested is other: which sides, sauces, dips, sizes or extras to pick with it, what you'd recommend among its options, or anything about pictures they sent ("which sides should I get?", "what would you recommend on the picks", "from the pictures I sent"). When you suggested places, picking one ("the poke one", "the second") is choose, with that place's name and area. Naming another place there, however short or with a question mark ("White Tomato?", "try The Galbi BBQ", "what about Chingu instead", "no, the place White Tomato on DoorDash"), is choose with that new restaurant, not a dish at the old one: a name that isn't a food is a place; dishes alone ("Bossam, jokbal?") stay with the restaurant they were choosing from. Then, and when they go ahead or say it again ("yea let's do that", "still want the cold noodles"), want keeps the dish they've been asking for in this conversation unless they name another.\(photo.isEmpty ? "" : " With a photo of a menu or delivery-app page, naming a dish on it for a meal (\"this burger for dinner\") is choose, unless they say they had or ate it.")
         \(earlier.isEmpty ? "" : "The conversation so far:\n\(earlier)\n")Their message: "\(message)"
         restaurant: its name as they wrote it, else empty. area: a suburb, street or city if they said one, else empty. want: menu items they say they want, in their words, or for find the kind of food they're after ("Thai", "high protein"). avoid: foods they don't want or don't have in ("milk"), in their words. seen: dishes they quote from a menu or delivery app with their energy ("Chicken Burger (2280 kJ)"), each with its kJ (kcal × 4.184 if they gave kcal), else empty. kcal and protein: numbers they gave for what they have left or for this meal ("854 left" is kcal 854), else 0.
+        lookup: true when they want something found, checked or confirmed from a real source, a brand's or restaurant's own numbers, a website or the web, however they put it ("can you check KFC's site?", "is that legit?", "where'd you get that from", "what does Maccas say it is?"); else false. back: true when they mean food from another day or another chat, or one they've had or made before ("same as Tuesday", "that pasta again", "the curry I batch cooked", "my usual"); else false.
         """
     }
     static func menuAsk(_ restaurant: String, area: String, want: [String], seen: [String] = []) -> String {
@@ -668,6 +672,22 @@ enum Takeaway {
 
     /// Whether the planner is taking a message, known as soon as it decides (before its menu search): the assistant's
     /// careful answer was being paid for (3.8¢) even when the planner's card won.
+    /// The router's reading of the message (lookup, back), for the assistant's own answer: set as soon as it's read,
+    /// nil when it wasn't (a photo's message, Claude out of reach).
+    @MainActor final class Reading {
+        private var value: JSON??, waiting: [CheckedContinuation<JSON?, Never>] = []
+        func set(_ v: JSON?) {
+            guard value == nil else { return }
+            value = .some(v); answer(v)
+        }
+        func wait(_ seconds: Double) async -> JSON? {
+            if let value { return value }
+            Task { try? await Task.sleep(for: .seconds(seconds)); self.set(nil) }
+            return await withCheckedContinuation { waiting.append($0) }
+        }
+        private func answer(_ v: JSON?) { let w = waiting; waiting = []; for c in w { c.resume(returning: v) } }
+    }
+
     @MainActor final class Decision {
         private var value: Bool?, waiting: [CheckedContinuation<Bool, Never>] = []
         func set(_ v: Bool) {
@@ -690,7 +710,9 @@ enum Takeaway {
     /// \`room\` and \`proteinLeft\`: what's free for it when it isn't everything left today (the cheat day planner: the
     /// rest of the day's plan taken off), used when they don't give their own numbers.
     static func answer(_ turns: [Assistant.Turn], store: Store, step: (@MainActor (String, String) -> Void)?, photo: Assistant.Spotted? = nil,
-                       decided: Decision? = nil, room: Double? = nil, proteinLeft: Double? = nil) async -> JSON? {
+                       decided: Decision? = nil, read: Reading? = nil, room: Double? = nil, proteinLeft: Double? = nil) async -> JSON? {
+        // whatever happens below, the assistant isn't kept waiting for a reading that won't come
+        defer { read?.set(nil) }
         // every typed message is asked (no list of words to say first): it runs alongside the assistant's own answer
         guard let last = turns.last, last.me, last.images.isEmpty || photo != nil else { return nil }
         let earlier = turns.dropLast().suffix(6).map { t -> String in
@@ -723,10 +745,14 @@ enum Takeaway {
         // with a menu page, choosing or logging is decided here: Claude called "this burger for dinner" a log one time in three
         // ("No wings on DoorDash", with the screenshot: the card planned again without them, not the photo taken for a plate)
         let corrected: JSON? = photo == nil ? nil : correctedCard(turns)
-        if photo != nil, corrected == nil, !choosing(last.text) { return nil }
-        guard let route = await Gemini.askClaude("quick", schema: routeSchema, parts: [["text": routeAsk(last.text, earlier: earlier, photo: page)]]),
-              // choose; or a restaurant named in a question or a wish, nothing they had, in case it's called something else
-              photo != nil || ["choose", "find"].contains(str(route["intent"])) || (!str(route["restaurant"]).isEmpty && choosing(last.text) && !(planned && str(route["intent"]) == "other")) else { return nil }
+        // (6 Dec) the quick look at the photo says what they're asking; the words only when it said nothing
+        if let p = photo, corrected == nil, !(p.asking.isEmpty ? choosing(last.text) : ["choose", "numbers"].contains(p.asking)) { return nil }
+        let routed: JSON? = await Gemini.askClaude("quick", schema: routeSchema, parts: [["text": routeAsk(last.text, earlier: earlier, photo: page)]])
+        read?.set(routed)
+        guard let route = routed,
+              // choose; or a restaurant named in a question or a wish, nothing they had, in case it's called something
+              // else (6 Dec: "nothing they had" is the router's log, not a list of words)
+              photo != nil || ["choose", "find"].contains(str(route["intent"])) || (!str(route["restaurant"]).isEmpty && str(route["intent"]) != "log" && !(planned && str(route["intent"]) == "other")) else { return nil }
         if photo == nil && aboutPhotos(turns, intent: str(route["intent"]), restaurant: str(route["restaurant"])) { return nil }
         // "any good lunch spots in South Yarra?": places found on the web, each with the dish that suits them. A delivery
         // app named is where they'd order, not a restaurant: "Some high protein meals on door dash?" looked for DoorDash's

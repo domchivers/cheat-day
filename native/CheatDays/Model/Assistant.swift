@@ -179,9 +179,11 @@ enum Assistant {
     /// only the chats about the same food, or the two latest if none are. Skip is the current chat's first message (it's
     /// in the conversation already); asking is what they've just said.
     @MainActor
-    static func earlierChats(_ store: Store, skip: String, asking: String = "") -> String {
+    static func earlierChats(_ store: Store, skip: String, asking: String = "", back: Bool? = nil) -> String {
         let said = skip + " " + asking
-        guard pointsBack(said) else { return "" }
+        // (6 Dec) the router's reading of the message when there is one ("my usual", "the curry I batch cooked"); the
+        // words only without it
+        guard back ?? pointsBack(said) else { return "" }
         let since = Date().addingTimeInterval(-7 * 86400)
         let week = CheatDays.list(store.doc["chats"]).filter { c in
             (ISO.date(str(c["when"])) ?? .distantPast) >= since && CheatDays.list(c["turns"]).first { str($0["role"]) == "me" }.map { str($0["text"]) } != skip
@@ -229,7 +231,7 @@ enum Assistant {
     }
 
     @MainActor
-    static func context(_ store: Store, skip: String = "", asking: String = "", leaving: String? = nil) -> String {
+    static func context(_ store: Store, skip: String = "", asking: String = "", leaving: String? = nil, back: Bool? = nil) -> String {
         // (leaving: the meal a meal chat put on, which its tally already counts: "left today" is from before the meal)
         let items = store.todayItems.filter { (it: JSON) -> Bool in leaving == nil || str(it["id"]) != leaving }
         let eaten = items.reduce(0) { $0 + (num($1["kcal"]) ?? 0) }, m = store.macros(items)
@@ -240,7 +242,7 @@ enum Assistant {
             let name = i == 0 ? "Yesterday" : i < 6 ? DayKey.date(d).formatted(.dateTime.weekday(.wide)) : "Last \(DayKey.date(d).formatted(.dateTime.weekday(.wide)))"
             return "\(name) (\(d)), \(Int(p.kcal))/\(Int(p.budget)) kcal: \(p.items.isEmpty ? "nothing logged" : byMeal(p.items))"
         }.joined(separator: "\n")
-        let chats = earlierChats(store, skip: skip, asking: asking)
+        let chats = earlierChats(store, skip: skip, asking: asking, back: back)
         let meals = Swift.Array(CheatDays.list(store.doc["meals"]).prefix(10)).map { str($0["name"]) }.joined(separator: ", ")
         let wk = store.todayWorkouts.map { "\(str($0["name"])) \(Int(num($0["minutes"]) ?? 0)) min" }.joined(separator: ", ")
         let notes = str(store.doc["notes"]).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -453,6 +455,7 @@ enum Assistant {
         // "what should I get from Gami?": the restaurant's menu with food from home, worked out by the app. Asked of every
         // typed message; the careful answer below waits for its decision (a couple of seconds), quick logs don't
         let decision = Takeaway.Decision()
+        let reading = Takeaway.Reading()
         // With photos in the chat, "couldn't find its menu online" is no answer: a packet's label taken for a menu (a
         // brand, its importer) went off to look for a restaurant, and the photos were never read. The careful answer,
         // which reads them, is given instead.
@@ -469,7 +472,7 @@ enum Assistant {
             return oldPhotos.isEmpty && !toldMissing ? t : nil
         }
         let takeaway: Task<JSON?, Never>? = last.images.isEmpty ? Task {
-            let r = await Takeaway.answer(turns, store: store, step: step, decided: decision)
+            let r = await Takeaway.answer(turns, store: store, step: step, decided: decision, read: reading)
             decision.set(r != nil)
             return r
         } : nil
@@ -511,17 +514,21 @@ enum Assistant {
         }.joined(separator: "\n")
         // photos come along from the last message that had some, when this one has none
         let pics: [UIImage] = last.images.isEmpty ? oldPhotos : last.images
-        // the rules first, the same for everyone and marked to be cached (later requests read them at a tenth of the
-        // price); then the photos, then this person and this message
-        var parts: [JSON] = [["text": "You are the assistant inside a cheat-day food diary app called Cheat Days.\n\(rules)", "cache": true]]
-        parts += pics.prefix(4).compactMap { Gemini.imagePart($0) }
-        parts.append(["text": "\(context(store, skip: turns.first { $0.me }?.text ?? "", asking: turns.last { $0.me }?.text ?? ""))\(earlier.isEmpty ? "" : "Recent conversation:\n\(earlier)\n")They now say: \"\(last.text)\"\(last.images.isEmpty && !pics.isEmpty ? " (about the photos from earlier)" : "")\n\(foodData(([last.text] + (seen?.foods ?? [])).joined(separator: ", ")))\(loggedBefore(store, text: ([last.text] + (seen?.foods ?? [])).joined(separator: " ")))\(corrections(CheatDays.list(store.doc["corrections"]), text: ([last.text] + (seen?.foods ?? [])).joined(separator: " ")))"])
         // Claude for everything (Apple's on-device model made up foods: "1/2 tsp sesame oil" came back as roasted cauliflower).
         // Simple logs and questions go to the quick model; photos, recipes and plans to the careful one.
         // a follow-up in a conversation stays with the careful model: after advice, "No they've been helping me lol" isn't a
         // food log (the quick one misread it and ran its points together)
         let talking = turns.dropLast().last { !$0.me }.map { str($0.result?["kind"]) == "answer" } ?? false   // a typed food's card is "quick", not an answer
         let simple = !talking && isSimple(last.text, hasPhotos: !pics.isEmpty)
+        // (6 Dec) the router's reading of a typed message (lookup, back), waited for before the careful answer, which
+        // waited for the router's decision anyway; quick logs don't wait
+        let read: JSON? = takeaway != nil && !simple ? await reading.wait(4) : nil
+        let back: Bool? = read.map { $0["back"] as? Bool == true }
+        // the rules first, the same for everyone and marked to be cached (later requests read them at a tenth of the
+        // price); then the photos, then this person and this message
+        var parts: [JSON] = [["text": "You are the assistant inside a cheat-day food diary app called Cheat Days.\n\(rules)", "cache": true]]
+        parts += pics.prefix(4).compactMap { Gemini.imagePart($0) }
+        parts.append(["text": "\(context(store, skip: turns.first { $0.me }?.text ?? "", asking: turns.last { $0.me }?.text ?? "", back: back))\(earlier.isEmpty ? "" : "Recent conversation:\n\(earlier)\n")They now say: \"\(last.text)\"\(last.images.isEmpty && !pics.isEmpty ? " (about the photos from earlier)" : "")\n\(foodData(([last.text] + (seen?.foods ?? [])).joined(separator: ", ")))\(loggedBefore(store, text: ([last.text] + (seen?.foods ?? [])).joined(separator: " ")))\(corrections(CheatDays.list(store.doc["corrections"]), text: ([last.text] + (seen?.foods ?? [])).joined(separator: " ")))"])
         let cooking: Bool = turns.dropLast().last { !$0.me }.map { str($0.result?["kind"]) == "recipe" } ?? false
         let shape = format(photos: !pics.isEmpty, text: last.text, cooking: cooking)
         // a takeaway or places question isn't also sent to the careful model, which was charged even when the planner's
@@ -543,7 +550,9 @@ enum Assistant {
         // at most (server: supabase/functions/ai, "search"). It said it couldn't find KFC's guide, then guessed
         // (6 Dec) and a menu or app page whose dishes the planner didn't look up (no chain named, so nothing to look up):
         // the answer guessed KFC's from a screenshot and said to check their site, where it could have searched it
-        let lookUp: JSON = !simple && (wantsLookup(last.text) || seen?.menu == true) ? ["search": true, "country": Region.current.code] : [:]
+        // (6 Dec) what they mean, read by the router or the photo look, not a list of words (kept only when neither read it)
+        let wantsIt: Bool = read.map { $0["lookup"] as? Bool == true } ?? seen.map { $0.lookup } ?? wantsLookup(last.text)
+        let lookUp: JSON = !simple && (wantsIt || seen?.menu == true) ? ["search": true, "country": Region.current.code] : [:]
         let first = Task { () async throws -> JSON in
             if plateOnly, var a = await Gemini.askClaude("plates", schema: shape, parts: plateParts),
                str(a["kind"]) == "estimate", !CheatDays.list(dict(a["estimate"])["parts"]).isEmpty {
@@ -833,9 +842,10 @@ enum Assistant {
     /// plate: every photo is ready-to-eat served food, uneaten (not a pack, label, receipt, menu, screenshot or leftovers):
     /// the one kind the quick model sizes as well as the careful one (27 Nov, 30 Nutrition5k plates: 9 of 15 within 20% each,
     /// 14% typical error, at a twentieth of the price). Tested on 12 photos in the scratch plate-flag check: 12 right.
-    struct Spotted { let foods: [String]; let shop: String; var listing: [JSON] = []; var plate = false; var menu = false; var asking = "" }
+    struct Spotted { let foods: [String]; let shop: String; var listing: [JSON] = []; var plate = false; var menu = false; var asking = ""; var lookup = false }
 
-    private static let spotSchema: JSON = ["type": "object", "required": ["foods", "shop", "listing", "plate", "menu", "asking"], "properties": [
+    private static let spotSchema: JSON = ["type": "object", "required": ["foods", "shop", "listing", "plate", "menu", "asking", "lookup"], "properties": [
+        "lookup": ["type": "boolean", "description": "true when their message wants something found, checked or confirmed from a real source (the maker's or restaurant's own numbers, a website, the web), however they put it; else false"] as JSON,
         "asking": ["type": "string", "enum": ["numbers", "choose", "log", "other"], "description": "what their message wants, however they put it: numbers = what the food or dishes have in them (calories, protein, macros, of each or all); choose = help picking or planning what to have or order; log = putting what they had in the diary; other = anything else"] as JSON,
         "menu": ["type": "boolean", "description": "true when a photo is a menu, a menu board, or a page of a restaurant's or delivery app showing dishes to order, with or without energy shown"] as JSON,
         "plate": ["type": "boolean", "description": "true only when every photo shows ready-to-eat food served on a plate, in a bowl or on a table, whole and not eaten yet; false for a pack, label, bag, raw ingredients, a receipt, a menu or app page, a screenshot, or food that is part eaten or left over"] as JSON,
@@ -856,7 +866,7 @@ enum Assistant {
         let menu: Bool = j["menu"] as? Bool == true
         // (a menu page with no energy showing may list no foods the quick model calls food: still worth the lookup)
         guard !foods.isEmpty || !listing.isEmpty || (menu && !str(j["shop"]).isEmpty) else { return nil }
-        return Spotted(foods: Array(foods.prefix(8)), shop: str(j["shop"]), listing: Array(listing.prefix(12)), plate: j["plate"] as? Bool == true, menu: menu, asking: str(j["asking"]))
+        return Spotted(foods: Array(foods.prefix(8)), shop: str(j["shop"]), listing: Array(listing.prefix(12)), plate: j["plate"] as? Bool == true, menu: menu, asking: str(j["asking"]), lookup: j["lookup"] as? Bool == true)
     }
 
     /// An estimate's parts put straight before they're checked. "Their numbers" only when their message has a number in it,
