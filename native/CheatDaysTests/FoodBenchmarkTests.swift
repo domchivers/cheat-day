@@ -64,6 +64,18 @@ final class FoodBenchmarkTests: XCTestCase {
 
     func testAlcoholIsntFlagged() {
         XCTAssertTrue(Sanity.check(name: "Dry red wine", grams: 250, kcal: 210, p: 0, c: 7, f: 0).flags.isEmpty)
+        // (5 Dec) champagne was flagged "a lot more than its protein, carbs and fat make"
+        XCTAssertTrue(Sanity.check(name: "Champagne", grams: 300, kcal: 180, p: 0, c: 3, f: 0).flags.isEmpty)
+        XCTAssertTrue(Sanity.check(name: "Prosecco, 1 flute", grams: 150, kcal: 100, p: 0, c: 2, f: 0).flags.isEmpty)
+        XCTAssertTrue(Sanity.check(name: "Aperol spritz", grams: 250, kcal: 160, p: 0, c: 12, f: 0).flags.isEmpty)
+        XCTAssertFalse(Sanity.check(name: "Chocolate cake, uniced", grams: 115, kcal: 700, p: 9, c: 50, f: 23).flags.isEmpty, "food still checked")
+    }
+
+    func testAskingToFindSomethingMaySearch() {
+        XCTAssertTrue(Assistant.wantsLookup("Find the official source then?"))
+        XCTAssertTrue(Assistant.wantsLookup("can you look it up"))
+        XCTAssertFalse(Assistant.wantsLookup("2 eggs on toast"))
+        XCTAssertFalse(Assistant.wantsLookup("How's this?"))
     }
 
     func testAnOldMealWithoutMacrosStillHasProtein() {

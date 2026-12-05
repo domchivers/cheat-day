@@ -172,7 +172,7 @@ enum Sanity {
             let pp = p ?? 0, cc = c ?? 0, ff = f ?? 0, e = energy(p: pp, c: cc, f: ff)
             let n = name.lowercased()
             // alcohol has energy the macros don't show; fibre-heavy foods have carbs that give little
-            let alcohol = n.range(of: #"\b(wine|beer|spirits?|vodka|gin|rum|whisky|sake|mirin|cider|liqueur|cocktail)\b"#, options: .regularExpression) != nil
+            let alcohol = n.range(of: #"\b(wines?|beers?|lager|ale|stout|ipa|spirits?|vodka|gin|rum|whisky|whiskey|bourbon|scotch|tequila|mezcal|brandy|cognac|sake|soju|shochu|baijiu|mirin|ciders?|liqueur|cocktails?|champagne|prosecco|cava|sparkling|spritz|aperol|mimosa|bellini|sangria|martini|negroni|mojito|daiquiri|port|sherry|vermouth|mead|alcohol)\b"#, options: .regularExpression) != nil
             let fibre = n.range(of: #"\b(cocoa|cacao|bran|chia|flax|linseed|psyllium|fibre)\b"#, options: .regularExpression) != nil
             // (not from macros that weigh more than the food itself: they're wrong too, and the "fix" made it worse)
             let heavy = grams.map { pp + cc + ff > $0 * 1.05 } ?? false

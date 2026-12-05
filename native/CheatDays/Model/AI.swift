@@ -44,9 +44,9 @@ enum Gemini {
     /// One structured answer: an image and a prompt in, JSON matching the schema out. It carries on for a while if
     /// you leave the app meanwhile (iOS gives about half a minute), so the answer is there when you come back.
     /// With a job, Claude answers (the server picks its model for that job); if it can't, the free Gemini models do.
-    static func ask(schema: JSON, parts: [JSON], quick: Bool = true, tries: Int = 99, job: String? = nil) async throws -> JSON {
+    static func ask(schema: JSON, parts: [JSON], quick: Bool = true, tries: Int = 99, job: String? = nil, extra: JSON = [:]) async throws -> JSON {
         try await BackgroundWork.run("AI") {
-            if let job, var answer = await claude(job, schema: schema, parts: parts) { answer["via"] = "Claude"; return answer }
+            if let job, var answer = await claude(job, schema: schema, parts: parts, extra: extra) { answer["via"] = "Claude"; return answer }
             // over the daily allowance (AI_DAILY_CALLS on the server, 27 Nov): say so, rather than quietly sending it to the
             // free Gemini instead, which would make the limit no limit
             if job != nil, capped { throw Failure(message: "You've used today's AI. It's back in a few hours, and you can still scan, search or type.") }

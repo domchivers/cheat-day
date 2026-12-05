@@ -292,6 +292,10 @@ enum Assistant {
     - "weighed N g in total" with a photo is their kitchen scale: the food on it, without the plate. Share exactly N g between the parts on it (not a drink or a packet beside it) by how much of the plate each takes up, so their grams add up to N. Each part's range is about 10% either side. If a photo shows a kitchen scale's display with the food on it, read it the same way, and say in reply "I read N g off your scale" (taking off a plate or bowl if the scale wasn't zeroed with it on).
     - A follow-up can only narrow your range: new grams stay inside the range you gave before, unless they give a weight or count outside it, and then say "that's outside my earlier range, so I'm going with your number". A weight they give is final: never move it for a new look at the photo (a hand, the cup again); say you're sticking with their number. Asked to check again with nothing new, keep the same grams and explain the range rather than giving new ones.
     - How it eats changes the grams, never the calories per 100 g: light, fluffy, airy, whipped or mousse-like means less weight for the size you see (about 0.3 to 0.5 g per cm³, where most food is 0.8 to 1.0); dense, rich, fudgy or heavy means more (0.9 to 1.1). Use it in the very first estimate.
+    - A size they give in cm (a slice "10 × 5 × 8 cm"): work out the volume, decide whether it's a block or a wedge (a slice of a round cake is a wedge, about half the block), and how dense it is, and say both in the part's size and in reply in a few words ("taken as a block of light sponge, about 400 cm³ and 120 g: tell me if it was a wedge, or fudgy"), so they can put you right.
+    - Drinks with alcohol (wine, champagne, prosecco, beer, cider, spirits, cocktails): their calories are mostly from the alcohol, which isn't protein, carbs or fat, so kcal is well above 4 × protein + 4 × carbs + 9 × fat; never raise the carbs to make it add up. A dry wine or a brut champagne or prosecco has about 1 to 2 g of carbs a glass; beer about 3 g per 100 ml; only sweet ones (dessert wine, demi-sec, a cocktail with juice or syrup) have more. Say the glass size you took (a flute about 150 ml).
+    - Takeaway or restaurant food (a pizzeria slice, a pub burger) is named as takeaway, not frozen or packaged ("Pizza, margherita, takeaway"), so it's matched to the right entry.
+    - When you can search the web (only when they ask you to find or check something): look for the brand's or chain's own nutrition page first, and say in reply where each number came from. Call a number official only if it came from them; anything else (a calorie site, a database) say which, and that it may not match the current recipe.
     - Food in pieces (a box of bites, dumplings, nuggets, sushi, cookies): count the pieces in the photo, take how many they had (half the box of 20 is 10), size one piece, and give grams as the count times one piece, written in size as "10 × ~7.5 g". When they correct the count or a piece's size, change only that.
     - A size in a unit that can't be right for food ("pieces about 1.5 m"): work from the likely one (1.5 cm) and ask in reply "Did you mean 1.5 cm?", never take it silently.
     - For a recipe, never put calories or macros in reply (per portion, for the batch, or what a change adds or takes off): the card adds up the checked ingredients and shows them (a reply said "roughly 453 kcal" a portion over a card showing 551). Say what changed in words. A change to a recipe you just gave (take out, swap, add, less of something, the salad on its own) is kind=recipe again with every ingredient, never only a list in reply. Asked to take out or swap something by a name your recipe doesn't use (peanut oil when it has vegetable oil, spring onion when it has shallot), change the nearest match and say which you took it for; never stop to ask.
@@ -417,6 +421,13 @@ enum Assistant {
         return !parts.contains { (p: JSON) -> Bool in p["locked"] as? Bool == true }
     }
 
+    /// Asking for something to be found or checked online ("find the official source", "can you look it up?", "is
+    /// that from their website?"): the one kind of message the chat may search the web for.
+    static func wantsLookup(_ text: String) -> Bool {
+        text.lowercased().range(of: #"\b(find|look (it|them|that|this) up|look up|lookup|search|google|official|source|website|online|their site|nutrition (info|guide|page|panel))\b"#,
+                                options: .regularExpression) != nil
+    }
+
     /// The photos a typed message still goes with: the last ones sent, until the planner has answered something typed
     /// after them (the chat's moved on to a restaurant), or whenever the message mentions them.
     static func carriedPhotos(_ turns: [Turn]) -> [UIImage] {
@@ -467,7 +478,9 @@ enum Assistant {
         var seen: Spotted?
         if !last.images.isEmpty, let s = await spot(last.images, said: last.text) { seen = s; spotted?(s) }
         // a delivery-app page in the photo, and they're choosing ("this burger for dinner"): the takeaway planner, with its kJ
-        if let s = seen, !s.listing.isEmpty, let t = planned(await Takeaway.answer(turns, store: store, step: step, photo: s)) { return t }
+        // (5 Dec) a chain's menu or app page with no energy showing ("How much in each? KFC Melbourne"): the planner looks
+        // up the chain's own numbers. It went to the careful answer, which guessed (700 kcal for a 574 kcal combo)
+        if let s = seen, !s.listing.isEmpty || (s.menu && !s.shop.isEmpty), let t = planned(await Takeaway.answer(turns, store: store, step: step, photo: s)) { return t }
         // "No wings on DoorDash", with or without the page's kJ showing: the card planned again without them
         if !last.images.isEmpty, seen?.listing.isEmpty ?? true, Takeaway.correctedCard(turns) != nil {
             let page: Spotted = seen ?? Spotted(foods: [], shop: "")
@@ -522,18 +535,21 @@ enum Assistant {
             quickParts[i]["text"] = str(quickParts[i]["text"]).replacingOccurrences(of: "They now say: \"What's this?\"", with: "They now say: \"Log this meal\"")
         }
         let plateParts = quickParts
+        // (5 Dec) "find the official source", "can you look it up?": the careful answer may search the web, two searches
+        // at most (server: supabase/functions/ai, "search"). It said it couldn't find KFC's guide, then guessed
+        let lookUp: JSON = !simple && wantsLookup(last.text) ? ["search": true, "country": Region.current.code] : [:]
         let first = Task { () async throws -> JSON in
             if plateOnly, var a = await Gemini.askClaude("plates", schema: shape, parts: plateParts),
                str(a["kind"]) == "estimate", !CheatDays.list(dict(a["estimate"])["parts"]).isEmpty {
                 a["via"] = "Claude"
                 return a
             }
-            return try await Gemini.ask(schema: shape, parts: parts, quick: simple, job: simple ? "logs" : pics.isEmpty ? "chat" : "photos")
+            return try await Gemini.ask(schema: shape, parts: parts, quick: simple, job: simple ? "logs" : pics.isEmpty ? "chat" : "photos", extra: lookUp)
         }
         if let t = planned(await takeaway?.value) { first.cancel(); return t }
         var answer = try await first.value
         // "Tap Make these changes" with no changes to tap: the reply said edit but left the edit out. Asked once more.
-        if missingCard(answer) { answer = (try? await Gemini.ask(schema: shape, parts: parts, quick: simple, job: simple ? "logs" : pics.isEmpty ? "chat" : "photos")) ?? answer }
+        if missingCard(answer) { answer = (try? await Gemini.ask(schema: shape, parts: parts, quick: simple, job: simple ? "logs" : pics.isEmpty ? "chat" : "photos", extra: lookUp)) ?? answer }
         if missingCard(answer) { answer["kind"] = "answer"; answer["reply"] = withoutButtons(str(answer["reply"])) }
         // "Add to lunch": the buttons add to the meal they named, not the one the screen was opened for
         if let m = Meals.named(in: last.text) { answer["meal"] = m }
@@ -811,9 +827,10 @@ enum Assistant {
     /// plate: every photo is ready-to-eat served food, uneaten (not a pack, label, receipt, menu, screenshot or leftovers):
     /// the one kind the quick model sizes as well as the careful one (27 Nov, 30 Nutrition5k plates: 9 of 15 within 20% each,
     /// 14% typical error, at a twentieth of the price). Tested on 12 photos in the scratch plate-flag check: 12 right.
-    struct Spotted { let foods: [String]; let shop: String; var listing: [JSON] = []; var plate = false }
+    struct Spotted { let foods: [String]; let shop: String; var listing: [JSON] = []; var plate = false; var menu = false }
 
-    private static let spotSchema: JSON = ["type": "object", "required": ["foods", "shop", "listing", "plate"], "properties": [
+    private static let spotSchema: JSON = ["type": "object", "required": ["foods", "shop", "listing", "plate", "menu"], "properties": [
+        "menu": ["type": "boolean", "description": "true when a photo is a menu, a menu board, or a page of a restaurant's or delivery app showing dishes to order, with or without energy shown"] as JSON,
         "plate": ["type": "boolean", "description": "true only when every photo shows ready-to-eat food served on a plate, in a bowl or on a table, whole and not eaten yet; false for a pack, label, bag, raw ingredients, a receipt, a menu or app page, a screenshot, or food that is part eaten or left over"] as JSON,
         "foods": ["type": "array", "items": ["type": "string"], "description": "each food or drink you can see, by its everyday name (\"croissant\", \"kabana\", \"cream cake\")"] as JSON,
         "shop": ["type": "string", "description": "the shop, café or bakery if they said it or a logo or bag shows it; else empty"] as JSON,
@@ -829,7 +846,10 @@ enum Assistant {
         guard let j = try? await Gemini.ask(schema: spotSchema, parts: parts, quick: true, job: "quick") else { return nil }
         let foods = (j["foods"] as? [Any] ?? []).map { str($0) }.filter { !$0.isEmpty }
         let listing = CheatDays.list(j["listing"]).filter { (num($0["kj"]) ?? 0) > 0 && !str($0["name"]).isEmpty }
-        return foods.isEmpty && listing.isEmpty ? nil : Spotted(foods: Array(foods.prefix(8)), shop: str(j["shop"]), listing: Array(listing.prefix(12)), plate: j["plate"] as? Bool == true)
+        let menu: Bool = j["menu"] as? Bool == true
+        // (a menu page with no energy showing may list no foods the quick model calls food: still worth the lookup)
+        guard !foods.isEmpty || !listing.isEmpty || (menu && !str(j["shop"]).isEmpty) else { return nil }
+        return Spotted(foods: Array(foods.prefix(8)), shop: str(j["shop"]), listing: Array(listing.prefix(12)), plate: j["plate"] as? Bool == true, menu: menu)
     }
 
     /// An estimate's parts put straight before they're checked. "Their numbers" only when their message has a number in it,

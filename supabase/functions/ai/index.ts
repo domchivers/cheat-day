@@ -53,7 +53,7 @@ async function askClaude(req: Request, user: { id: string; email?: string }, job
   if (!key) return json({ error: "ANTHROPIC_API_KEY secret not set" }, 503);
   let model = chosenModel(job);
   if (!model) return json({ error: "Unknown job" }, 400);
-  const { parts, schema, maxTokens, country } = await req.json();
+  const { parts, schema, maxTokens, country, search } = await req.json();
   if (!Array.isArray(parts) || !parts.length || parts.length > 6) return json({ error: "Bad request" }, 400);
 
   // nobody can run up the bill: a limit per person per day, counted in the service-only table
@@ -108,6 +108,11 @@ async function askClaude(req: Request, user: { id: string; email?: string }, job
       ...(job === "menu" ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3,
         user_location: { type: "approximate", country: ["AU", "GB", "US"].includes(country) ? country : "AU" } },
         { type: "web_fetch_20250910", name: "web_fetch", max_uses: 3 }] } : {}),
+      // (5 Dec) the chat, when they ask it to find or check something ("find the official source"): two searches and two
+      // pages at most, about a cent a search. The app sends search only for those messages
+      ...((job === "chat" || job === "photos") && search === true ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 2,
+        user_location: { type: "approximate", country: ["AU", "GB", "US"].includes(country) ? country : "AU" } },
+        { type: "web_fetch_20250910", name: "web_fetch", max_uses: 2 }] } : {}),
     } as any);
     const [pIn, pOut, pRead] = PRICES[model], input = r.usage.input_tokens, output = r.usage.output_tokens;
     const searches = (r.usage as any).server_tool_use?.web_search_requests ?? 0;
