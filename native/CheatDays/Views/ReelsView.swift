@@ -43,6 +43,9 @@ struct ReelsView: View {
     @State private var deleting: PostBox?
     /// where the reel is as a card on the way back out (kept in its own object, so the finger moves only the card)
     @State private var card = CardSlide()
+    // true while a finger's on the swipe back; the system puts it back to false when it lets go or when the scrolling
+    // takes the touch over, where onEnded never comes (6 Dec: the reel was left stuck part way off)
+    @GestureState private var swiping = false
     /// how far two fingers have it zoomed (the same: only the video showing redraws as they move)
     @State private var zoom = Zoom()
     struct SongShown: Identifiable { let song: Song; let key: String; var id: String { key } }
@@ -103,8 +106,8 @@ struct ReelsView: View {
         .background(Color.black.ignoresSafeArea())
         // A swipe to the right goes back, as the X does: the video follows the finger, and past a third of a hand's
         // width (or flicked) it's left. Not from the line along the bottom, where a finger moves through the video.
-        // The whole reel goes as one card, as Instagram's does: it shrinks a little, rounds its corners and follows
-        // the finger both ways, with what it was opened from behind it; the video and everything on it stay put inside.
+        // The whole reel goes as one card, straight across with the finger (6 Dec: no shrinking or rounding), with what
+        // it was opened from behind it; the video and everything on it stay put inside.
         // A mask laid out on the whole screen, not clipShape: that clipped to the space inside the status bar and home
         // bar, so the reel stopped short of both and, the cover being see-through for this, the Profile's tab bar
         // showed under the comment bar (1.4.87, the owner's screenshot 29 Nov)
@@ -120,6 +123,7 @@ struct ReelsView: View {
         // the video those 24 at once, and wanted 90 to go. It takes the finger after 12 now, moves on from where it
         // was taken with no jump, and goes at 70, or a flick.)
         .simultaneousGesture(DragGesture(minimumDistance: 12)
+            .updating($swiping) { _, now, _ in now = true }
             .onChanged { v in
                 if card.from == nil {
                     guard holding == nil, !fast, !zoom.active, v.startLocation.y < UIScreen.main.bounds.height - 150,
@@ -131,18 +135,14 @@ struct ReelsView: View {
                     holdWait?.cancel()
                 }
                 card.x = max(0, v.translation.width - (card.from ?? 0))
-                card.y = (v.translation.height - card.top) * 0.5
             }
             .onEnded { v in
                 guard card.from != nil else { return }
                 let flung: Bool = v.predictedEndTranslation.width - v.translation.width > 120
-                card.from = nil
-                if card.x > 70 || (card.x > 16 && flung) { leave() }
-                else {
-                    withAnimation(.snappy(duration: 0.25)) { card.x = 0; card.y = 0 }
-                    card.taken = false
-                }
+                letGo(flung: flung)
             })
+        // the touch taken over before it ended: decided from where the reel is
+        .onChange(of: swiping) { _, now in if !now, card.from != nil { letGo(flung: false) } }
         // nothing behind the video but the screen it was opened from, which shows as the video slides away
         .presentationBackground(.clear)
         .preferredColorScheme(.dark)
@@ -196,6 +196,16 @@ struct ReelsView: View {
     /// Back out: the video slides off to the right, showing where it was opened from, and only then is the screen
     /// put away (with nothing left on it to see going). Left to the system it dropped off the bottom, and its last
     /// strip hung there for a moment over the tab bar.
+    /// The finger off the swipe back: gone past 70 points (or flicked), else back where it was.
+    private func letGo(flung: Bool) {
+        card.from = nil
+        if card.x > 70 || (card.x > 16 && flung) { leave() }
+        else {
+            withAnimation(.snappy(duration: 0.25)) { card.x = 0; card.y = 0 }
+            card.taken = false
+        }
+    }
+
     private func leave() {
         paused = true
         card.taken = true
@@ -719,14 +729,13 @@ private struct CardMask: View {
     @ObservationIgnored var top: CGFloat = 0 // and how far up or down, so the card follows from there with no jump
 }
 
-/// The card: rounded once it's moving, shrinking up to 12% as it goes right, drifting up or down with half the finger's.
+/// The card: slides straight across with the finger, the size it is, square cornered (6 Dec, the owner: "no need to
+/// make it small as it swipes off. Just swipes off to the side"; it shrank, rounded and drifted up and down before).
 private struct CardMotion: ViewModifier {
     let card: CardSlide
     func body(content: Content) -> some View {
-        let moving = card.taken || card.x > 0
-        return content
-            .mask { CardMask(radius: moving ? 28 : 0) }
-            .scaleEffect(1 - min(0.12, card.x / max(1, UIScreen.main.bounds.width) * 0.3))
+        content
+            .mask { CardMask(radius: 0) }
             .offset(x: card.x, y: card.y)
     }
 }
