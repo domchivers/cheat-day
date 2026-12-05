@@ -510,6 +510,19 @@ struct ScrollSettled: ViewModifier {
     }
 }
 
+/// How far down the feed is, from the scroll view itself: 0 at the top whatever the room left there, below 0 pulled
+/// down for a refresh. iOS 18 and up; FeedView measures its list on 17.
+struct ScrollTracked: ViewModifier {
+    let scrolled: (CGFloat) -> Void
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) { g in g.contentOffset.y + g.contentInsets.top } action: { _, y in scrolled(y) }
+        } else {
+            content
+        }
+    }
+}
+
 /// The feed, as social apps do it now: friends' days as rings along the top, posts edge to edge with the numbers on
 /// the photo, one heart (double-tap the photo; hold the heart for the rest), comments in their own sheet, and moments
 /// (a streak, a badge, a rank up) that friends can cheer.
@@ -572,9 +585,14 @@ struct FeedView: View {
             .padding(.bottom, 120)
             // how far down it's scrolled, for a header that goes with it (on the list itself: a lazy row at the top
             // stops reporting once it's scrolled out of the way)
-            .onGeometryChange(for: CGFloat.self) { g in g.frame(in: .scrollView).minY } action: { y in scrolled(topInset - y) }
+            // iOS 17 only: on 18 the scroll view says it itself (ScrollTracked), as the list's own top moved about as
+            // lazy rows took their real heights and left the header half gone with the feed at the top (5 Dec)
+            .onGeometryChange(for: CGFloat.self) { g in g.frame(in: .scrollView).minY } action: { y in
+                if #unavailable(iOS 18.0) { scrolled(topInset - y) }
+            }
         }
         .contentMargins(.top, topInset, for: .scrollContent)
+        .modifier(ScrollTracked(scrolled: scrolled))
         .modifier(ScrollSettled(settled: settled))
         .scrollDisabled(zoomed != nil)   // the list keeps still while a picture's being pinched
         // the made-up feed's scroll view named on itself, for the scrolling test (21 Nov: named only from outside, on

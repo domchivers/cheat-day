@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// How far Friends' header has gone up over the feed (5 Dec, option A of design/friends-header-scroll-mockup.html).
-/// It moves with the finger: scrolling down takes it up out of sight, scrolling up brings it straight back, and at
-/// the top of the feed it's always all there.
+/// It moves with the finger: scrolling down takes it up out of sight, scrolling up brings it straight back, and near
+/// the top it's locked to the stories, never further gone than the feed has moved (5 Dec: it was left half gone
+/// with the feed at the top).
 @Observable @MainActor
 final class HeaderSlide {
     var hide: CGFloat = 0
@@ -15,15 +16,15 @@ final class HeaderSlide {
         lastY = y
         guard height > 0 else { return }
         if y <= 0 { if hide != 0 { hide = 0 }; return }
-        var h: CGFloat = min(height, max(0, hide + d))
-        if y < height { h = min(h, y) }   // near the top there's no room for it to be gone
+        let h: CGFloat = min(height, max(0, hide + d), y)   // near the top it goes no further than the feed has
         if abs(h - hide) > 0.01 { hide = h }
     }
 
-    /// Left part way when the scrolling stopped: all the way gone if it was mostly gone, else all the way back.
+    /// Left part way when the scrolling stopped: all the way gone if it was mostly gone, else all the way back. Near
+    /// the top it stays where it is, with the stories.
     func settle() {
-        guard hide > 0, hide < height else { return }
-        let gone: Bool = hide > height / 2 && lastY >= height
+        guard hide > 0, hide < height, lastY >= height else { return }
+        let gone: Bool = hide > height / 2
         withAnimation(.snappy(duration: 0.25)) { hide = gone ? height : 0 }
     }
 
@@ -38,7 +39,9 @@ private struct Sliding<C: View>: View {
     init(slide: HeaderSlide, @ViewBuilder content: () -> C) { self.slide = slide; self.content = content() }
     var body: some View {
         content
-            .background(Theme.bg)
+            // its background goes on up behind the clock and slides away with it, so the feed shows under the clock
+            // once it's gone, as on Instagram (5 Dec)
+            .background(Theme.bg.ignoresSafeArea(edges: .top))
             .onGeometryChange(for: CGFloat.self) { g in g.size.height } action: { h in if abs(h - slide.height) > 0.5 { slide.height = h } }
             .offset(y: -slide.hide)
     }
@@ -66,8 +69,6 @@ struct FriendsView: View {
                     FeedView(showPerson: { id in open.insert(id); withAnimation { nav.friendsSeg = 0 } },
                              topInset: slide.height, scrolled: { y in slide.follow(y) }, settled: { slide.settle() })
                         .overlay(alignment: .top) { Sliding(slide: slide) { header } }
-                        // the strip under the clock stays solid, so the header goes up behind it, not over the time
-                        .overlay(alignment: .top) { Color.clear.frame(height: 0).background(Theme.bg.ignoresSafeArea(edges: .top)) }
                 } else {
                     header
                     if nav.friendsSeg == 0 { people } else { ExploreView() }
