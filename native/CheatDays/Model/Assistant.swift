@@ -270,7 +270,7 @@ enum Assistant {
     - "How much X can I have" (for some calories, or what's left): an estimate of that amount, so they can add it with one tap.
     Hard rules:
     - The kind you pick must come with its filled object (kind=edit with edit.actions, kind=estimate with estimate, and so on): the app shows the buttons from it. Never mention a button the object doesn't make.
-    - If they give numbers themselves (calories, grams, protein), use exactly those numbers.
+    - If they give numbers themselves (calories, grams, protein), use exactly those numbers and set numbers_from to them. Totals they give for a whole meal ("KFC pack and a mousse, 1,050 kcal, 43 g protein, 95 g carbs, 56 g fat") that you split into parts: every part numbers_from them, and the parts' calories, protein, carbs and fat add up exactly to their totals. A diet, zero or no-sugar drink in it stays near nothing (under 10 kcal, about 0 g carbs) and its name says diet or no sugar.
     - A change to an estimate you just gave ("didn't use the dips", "less rice", "no dressing", "having half of each"): start from your parts and grams in Recent conversation, take out or change only what they said, and keep every other part exactly as it was (same name and grams), so the total moves only by what changed. Half of it is every part at half its grams, toppings too, never a fresh estimate. Naming the brand or kind of one part ("Ice cream Kenny's", "it was Lurpak") renames just that part, with the same grams.
     - When the photo could be two things that would change the calories a lot (a biscuit base or the cake's own baked crust, fried or grilled, cream or yoghurt, a full-sugar or diet drink) and they haven't said, work it out as the likelier one, say which you took it for, and end the reply with one short question asking which it was. Only for a real difference, never for small things. In reply say what came off and how much ("took off the soy and the miso dressing, about 45 kcal"). Never size the plate again.
     - Food they cooked in a batch and weighed raw and then cooked ("918 g chicken breast, boiled, now 553 g"), in this chat or another: work per 100 g cooked from the raw batch's totals divided by the cooked weight (918 g raw at 22.5 g protein per 100 g is 206.6 g protein; over 553 g cooked that's 37.4 g per 100 g cooked), and use that for any amount of it, set numbers_from to them, and say it's from that batch. Never put raw per-100 g numbers on cooked food. If they gave the raw weight and the cooked one is still to come ("220 g chicken thigh, boiling it, will tell you the weight after"): kind=answer, never an estimate and nothing to add yet. Say you've noted the raw weight and what the whole lot comes to from the raw numbers; that if they're having all of it that's the number whatever it weighs cooked, and they can just say so; and that for part of it you need the cooked weight and how much they're having. Never ask them to wait and offer something to add in the same reply. When the cooked weight then comes, the whole cooked lot is still the raw lot's totals (220 g raw thigh at 104 kcal per 100 g is 229 kcal, whether it weighs 158 g or 170 g cooked): all of it is those totals, part of it is that share by cooked weight, with grams the cooked weight they're having. Never the cooked food table's numbers on a batch whose raw weight they gave.
@@ -856,6 +856,17 @@ enum Assistant {
     /// and "a label" only when there's a photo or they mention one: the #1000 Bread plate came back as "your numbers" with
     /// no numbers given, so nothing was checked. And the shop's name off each part ("#1000 Bread kabana croissant"
     /// was judged as bread).
+    /// The calories in their message, kJ turned into kcal ("1,050 kcal", "4400 kJ").
+    static func statedKcal(_ s: String) -> [Double] {
+        guard let re = try? NSRegularExpression(pattern: #"(\d[\d,]*(?:\.\d+)?)\s*(k?cals?|calories|kj|kilojoules)\b"#, options: [.caseInsensitive]) else { return [] }
+        let ns = s as NSString
+        return re.matches(in: s, range: NSRange(location: 0, length: ns.length)).compactMap { m -> Double? in
+            guard let v = Double(ns.substring(with: m.range(at: 1)).replacingOccurrences(of: ",", with: "")) else { return nil }
+            let unit: String = ns.substring(with: m.range(at: 2)).lowercased()
+            return unit.hasPrefix("k") && unit.contains("j") ? v / 4.184 : v
+        }
+    }
+
     static func tidied(_ e: JSON, said: String, photos: Bool) -> JSON {
         let shop = str(e["shop"]).trimmingCharacters(in: .whitespaces)
         // "#1000 Bread" isn't a number they gave
@@ -871,11 +882,18 @@ enum Assistant {
         let gaveNumbers = figures || batch
             || words.range(of: #"\b(same|again|yesterday|last|before|earlier|usual|another|that|those|leftover|leftovers|spoke|talked|mentioned|above|both|together)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
         let label = photos || said.lowercased().contains("label")
+        // Totals they gave for the whole lot, that the parts add up to, are theirs on every part, whatever the AI marked:
+        // the owner's KFC pack (1,050 kcal they gave, split four ways) came back as estimates, and the food tables then
+        // made the burger a generic takeaway one and their Sunkist No Sugar a full-sugar cola, 184 kcal (5 Dec)
+        let stated: [Double] = statedKcal(words)
+        let partsKcal: Double = CheatDays.list(e["parts"]).reduce(0) { $0 + (num($1["kcal"]) ?? 0) }
+        let splitTheirs: Bool = partsKcal > 0 && stated.contains { abs($0 - partsKcal) <= max(15, $0 * 0.02) }
         let shopPattern = NSRegularExpression.escapedPattern(for: shop) + #"(['’]s)?"#
         var out = e
         out["parts"] = CheatDays.list(e["parts"]).map { p -> JSON in
             var x = p
             if str(p["numbers_from"]) == "them" && !gaveNumbers || str(p["numbers_from"]) == "label" && !label { x["numbers_from"] = "estimate" }
+            if splitTheirs && str(x["numbers_from"]) != "label" { x["numbers_from"] = "them" }
             let keys = habit(said, part: str(p["name"]))
             if !keys.isEmpty { x["usual_keys"] = keys }
             if !shop.isEmpty {
@@ -1340,6 +1358,7 @@ enum Assistant {
         guard on("sameFood") else { return true }
         // asked for lean, an entry that isn't ("non-fat" Greek yoghurt took the ~10% fat one): see FoodReference.fatClash
         if FoodReference.fatClash(said, entry) { return false }
+        if sugarClash(said, entry) { return false }
         if otherNoodle(said, entry) { return false }
         let ignore = describing.union(["raw", "cooked", "fried", "boiled", "baked", "grilled", "steamed", "roasted", "fresh", "with", "for", "and",
                                        "or", "in", "on", "the", "of", "style", "type", "mixed", "chunk", "cube", "strip", "rasher", "wedge", "flesh"])
@@ -1360,6 +1379,19 @@ enum Assistant {
         let theirs = lead(entry), mine = lead(said)
         if theirs.isEmpty || mine.isEmpty { return true }
         return theirs.isSubset(of: saidAll) || mine.isSubset(of: entryAll)
+    }
+
+    /// Diet and sugared aren't the same food: "Soft drink, diet lemon" (their Sunkist No Sugar) was counted as "Soft
+    /// drink, cola flavour", 184 kcal and 46 g carbs for a can that's near nothing (5 Dec). The tables say diet ("intense
+    /// sweetened or diet", "no added sugars and with sweetener(s)"), so one side saying it and the other not is a clash.
+    static func sugarClash(_ said: String, _ entry: String) -> Bool {
+        func free(_ s: String) -> Bool {
+            let t = s.lowercased()
+            if t.range(of: #"\bwith sugars?\b|\bsugar added\b"#, options: .regularExpression) != nil { return false }
+            return t.range(of: #"\b(diet|zero|no sugars?|no added sugars?|sugar[- ]?free|sugarless|intense(ly)? sweetened|artificial(ly)? sweeten(ed|er|ers)|with sweeteners?|sweeteners?\b|pepsi max|coke zero|low joule)"#,
+                           options: .regularExpression) != nil
+        }
+        return free(said) != free(entry)
     }
 
     /// Noodles are many foods: an entry naming its kind (soba, udon, rice, egg…) isn't noodles the part doesn't name as
