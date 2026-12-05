@@ -421,6 +421,15 @@ enum Assistant {
         return !parts.contains { (p: JSON) -> Bool in p["locked"] as? Bool == true }
     }
 
+    /// Asking what the dishes on a menu are ("how much calories protein in each??", "macros for these?"), not which to
+    /// have ("which is best for 800 kcal?", "what should I get for dinner?").
+    static func asksNumbers(_ text: String) -> Bool {
+        let t = text.lowercased()
+        let numbers = t.range(of: #"\b(each|every one|all of (them|these)|how (much|many)|calories|cals?|kcal|kj|protein|macros?|nutrition)\b"#, options: .regularExpression) != nil
+        let choosing = t.range(of: #"\b(which|should|best|better|pick|choose|recommend|suggest|for (dinner|lunch|tea|breakfast|tonight)|under|fit|want|get me)\b"#, options: .regularExpression) != nil
+        return numbers && !choosing
+    }
+
     /// Asking for something to be found or checked online ("find the official source", "can you look it up?", "is
     /// that from their website?"): the one kind of message the chat may search the web for.
     static func wantsLookup(_ text: String) -> Bool {
@@ -480,7 +489,10 @@ enum Assistant {
         // a delivery-app page in the photo, and they're choosing ("this burger for dinner"): the takeaway planner, with its kJ
         // (5 Dec) a chain's menu or app page with no energy showing ("How much in each? KFC Melbourne"): the planner looks
         // up the chain's own numbers. It went to the careful answer, which guessed (700 kcal for a 574 kcal combo)
-        if let s = seen, !s.listing.isEmpty || (s.menu && !s.shop.isEmpty), let t = planned(await Takeaway.answer(turns, store: store, step: step, photo: s)) { return t }
+        // (6 Dec) but "how much calories protein in each??" over KFC's app page is asking the numbers, not choosing an
+        // order: the planner made combos, or nothing, and the answer guessed. That goes to the careful answer, which
+        // searches the chain's own nutrition page for each dish (lookUp, below)
+        if let s = seen, !s.listing.isEmpty || (s.menu && !s.shop.isEmpty && !asksNumbers(last.text)), let t = planned(await Takeaway.answer(turns, store: store, step: step, photo: s)) { return t }
         // "No wings on DoorDash", with or without the page's kJ showing: the card planned again without them
         if !last.images.isEmpty, seen?.listing.isEmpty ?? true, Takeaway.correctedCard(turns) != nil {
             let page: Spotted = seen ?? Spotted(foods: [], shop: "")
