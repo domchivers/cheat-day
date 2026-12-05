@@ -421,15 +421,6 @@ enum Assistant {
         return !parts.contains { (p: JSON) -> Bool in p["locked"] as? Bool == true }
     }
 
-    /// Asking what the dishes on a menu are ("how much calories protein in each??", "macros for these?"), not which to
-    /// have ("which is best for 800 kcal?", "what should I get for dinner?").
-    static func asksNumbers(_ text: String) -> Bool {
-        let t = text.lowercased()
-        let numbers = t.range(of: #"\b(each|every one|all of (them|these)|how (much|many)|calories|cals?|kcal|kj|protein|macros?|nutrition)\b"#, options: .regularExpression) != nil
-        let choosing = t.range(of: #"\b(which|should|best|better|pick|choose|recommend|suggest|for (dinner|lunch|tea|breakfast|tonight)|under|fit|want|get me)\b"#, options: .regularExpression) != nil
-        return numbers && !choosing
-    }
-
     /// Asking for something to be found or checked online ("find the official source", "can you look it up?", "is
     /// that from their website?"): the one kind of message the chat may search the web for.
     static func wantsLookup(_ text: String) -> Bool {
@@ -491,8 +482,9 @@ enum Assistant {
         // up the chain's own numbers. It went to the careful answer, which guessed (700 kcal for a 574 kcal combo)
         // (6 Dec) but "how much calories protein in each??" over KFC's app page is asking the numbers, not choosing an
         // order: the planner made combos, or nothing, and the answer guessed. That goes to the careful answer, which
-        // searches the chain's own nutrition page for each dish (lookUp, below)
-        if let s = seen, !s.listing.isEmpty || (s.menu && !s.shop.isEmpty && !asksNumbers(last.text)), let t = planned(await Takeaway.answer(turns, store: store, step: step, photo: s)) { return t }
+        // searches the chain's own nutrition page for each dish (lookUp, below). The quick look at the photo says which
+        // they're asking, however it's put: no list of words (the owner: "people ask them in all different ways")
+        if let s = seen, !s.listing.isEmpty || (s.menu && !s.shop.isEmpty && s.asking != "numbers"), let t = planned(await Takeaway.answer(turns, store: store, step: step, photo: s)) { return t }
         // "No wings on DoorDash", with or without the page's kJ showing: the card planned again without them
         if !last.images.isEmpty, seen?.listing.isEmpty ?? true, Takeaway.correctedCard(turns) != nil {
             let page: Spotted = seen ?? Spotted(foods: [], shop: "")
@@ -841,9 +833,10 @@ enum Assistant {
     /// plate: every photo is ready-to-eat served food, uneaten (not a pack, label, receipt, menu, screenshot or leftovers):
     /// the one kind the quick model sizes as well as the careful one (27 Nov, 30 Nutrition5k plates: 9 of 15 within 20% each,
     /// 14% typical error, at a twentieth of the price). Tested on 12 photos in the scratch plate-flag check: 12 right.
-    struct Spotted { let foods: [String]; let shop: String; var listing: [JSON] = []; var plate = false; var menu = false }
+    struct Spotted { let foods: [String]; let shop: String; var listing: [JSON] = []; var plate = false; var menu = false; var asking = "" }
 
-    private static let spotSchema: JSON = ["type": "object", "required": ["foods", "shop", "listing", "plate", "menu"], "properties": [
+    private static let spotSchema: JSON = ["type": "object", "required": ["foods", "shop", "listing", "plate", "menu", "asking"], "properties": [
+        "asking": ["type": "string", "enum": ["numbers", "choose", "log", "other"], "description": "what their message wants, however they put it: numbers = what the food or dishes have in them (calories, protein, macros, of each or all); choose = help picking or planning what to have or order; log = putting what they had in the diary; other = anything else"] as JSON,
         "menu": ["type": "boolean", "description": "true when a photo is a menu, a menu board, or a page of a restaurant's or delivery app showing dishes to order, with or without energy shown"] as JSON,
         "plate": ["type": "boolean", "description": "true only when every photo shows ready-to-eat food served on a plate, in a bowl or on a table, whole and not eaten yet; false for a pack, label, bag, raw ingredients, a receipt, a menu or app page, a screenshot, or food that is part eaten or left over"] as JSON,
         "foods": ["type": "array", "items": ["type": "string"], "description": "each food or drink you can see, by its everyday name (\"croissant\", \"kabana\", \"cream cake\")"] as JSON,
@@ -856,14 +849,14 @@ enum Assistant {
     @MainActor
     static func spot(_ images: [UIImage], said: String) async -> Spotted? {
         var parts: [JSON] = images.prefix(4).compactMap { Gemini.imagePart($0) }
-        parts.append(["text": "Someone logging food in a diary sent these photos and said: \"\(said)\". List the foods and drinks you can see, and the shop if they named one or a logo shows. If a photo is a menu or a delivery-app page, list its dishes with the energy shown for each."])
+        parts.append(["text": "Someone logging food in a diary sent these photos and said: \"\(said)\". List the foods and drinks you can see, and the shop if they named one or a logo shows. If a photo is a menu or a delivery-app page, list its dishes with the energy shown for each. Say what their message is asking for."])
         guard let j = try? await Gemini.ask(schema: spotSchema, parts: parts, quick: true, job: "quick") else { return nil }
         let foods = (j["foods"] as? [Any] ?? []).map { str($0) }.filter { !$0.isEmpty }
         let listing = CheatDays.list(j["listing"]).filter { (num($0["kj"]) ?? 0) > 0 && !str($0["name"]).isEmpty }
         let menu: Bool = j["menu"] as? Bool == true
         // (a menu page with no energy showing may list no foods the quick model calls food: still worth the lookup)
         guard !foods.isEmpty || !listing.isEmpty || (menu && !str(j["shop"]).isEmpty) else { return nil }
-        return Spotted(foods: Array(foods.prefix(8)), shop: str(j["shop"]), listing: Array(listing.prefix(12)), plate: j["plate"] as? Bool == true, menu: menu)
+        return Spotted(foods: Array(foods.prefix(8)), shop: str(j["shop"]), listing: Array(listing.prefix(12)), plate: j["plate"] as? Bool == true, menu: menu, asking: str(j["asking"]))
     }
 
     /// An estimate's parts put straight before they're checked. "Their numbers" only when their message has a number in it,
