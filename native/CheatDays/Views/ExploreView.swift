@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Explore, the public feed: public profiles' posts as a grid (some tiles tall, like Instagram's), most liked and
+/// Explore, the public feed: public profiles' posts as a grid of 3:4 tiles (a profile's size, like Instagram's), most liked and
 /// newest first, with a search for people and foods. Tap one to scroll the posts from there.
 /// Private profiles never show here, and nobody's day, week, food log or weight does.
 struct ExploreView: View {
@@ -32,9 +32,7 @@ struct ExploreView: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let side = (geo.size.width - 4) / 3
-            ScrollView {
+        ScrollView {
                 VStack(spacing: 0) {
                     // its own search box: Friends has no navigation bar to hang one from
                     HStack(spacing: 8) {
@@ -77,12 +75,11 @@ struct ExploreView: View {
                         Text(follows.explore.isEmpty ? "Nothing on Explore yet. Posts from public profiles show here." : "Nothing matches that.")
                             .font(.subheadline).foregroundStyle(.secondary).padding(.top, 40).padding(.horizontal, 30).multilineTextAlignment(.center)
                     }
-                    mosaic(side)
+                    postGrid
                 }
                 .padding(.bottom, 110)
             }
             .refreshable { if fresh { await follows.loadNewest() } else { await follows.loadExplore() } }
-        }
         .task(id: q) {
             try? await Task.sleep(for: .milliseconds(300))
             if !Task.isCancelled { people = q.count >= 2 ? await follows.search(q) : [] }
@@ -92,7 +89,7 @@ struct ExploreView: View {
         .navigationDestination(item: $tagOpen) { t in HashtagView(tag: t) }
         // the grey tiles only the first time it's fetched: with nothing on Explore, every pull to refresh flashed them
         // over the page for a moment
-        .overlay(alignment: .top) { if follows.exploring && !follows.explored && follows.explore.isEmpty { Skeleton.grid(12).padding(.top, 64).allowsHitTesting(false) } }
+        .overlay(alignment: .top) { if follows.exploring && !follows.explored && follows.explore.isEmpty { Skeleton.grid(12, aspect: PostGrid.aspect).padding(.top, 64).allowsHitTesting(false) } }
         .navigationDestination(item: $opened) { i in
             let list = shown
             FeedView(only: Array(list[min(i, max(0, list.count - 1))...])).navigationTitle("Explore").navigationBarTitleDisplayMode(.inline)
@@ -117,42 +114,29 @@ struct ExploreView: View {
         .scrollIndicators(.hidden)
     }
 
-    /// Groups of five: one tall tile and four small, the tall one switching sides each time.
-    private func mosaic(_ side: CGFloat) -> some View {
+    /// Three across, all one size: a profile's 3:4 tiles. The tall tiles went (5 Dec), as they have on Instagram.
+    private var postGrid: some View {
         let posts = shown
-        let groups = stride(from: 0, to: posts.count, by: 5).map { Array(posts.indices[$0..<min($0 + 5, posts.count)]) }
-        return LazyVStack(spacing: 2) {
-            ForEach(groups.indices, id: \.self) { g in
-                let idx = groups[g], tallLeft = g % 2 == 0
-                HStack(spacing: 2) {
-                    if tallLeft { tile(posts, idx[0], w: side, h: side * 2 + 2) }
-                    VStack(spacing: 2) {
-                        HStack(spacing: 2) { small(posts, idx, 1, side); small(posts, idx, 2, side) }
-                        HStack(spacing: 2) { small(posts, idx, 3, side); small(posts, idx, 4, side) }
-                    }
-                    if !tallLeft { tile(posts, idx[0], w: side, h: side * 2 + 2) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
+            ForEach(posts.indices, id: \.self) { i in tile(posts, i) }
         }
     }
 
-    @ViewBuilder private func small(_ posts: [JSON], _ idx: [Int], _ k: Int, _ side: CGFloat) -> some View {
-        if k < idx.count { tile(posts, idx[k], w: side, h: side) } else { Color.clear.frame(width: side, height: side) }
-    }
-
-    private func tile(_ posts: [JSON], _ i: Int, w: CGFloat, h: CGFloat) -> some View {
+    private func tile(_ posts: [JSON], _ i: Int) -> some View {
         let p = posts[i], kind = str(p["kind"]), photo = str(p["photo"])
         let pr = num(dict(p["macros"])["p"])
         return Button { opened = i } label: {
-            ZStack {
+            Color.clear.aspectRatio(PostGrid.aspect, contentMode: .fit)
+            .overlay {
                 if Feed.hasPhoto(p) { FeedPhoto(src: photo, fill: true) }
                 else {
-                    LinearGradient(colors: [Theme.hero, Theme.accent.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    FoodDot(name: kind == "workout" ? "Workout" : str(p["name"]), size: h > w ? 70 : 48)
+                    ZStack {
+                        LinearGradient(colors: [Theme.hero, Theme.accent.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        FoodDot(name: kind == "workout" ? "Workout" : str(p["name"]), size: 52)
+                    }
                 }
             }
-            .frame(width: w, height: h).clipped()
+            .clipped()
             .overlay(alignment: .bottomLeading) {
                 Group {
                     if kind == "workout" { Text("\(Int(num(dict(p["extra"])["minutes"]) ?? 0)) min") }

@@ -542,15 +542,21 @@ struct Shimmer: ViewModifier {
 }
 extension View { func shimmering() -> some View { modifier(Shimmer()) } }
 
+/// Posts in a grid, on a profile and Explore: 3:4, three across, 2 pt apart, as Instagram has had them since 2025
+/// (the owner, 5 Dec: "match the same size we'd see on our page like insta").
+enum PostGrid {
+    static let aspect: CGFloat = 3.0 / 4.0
+}
+
 /// The shapes of things on their way, shown where they'll be: nothing reads as empty while it's only loading.
 enum Skeleton {
     static func bar(_ width: CGFloat, _ height: CGFloat = 12) -> some View {
         RoundedRectangle(cornerRadius: height / 2.5, style: .continuous).fill(Theme.track).frame(width: width, height: height)
     }
-    /// A grid of squares, three across: a profile's posts.
-    static func grid(_ count: Int = 9) -> some View {
+    /// A grid of tiles, three across: a profile's posts (PostGrid.aspect) or squares.
+    static func grid(_ count: Int = 9, aspect: CGFloat = 1) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
-            ForEach(0..<count, id: \.self) { _ in Rectangle().fill(Theme.track).aspectRatio(1, contentMode: .fit) }
+            ForEach(0..<count, id: \.self) { _ in Rectangle().fill(Theme.track).aspectRatio(aspect, contentMode: .fit) }
         }
         .shimmering()
     }

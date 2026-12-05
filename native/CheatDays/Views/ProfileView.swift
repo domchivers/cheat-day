@@ -435,7 +435,7 @@ struct ProfileView: View {
         return Group {
             if shown.isEmpty && !arrived {
                 // still coming down: the grid's shape, not "your posts show here"
-                Skeleton.grid()
+                Skeleton.grid(aspect: PostGrid.aspect)
             } else if shown.isEmpty {
                 Text(empty).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 30).padding(.horizontal, 24)
             } else {
@@ -452,7 +452,7 @@ struct ProfileView: View {
         return Button {
             if Feed.video(post) != nil { reels = ReelStart(id: str(post["id"])) } else if tab != 6 && tab != 7, let i = posts.firstIndex(where: { str($0["id"]) == str(post["id"]) }) { openAt = i } else { openTagged = str(post["id"]) }
         } label: {
-            Color.clear.aspectRatio(1, contentMode: .fit)
+            Color.clear.aspectRatio(PostGrid.aspect, contentMode: .fit)
                 .overlay {
                     if Feed.hasPhoto(post) { FeedPhoto(src: photo, fill: true) }
                     else {
