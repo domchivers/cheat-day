@@ -550,7 +550,7 @@ struct ReelsView: View {
                     // (23 Nov: 22 between two with no number, as Instagram's; a number sits tight under its icon and
                     // takes only its own height, so one with a number isn't spread further apart, "far apart with numbers?")
                     VStack(spacing: 20) {
-                        rail(.heart, rx.isEmpty ? "" : "\(Set(rx.map { str($0["user_id"]) }).count)", tint: hearted ? Color(red: 0.94, green: 0.38, blue: 0.43) : .white, filled: hearted) { Task { await feed.toggle(p, "❤️") } }
+                        rail(.heart, rx.isEmpty ? "" : "\(Set(rx.map { str($0["user_id"]) }).count)", tint: hearted ? Color(red: 1, green: 0.3, blue: 0.4) : .white, filled: hearted) { Task { await feed.toggle(p, "❤️") } }
                             .accessibilityLabel(hearted ? "Unlike" : "Like")
                         rail(.comment, comments == 0 ? "" : "\(comments)") { talking = PostBox(post: p) }.accessibilityLabel("Comments")
                         if Feed.canRepost(p) {
@@ -635,11 +635,14 @@ struct ReelsView: View {
     private func rail(_ glyph: Glyph, _ count: String, tint: Color = .white, filled: Bool = false, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
             VStack(spacing: 9) {   // (number from icon as Instagram's, measured: about two-thirds of the icon's height to the figures' tops)
+                // a filled one (the heart liked) as it is in the feed: the shadow white lines need over a photo turned
+                // its red to a muddy pink with a dark rim (6 Dec)
                 GlyphIcon(glyph: glyph, size: 29, filled: filled).foregroundStyle(tint)
                     .frame(width: 27, height: 27)
-                Self.count(count)
+                    .shadow(color: .black.opacity(filled ? 0 : 0.4), radius: 3)
+                Self.count(count).shadow(color: .black.opacity(0.4), radius: 3)
             }
-            .shadow(color: .black.opacity(0.4), radius: 3).frame(width: 44).contentShape(Rectangle())
+            .frame(width: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
