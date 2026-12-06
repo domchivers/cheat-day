@@ -570,7 +570,8 @@ enum Assistant {
         // "Add to lunch": the buttons add to the meal they named, not the one the screen was opened for
         // (6 Dec) the meal they asked for, as the router read it (usually in by now, typed messages only); the word
         // match only when there's no reading
-        let mealRead: JSON? = read ?? (takeaway != nil ? await reading.wait(1.5) : nil)
+        var mealRead: JSON? = read
+        if mealRead == nil, takeaway != nil { mealRead = await reading.wait(1.5) }
         if let r = mealRead { if let m = r["meal"] as? String, Meals.all.contains(m) { answer["meal"] = m } }
         else if let m = Meals.named(in: last.text) { answer["meal"] = m }
         if let only = CheatDays.list(dict(answer["edit"])["actions"]).first, CheatDays.list(dict(answer["edit"])["actions"]).count == 1, let m = Assistant.addMeal(only) { answer["meal"] = m }
