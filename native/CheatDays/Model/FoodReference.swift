@@ -184,6 +184,10 @@ enum FoodReference {
         let s: String = said.lowercased(), e: String = entry.lowercased()
         func has(_ t: String, _ p: String) -> Bool { t.range(of: p, options: .regularExpression) != nil }
         if inLiquid(said, entry) || sweetClash(part: said, entry: entry) { return true }
+        // another form or flavour of the food, from any table or the food database: a toasted slice for "Bread, sesame
+        // swirl dough", raw cookie dough for a baked cookie, a chocolate croissant for an almond one (6 Dec; see
+        // FoodTable.changesFood)
+        if FoodTable.changesFood(entry, said: said) { return true }
         let fattyCut: Bool = has(s, #"\b(skewers?|ribs?|belly|brisket|chops?)\b"#)
         let saidLean: Bool = has(s, #"\b(lean|fillet|breast|tenderloin|trimmed)\b"#)
         if fattyCut && !saidLean && has(e, #"\blean\b(?! and fat)|\b(fillet|tenderloin)\b"#) { return true }

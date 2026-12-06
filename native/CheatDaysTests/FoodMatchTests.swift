@@ -383,4 +383,70 @@ final class FoodMatchTests: XCTestCase {
         XCTAssertFalse(FoodReference.sameFood(asked: "Youtiao, fried dough stick", got: "Doughnuts, yeast-leavened, glazed, enriched (includes honey buns)"))
         XCTAssertTrue(FoodReference.sameFood(asked: "Glazed doughnut", got: "Doughnuts, yeast-leavened, glazed, enriched (includes honey buns)"))
     }
+
+    /// A Melbourne bakery's plate, 6 Dec: "Croissant, almond" was counted as "Croissant, chocolate filled", "Cookie,
+    /// banana chocolate" as "Cookie dough, raw" and "Bread, sesame swirl dough" as "Bread, white, commercially prepared,
+    /// toasted". The flavour they named is the food, and a dough or a toast nobody said isn't.
+    func testABakerysPlateKeepsItsFlavoursAndForms() {
+        XCTAssertEqual(best("Croissant, almond", ["bought", "filled"]), "Croissant, almond")
+        XCTAssertEqual(best("Croissant, almond", []), "Croissant, almond")
+        XCTAssertEqual(best("Croissant, plain", ["bought", "baked", "filled"]), "Croissant, plain")
+        for tags in [["bought", "baked", "filled"], []] {
+            let cookie = (best("Cookie, banana chocolate", tags) ?? "").lowercased()
+            XCTAssertFalse(cookie.contains("dough") || cookie.contains("raw"), "\(cookie) for a baked cookie")
+        }
+        let bread = (best("Bread, sesame swirl dough", ["bought", "baked", "filled"]) ?? "").lowercased()
+        XCTAssertFalse(bread.contains("toasted") || bread.contains("garlic"), "\(bread) for a sesame swirl")
+        // the server's US entries get the same check
+        XCTAssertTrue(FoodReference.differentDish("Bread, sesame swirl dough", "Bread, white, commercially prepared, toasted"))
+        XCTAssertTrue(FoodReference.differentDish("Croissant, almond", "Croissant, chocolate filled"))
+        XCTAssertTrue(FoodReference.differentDish("Cookie, banana chocolate", "Cookie dough, raw"))
+        XCTAssertFalse(FoodReference.differentDish("Croissant, plain", "Croissant, plain"))
+    }
+
+    /// Live runs, 6 Dec: the AI names a baked bake's base "Cookie dough, chocolate chip" or "Brioche swirl dough,
+    /// laminated", tagged bought, baked, filled. Baked or cooked, it's never a raw dough.
+    func testABakedPartIsntRawDough() {
+        for name in ["Cookie dough, chocolate chip", "Cookie dough, banana chocolate, dense", "Brioche swirl dough, laminated"] {
+            let got = (best(name, ["bought", "baked", "filled"]) ?? "").lowercased()
+            XCTAssertFalse(got.contains("raw"), "\(got) for \(name)")
+        }
+        XCTAssertTrue(FoodTable.changesFood("Cookie dough, raw", said: "Cookie dough, chocolate chip", tags: ["bought", "baked", "filled"]))
+        // cooked from a raw weight is still cooked
+        XCTAssertTrue(FoodTable.changesFood("Chicken, breast, lean flesh, raw", said: "Chicken breast, cooked, from 147 g raw"))
+        XCTAssertFalse((best("Chicken breast, cooked, from 147 g raw", []) ?? "").lowercased().contains("raw"))
+        // and said raw, it isn't a cooked one
+        XCTAssertFalse((best("Bacon, streaky, raw", ["raw"]) ?? "").lowercased().contains("cooked"))
+    }
+
+    /// The same run's other parts: a bakery's flavours and fillings, a kebab's meat, a fried schnitzel and fried chips.
+    func testBakeryFlavoursAndTakeawayParts() {
+        XCTAssertEqual(best("Muffin, banana", ["bought", "baked"]), "Muffin, cake-style, banana")
+        XCTAssertEqual(best("Scone, date", ["bought", "baked"]), "Scone, fruit, commercial")
+        XCTAssertEqual(best("Tart, lemon", ["bought"]), "Tart, citrus")
+        XCTAssertEqual(best("Croissant, ham and cheese", ["bought", "baked", "filled"]), "Croissant, with ham & cheese")
+        XCTAssertFalse((best("Pie, beef", ["bought", "baked"]) ?? "").lowercased().contains("apple"))
+        XCTAssertFalse((best("Danish, apricot", ["bought", "baked"]) ?? "").lowercased().contains("salami"))
+        XCTAssertTrue(FoodReference.differentDish("Danish, apricot", "Salami, danish"))
+        XCTAssertEqual(best("Lamb, kebab meat, grilled", ["bought", "grilled"]), "Lamb, kebab, marinated, cooked, added fat")
+        XCTAssertEqual(best("Chicken schnitzel, crumbed, fried", ["bought", "fried"]), "Chicken, schnitzel, breadcrumb coating, deep fried")
+        // fried chips are the takeaway shop's, about 240 kcal a 100 g, not a boiled potato
+        let chips = FoodTable.au.best("Chips, fried", tags: ["bought", "fried"])
+        XCTAssertEqual(chips?.name, "Potato, chips, regular, independent takeaway outlet, deep fried, blended oil, salted")
+        XCTAssertGreaterThan(chips?.kcal ?? 0, 200)
+        // untagged, a roast potato's "salted" doesn't make it salted crisps
+        XCTAssertFalse((best("Potato, salted, roasted", []) ?? "").lowercased().contains("crisps"))
+    }
+
+    /// What the flavour rule mustn't catch: a food named for one (kaya), a flavours entry that only rules others out
+    /// (pistachio gelato), a glazed doughnut as an iced one, a seasoning mix, "chocolate or unflavoured" whey.
+    func testFlavourRuleLeavesTheRestAlone() {
+        XCTAssertFalse(FoodReference.differentDish("Pandan kaya custard", "Kaya"))
+        XCTAssertEqual(best("Gelato, pistachio", ["bought"]), "Gelato or sorbet, milk based, non-chocolate or coffee flavours")
+        XCTAssertFalse(FoodTable.changesFood("Doughnut, iced", said: "Doughnut, glazed"))
+        XCTAssertFalse(FoodTable.changesFood("Taco seasoning mix, chilli-based", said: "Taco seasoning mix"))
+        XCTAssertFalse(FoodTable.changesFood("Protein powder, whey based, >70% protein, added vitamins & minerals",
+                                             said: "Whey protein powder, chocolate or unflavoured"))
+        XCTAssertEqual(best("Rump steak", ["grilled"]), "Beef, rump steak, lean, grilled, no added fat")
+    }
 }
