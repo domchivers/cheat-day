@@ -191,6 +191,9 @@ final class Store {
 
     static func apply(_ op: JSON, to d: inout JSON, today: String) {
         ensureDay(&d, today: today)
+        // whatever moves the budget (the check-in, the budget screen, a helper), the change is noted with its day
+        let budgetWas: Double? = pos(d["budget"]) == nil ? nil : Adaptive.average(d)
+        defer { Adaptive.note(&d, was: budgetWas, op: op, today: today) }
         // a food logged on a day that has since been filed (added last night, sent this morning) goes to that day,
         // not into today: it used to leave a gap in the day it was eaten
         let opDay = str(op["day"])

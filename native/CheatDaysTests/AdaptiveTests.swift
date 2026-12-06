@@ -86,4 +86,39 @@ final class AdaptiveTests: XCTestCase {
         XCTAssertTrue(Adaptive.farOff(-0.9, want: -0.45, tol: tol))
         XCTAssertTrue(Adaptive.farOff(0.05, want: -0.45, tol: tol))
     }
+
+    /// The owner's 7 Dec: budget raised on 30 Nov, one Saturday since, and the check-in said take it off again.
+    /// A weekly weigher's change gets four weeks and four weigh-ins; without them it stops waiting after six weeks.
+    /// Weighing most days, three weeks.
+    func testAChangeIsHeldUntilTheScaleCanShowIt() {
+        let six: [Adaptive.Reading] = [("2026-10-31", 79.95), ("2026-11-07", 80.45), ("2026-11-14", 80.05), ("2026-11-21", 79.70),
+                                       ("2026-11-28", 80.75), ("2026-12-05", 80.00)].map { Adaptive.Reading(day: $0.0, kg: $0.1) }
+        XCTAssertEqual(Adaptive.rate(six, weighDay: 6, end: "2026-12-07")?.perWeek ?? 1, 0.02, accuracy: 0.01)
+        XCTAssertTrue(Adaptive.holding(changed: "2026-11-30", readings: six, today: "2026-12-07"))
+        let later: [Adaptive.Reading] = ["2026-12-12", "2026-12-19", "2026-12-26"].map { Adaptive.Reading(day: $0, kg: 80.1) }
+        XCTAssertTrue(Adaptive.holding(changed: "2026-11-30", readings: six + later, today: "2026-12-21"))     // three weeks: not yet
+        XCTAssertFalse(Adaptive.holding(changed: "2026-11-30", readings: six + later, today: "2026-12-28"))    // four weeks, four weigh-ins
+        XCTAssertTrue(Adaptive.holding(changed: "2026-11-30", readings: six, today: "2026-12-28"))             // only one weigh-in since
+        XCTAssertFalse(Adaptive.holding(changed: "2026-11-30", readings: six, today: "2027-01-11"))            // six weeks: it stops waiting
+        XCTAssertEqual(Adaptive.holdWeeks(changed: "2026-11-30", readings: six), 4)
+        let daily: [Adaptive.Reading] = (1...20).map { Adaptive.Reading(day: DayKey.shift("2026-11-30", days: $0), kg: 80) }
+        XCTAssertTrue(Adaptive.holding(changed: "2026-11-30", readings: daily, today: "2026-12-14"))
+        XCTAssertFalse(Adaptive.holding(changed: "2026-11-30", readings: daily, today: "2026-12-21"))
+        XCTAssertEqual(Adaptive.holdWeeks(changed: "2026-11-30", readings: daily), 3)
+    }
+
+    /// A change from before the log: every day but the treat day stepped up 150 on the same weekday a week before.
+    func testAChangeFromBeforeTheLogIsFoundInHistory() {
+        var base: [String: Double] = [:]
+        for i in 0..<21 {
+            let day = DayKey.shift("2026-11-16", days: i)
+            base[day] = DayKey.weekday(day) == 6 ? 3400 : (day >= "2026-11-30" ? 2650 : 2500)
+        }
+        XCTAssertEqual(Adaptive.inferChange(base: base, today: "2026-12-07"), "2026-11-30")
+        // one day out of line (a workout eaten back) isn't a change
+        var one: [String: Double] = [:]
+        for i in 0..<21 { one[DayKey.shift("2026-11-16", days: i)] = 2500 }
+        one["2026-12-03"] = 2800
+        XCTAssertNil(Adaptive.inferChange(base: one, today: "2026-12-07"))
+    }
 }

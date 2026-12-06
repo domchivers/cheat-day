@@ -114,7 +114,9 @@ struct WeekCard {
 
         // the strip: the weight first (it's what the check-in is about), then the goal that's slipping, else on track
         let strip: (bold: String, text: String, ok: Bool)
-        if weightOff, let pace = c.pace {
+        if weightOff, c.held, let pace = c.pace {
+            strip = ("Giving it time.", "\(signed(pace)) kg a week against \(signed(want)). " + c.verdict, false)
+        } else if weightOff, let pace = c.pace {
             let more = pace < want
             strip = (offTitle(more: more, want: want), "\(signed(pace)) kg a week against \(signed(want)). " + offAdvice(more: more, pace: pace, c: c), false)
         } else if !r.rows.allSatisfy(\.ok) {

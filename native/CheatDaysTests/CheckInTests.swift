@@ -27,6 +27,26 @@ final class CheckInTests: XCTestCase {
         XCTAssertEqual(num(dict(d["plan"])["learnedBurn"]), 2300)
     }
 
+    /// Whatever moves the budget is noted with its day and who did it; changed back the same day, there's nothing to note.
+    func testABudgetChangeIsNoted() {
+        var d: JSON = ["day": ["date": "2026-11-30", "items": [Any]()] as JSON, "budget": 2500]
+        Store.apply(["type": "checkIn", "week": "2026-11-30", "use": true, "step": 150.0, "suggest": 2650, "now": 2500, "at": 1], to: &d, today: "2026-11-30")
+        XCTAssertEqual(num(d["budget"]), 2650)
+        let log: [JSON] = list(d["budgetLog"])
+        XCTAssertEqual(log.count, 1)
+        XCTAssertEqual(str(log.first?["day"]), "2026-11-30")
+        XCTAssertEqual(num(log.first?["from"]), 2500)
+        XCTAssertEqual(num(log.first?["to"]), 2650)
+        XCTAssertEqual(str(log.first?["by"]), "checkIn")
+        Store.apply(["type": "budget", "budget": 2500, "dayBudgets": JSON()], to: &d, today: "2026-11-30")
+        XCTAssertTrue(list(d["budgetLog"]).isEmpty)
+        Store.apply(["type": "budget", "budget": 2700, "dayBudgets": JSON()], to: &d, today: "2026-12-02")
+        XCTAssertEqual(str(list(d["budgetLog"]).last?["by"]), "you")
+        // anything else changes nothing
+        Store.apply(["type": "correction", "row": JSON()], to: &d, today: "2026-12-02")
+        XCTAssertEqual(list(d["budgetLog"]).count, 1)
+    }
+
     func testKeepingOnlyMarksItSeen() {
         var d: JSON = ["day": ["date": "2026-10-09", "items": [Any]()] as JSON, "budget": 1600]
         Store.apply(["type": "checkIn", "week": "2026-10-05", "use": false, "suggest": 1760, "now": 1600, "at": 1], to: &d, today: "2026-10-09")

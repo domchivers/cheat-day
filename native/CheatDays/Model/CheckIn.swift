@@ -17,6 +17,7 @@ struct CheckIn {
     var wellLogged = 0             // last week's days with at least half their budget logged
     var step: Double? = nil        // kcal a day to add (or take off), when it's worth acting on
     var verdict = ""               // what the check-in makes of it, in a line or two
+    var held = false               // off the goal, but the budget changed too recently to judge
 }
 
 enum Trend {
@@ -164,7 +165,7 @@ extension Store {
         let now = averageBudget
         let rate = weightRate(), wellLogged = days.filter { $0.budget > 0 && $0.kcal >= $0.budget * 0.5 }.count
         let tol = want.map { Adaptive.tolerance(want: $0, kg: latestWeight?.kg ?? 75) }
-        var step: Double?, verdict = ""
+        var step: Double?, verdict = "", held = false
         if let want, let tol, let rate {
             let pace = rate.perWeek, off = Adaptive.off(pace, want: want, tol: tol)
             // a week ago's rate, worked out the same way: off then too means it's not one week's water
@@ -174,8 +175,18 @@ extension Store {
             let which = want < 0 ? (more ? "Losing faster than your goal" : "Losing slower than your goal")
                       : want > 0 ? (more ? "Gaining slower than your goal" : "Gaining faster than your goal")
                       : (more ? "Losing when your goal is to hold" : "Gaining when your goal is to hold")
+            // a budget changed in the last two weeks hasn't had time to show on the scale; only losing far faster
+            // than the plan still gets an answer straight away
+            let changed = budgetChange
             if !off {
                 verdict = "On track. Budget unchanged."
+            } else if let ch = changed, Adaptive.holding(changed: ch.day, readings: rate.used, today: todayKey), !(far && more && pace < 0) {
+                let on: String = DayKey.date(ch.day).formatted(.dateTime.day().month(.abbreviated))
+                var moved: String = ""
+                if let a = ch.from, let b = ch.to { moved = " (\(Fmt.int(a)) → \(Fmt.int(b)))" }
+                let weeks: String = Adaptive.holdWeeks(changed: ch.day, readings: rate.used) == 3 ? "three" : "four"
+                verdict = "Your budget changed on \(on)\(moved). Giving it \(weeks) weeks of weigh-ins before judging it."
+                held = true
             } else if let s = rate.swing, let last = rate.used.last {
                 verdict = "\(DayKey.date(last.day).formatted(.dateTime.weekday(.wide)))'s \(Fmt.kg(last.kg)) looks like a water swing, \(Fmt.one(abs(s))) kg \(s < 0 ? "under" : "over") your trend. Not changing anything on one reading. We'll check again next week."
             } else if !before && !far {
@@ -198,7 +209,7 @@ extension Store {
         return CheckIn(week: week, mon: mon, sun: sun, logged: days.count, avg: avg, workouts: workouts, change: change,
                        burn: enough ? learned?.burn : nil, burnDays: learned?.days ?? 0, burnWeighins: learned?.weighins ?? 0, needs: needs,
                        pace: rate.map { ($0.perWeek * 100).rounded() / 100 }, want: want, now: now, suggest: step.map { now + $0 },
-                       rate: rate, tol: tol, wellLogged: wellLogged, step: step, verdict: verdict)
+                       rate: rate, tol: tol, wellLogged: wellLogged, step: step, verdict: verdict, held: held)
     }
 
     var checkInDue: Bool { str(doc["checkInSeen"]) != checkIn.week && checkIn.logged > 0 }

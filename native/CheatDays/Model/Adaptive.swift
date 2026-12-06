@@ -96,6 +96,61 @@ enum Adaptive {
         if let t = treat { out[t] = days[t] ?? budget }   // the treat day keeps what it had, even when it was the everyday budget
         return (budget + per, out)
     }
+
+    // MARK: a budget change gets time to show (7 Dec: raised one week, the check-in said take it off the next)
+
+    /// The week's average daily budget in a record.
+    static func average(_ d: JSON) -> Double {
+        let days: JSON = dict(d["dayBudgets"])
+        return (0...6).reduce(0.0) { $0 + (pos(days[String($1)]) ?? pos(d["budget"]) ?? 1600) } / 7
+    }
+
+    /// Kept with the record whenever the average budget moves by 20 kcal or more: the day, from what to what, and who
+    /// did it. Several changes on one day are one entry; back where it started is none. The last 20.
+    static func note(_ d: inout JSON, was: Double?, op: JSON, today: String) {
+        guard let was else { return }
+        let now: Double = average(d)
+        guard abs(now - was) >= 20 else { return }
+        var log: [JSON] = list(d["budgetLog"])
+        let type: String = str(op["type"])
+        var entry: JSON = ["day": today, "from": Int(was.rounded()), "to": Int(now.rounded()),
+                           "by": type == "checkIn" ? "checkIn" : type == "override" ? "helper" : "you"]
+        if let last = log.last, str(last["day"]) == today {
+            log.removeLast()
+            entry["from"] = last["from"] ?? Int(was.rounded())
+            if abs(now - (num(entry["from"]) ?? was)) < 20 { d["budgetLog"] = log; return }
+        }
+        log.append(entry)
+        d["budgetLog"] = Array(log.suffix(20))
+    }
+
+    /// For a change made before the log was kept: the day the budget stepped, from each day's own budget against the
+    /// same weekday a week earlier. Four days or more must step the same way by about the same amount, so a treat day
+    /// or a day's workout isn't taken for one.
+    static func inferChange(base: [String: Double], today: String) -> String? {
+        var steps: [(ago: Int, by: Double)] = []
+        for ago in 1...20 {
+            let day: String = DayKey.shift(today, days: -ago)
+            guard let b = base[day], let before = base[DayKey.shift(day, days: -7)], abs(b - before) >= 50 else { continue }
+            steps.append((ago, b - before))
+        }
+        guard let first = steps.first else { return nil }
+        let same = steps.filter { $0.ago <= first.ago + 6 && ($0.by > 0) == (first.by > 0) && abs($0.by - first.by) <= 60 }
+        guard same.count >= 4, let oldest = same.map(\.ago).max() else { return nil }
+        return DayKey.shift(today, days: -oldest)
+    }
+
+    /// Still too soon to judge a change. A 150 kcal step moves the scale about 0.14 kg a week, and one weigh-in swings
+    /// about 0.4 kg, so a weekly weigher needs four weeks and four weigh-ins since; weighing most days (12 or more
+    /// readings) gets there in three. Without the weigh-ins it stops waiting after six weeks.
+    static func holdWeeks(changed: String, readings: [Reading]) -> Int { readings.filter { $0.day > changed }.count >= 12 ? 3 : 4 }
+    static func holding(changed: String, readings: [Reading], today: String) -> Bool {
+        let days: Double = DayKey.date(today).timeIntervalSince(DayKey.date(changed)) / 86400
+        let since: Int = readings.filter { $0.day > changed && $0.day <= today }.count
+        if since >= 12 { return days < 20.5 }
+        if days < 27.5 { return true }
+        return since < 4 && days < 41.5
+    }
 }
 
 extension Store {
@@ -110,6 +165,18 @@ extension Store {
 
     var weighReadings: [Adaptive.Reading] {
         bodyRows.compactMap { r in pos(r["weight"]).map { Adaptive.Reading(day: str(r["day"]), kg: $0, usual: (r["usual"] as? Bool) != false) } }
+    }
+
+    /// The last time the budget changed: from the log, or for a change from before the log, worked out from History.
+    var budgetChange: (day: String, from: Double?, to: Double?)? {
+        if let e = list(doc["budgetLog"]).last, !str(e["day"]).isEmpty { return (str(e["day"]), num(e["from"]), num(e["to"])) }
+        let eat: Bool = doc["eatBack"] as? Bool ?? false
+        var base: [String: Double] = [:]
+        for h in list(doc["history"]) {
+            if let b = pos(h["budget"]) { base[str(h["date"])] = b - (eat ? (num(h["burned"]) ?? 0) : 0) }
+        }
+        guard let day = Adaptive.inferChange(base: base, today: DayKey.string(Date())) else { return nil }
+        return (day, nil, nil)
     }
 
     func weightRate(asOf end: String? = nil) -> Adaptive.Rate? {
