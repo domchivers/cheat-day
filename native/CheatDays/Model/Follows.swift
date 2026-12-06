@@ -187,7 +187,13 @@ final class Follows {
             error = nil
             await Profiles.shared.load(explore.map { str($0["owner"]) })
             await Feed.shared.loadExtras(explore)
-        } catch { self.error = "Explore needs setting up (supabase/followers_explore.sql)." }
+        } catch {
+            // 6 Dec: any failed refresh (weak signal, or one called off by another refresh) said "needs setting up" over
+            // posts that had loaded fine. Posts already there stay, with nothing said; only an empty Explore says so.
+            if explore.isEmpty, !(error is CancellationError), (error as? URLError)?.code != .cancelled {
+                self.error = "Couldn't load Explore. Pull down to try again."
+            }
+        }
     }
 
     private func notify(_ to: String, _ kind: String) {
