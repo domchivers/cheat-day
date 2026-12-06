@@ -417,6 +417,34 @@ final class FoodMatchTests: XCTestCase {
         XCTAssertEqual(best("Oat milk, barista", []), "Oat beverage, not further defined")
     }
 
+    /// 7 Dec, a sweep after the almond oil: a food isn't its drink, butter, meal, mix, or its dried or preserved form, and
+    /// our own pairings (bagels, crumpets, digestives) aren't turned down by the checks for the matcher's guesses.
+    func testAFoodIsntItsDrinkButterMealMixOrDriedForm() {
+        XCTAssertEqual(best("Peanuts", ["bought"]), "Nut, peanut, with skin, raw, unsalted")
+        XCTAssertEqual(best("Walnuts", ["raw"]), "Nut, walnut, raw, unsalted")
+        XCTAssertEqual(best("Almonds, raw", ["raw"]), "Nut, almond, with skin, raw, unsalted")
+        XCTAssertEqual(best("Rice", ["cooked", "boiled"]), "Rice, white, boiled or rice cooker, no added salt")
+        XCTAssertTrue(FoodTable.changesFood("Peanut butter, smooth & crunchy, added sugar & salt", said: "Peanuts"))
+        XCTAssertFalse(FoodTable.changesFood("Peanut butter, smooth & crunchy, added sugar & salt", said: "Peanut butter"))
+        XCTAssertTrue(FoodTable.changesFood("Oat beverage, fluid, unfortified", said: "Oats"))
+        XCTAssertFalse(FoodTable.changesFood("Oat beverage, not further defined", said: "Oat milk"))
+        XCTAssertTrue(FoodTable.changesFood("Nut, almond meal", said: "Almonds"))
+        XCTAssertTrue(FoodTable.changesFood("Mixed nuts, almond, cashew & walnut, unsalted", said: "Walnuts"))
+        XCTAssertTrue(FoodTable.changesFood("Lemon, preserved", said: "Lemon"))
+        XCTAssertTrue(FoodTable.changesFood("Ginger, dried, ground", said: "Ginger", tags: ["cooked"]))
+        XCTAssertFalse(FoodTable.changesFood("Seed, chia, dried", said: "Chia seeds"))
+        XCTAssertFalse(FoodTable.changesFood("Bean, soya (soy), dried, boiled, drained", said: "Soy beans"))
+        XCTAssertTrue(FoodReference.differentDish("Pecans", "Pecans, honey roasted"))
+        XCTAssertTrue(Assistant.sameFood("Toast, white", "Bread, from white flour, toasted"))
+        XCTAssertTrue(Assistant.sameFood("Milk, full cream", "Milk, cow, fluid, regular fat (~3.5%)"))
+        XCTAssertTrue(Assistant.sameFood("Flaked almonds", "Nut, almond, with skin, roasted, unsalted"))
+        for (said, entry) in [("Crumpet", "Crumpet, from white flour, toasted"), ("Bagel, sesame", "Bagel, from white flour, commercial"),
+                              ("Biscuit base, digestive", "Biscuit, sweet, wheatmeal"), ("Custard creams", "Biscuit, sweet, cream filled, commercial")] {
+            XCTAssertEqual(best(said, ["bought"]), entry, said)
+            if let f = FoodTable.au.best(said, tags: ["bought"]) { XCTAssertTrue(FoodTable.au.listed(said, as: f), said) }
+        }
+    }
+
     /// Live runs, 6 Dec: the AI names a baked bake's base "Cookie dough, chocolate chip" or "Brioche swirl dough,
     /// laminated", tagged bought, baked, filled. Baked or cooked, it's never a raw dough.
     func testABakedPartIsntRawDough() {

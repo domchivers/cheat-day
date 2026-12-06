@@ -150,6 +150,13 @@ final class FoodTable {
     /// The food for a part the AI tagged (bought, natural, cooked, skin on, filled…): the everyday entry find gives, unless a
     /// relative of it fits the name and tags clearly better (a "skin on" chicken is a with-skin entry, a bakery's cheese the
     /// natural one, a "matcha cream cake" a cream-filled sponge). Untagged, it's find, unchanged.
+    /// Whether this food is our own pairing for the whole name (aus-aliases): chosen by hand, so the checks that catch the
+    /// matcher's guesses don't turn it down (7 Dec: "Bagel, sesame" lost the plain bagel to the flavour check, "Burger bun"
+    /// went to a veggie burger on a bun, "Dried spaghetti" to spaghetti squash).
+    func listed(_ name: String, as food: Food) -> Bool {
+        aliases[Self.words(name).joined(separator: " ")]?.name == food.name
+    }
+
     func best(_ name: String, tags given: [String]) -> Food? {
         // an everyday name for the whole thing ("Beef, rare" is pho's lean slices, not the plain beef find gives: mince),
         // and a "rare" one even when the name says it's cooked in the broth
@@ -182,7 +189,13 @@ final class FoodTable {
         let plain = [FoodKind.dairy, .sweet].contains(FoodKind.of(name))
         let tags = given.filter { Self.tagWords[$0] != nil && !(plain && cooking.contains($0)) }
         // an entry from any table that's another form or flavour of the food isn't it (see changesFood)
-        let changedBase: Bool = base.map { Self.changesFood($0.name, said: name, tags: given) } ?? false
+        // Not for a bare name that's one of our own (7 Dec: "Crumpet" is the toasted one, the way they're sold), unless
+        // it's the raw food for a cooked part ("Rice" is the raw grain)
+        let changedBase: Bool = base.map { b -> Bool in
+            let rawEntry: Bool = b.name.range(of: #"\braw\b|uncooked"#, options: [.regularExpression, .caseInsensitive]) != nil
+            if curated && whole == lead && !(cookedName && rawEntry) { return false }
+            return Self.changesFood(b.name, said: name, tags: given)
+        } ?? false
         // the words after the food's own name that say which one it is ("almond" in "Croissant, almond", "rye" in "Bread,
         // rye"), not how it's cooked or what it's in: find goes by the first part alone ("Croissant, plain" for an
         // almond one, "Muffin, cake-style, berry" for a banana one)
@@ -332,6 +345,11 @@ final class FoodTable {
     /// Whether an entry is one of those kinds and the name didn't say it.
     static func strayVariety(_ entry: String, _ name: String) -> Bool {
         let e = entry.lowercased()
+        // a coloured or cauliflower rice for plain rice (7 Dec: cooked "Rice" found "Rice, red, cooked")
+        if let r = e.range(of: #"^rice, (red|black|brown|wild|glutinous)\b|^(cauliflower|broccoli) rice\b"#, options: .regularExpression) {
+            let kind: String = e[r].replacingOccurrences(of: "rice", with: "").trimmingCharacters(in: CharacterSet(charactersIn: ", "))
+            if !name.lowercased().contains(kind) { return true }
+        }
         guard let r = e.range(of: varieties, options: .regularExpression) else { return false }
         return !name.lowercased().contains(e[r])
     }
@@ -442,10 +460,33 @@ final class FoodTable {
         if !e.subtracting(s).isDisjoint(with: states) { return true }
         // a thing made from it that they didn't name: flaked almonds aren't almond oil (1.5.22, the same plate), an orange
         // isn't orange juice. Said inside a word counts ("cornflour" is a flour).
-        let entryFirst: String = entry.split(whereSeparator: { $0 == "," || $0 == "(" }).first.map(String.init) ?? ""
-        let madeFrom: [String] = ["oil", "flour", "paste", "syrup", "essence", "extract", "juice", "powder"]
+        // (7 Dec, the same for a drink, butter, meal or spread: "Peanuts" found peanut butter, "Oats" oat milk, "Almonds,
+        // raw" almond meal. A table's category ("Nut, almond meal") brings in the part after it.)
+        let segments: [String] = entry.split(whereSeparator: { $0 == "," || $0 == "(" }).map(String.init)
+        let entryFirst: [String] = words(segments.first ?? "")
+        let categories: Set<String> = ["nut", "seed", "bean", "legume", "grain", "cereal"]
+        let isCategory: Bool = !entryFirst.isEmpty && entryFirst.allSatisfy { categories.contains($0) }
+        let look: [String] = isCategory && segments.count > 1 ? entryFirst + words(segments[1]) : entryFirst
+        let madeFrom: [String] = ["oil", "flour", "paste", "syrup", "essence", "extract", "juice", "powder", "beverage", "drink", "nectar", "butter", "meal", "spread"]
+        let alsoSaid: [String: [String]] = ["beverage": ["milk", "drink", "beverage"], "drink": ["drink", "milk", "beverage"], "nectar": ["nectar", "juice", "drink"]]
         let saidText: String = food.lowercased()
-        if words(entryFirst).contains(where: { w in madeFrom.contains(w) && !saidText.contains(w) }) { return true }
+        if look.contains(where: { w in madeFrom.contains(w) && !(alsoSaid[w] ?? [w]).contains(where: { saidText.contains($0) }) }) { return true }
+        // a mix of it with others ("Walnuts" found "Mixed nuts, almond, cashew & walnut"): the mix is only what's mixed
+        // when they said it (plain words, as "walnut" counts as a nut for flavours)
+        if entryFirst.first == "mixed", entryFirst.count > 1, let last = entryFirst.last, !words(food).contains(last) { return true }
+        // a dried, preserved or candied fruit, vegetable, herb or pulse for the fresh one ("Lemon" found preserved lemon,
+        // ginger the dried ground spice at ten times the calories, shiitake the dried mushroom); not seeds or nuts, which
+        // the tables keep dried, and not a pulse cooked from dry ("Bean, soya, dried, boiled, drained")
+        let driedEntry: Bool = entry.range(of: #"\b(dried|dry|dehydrated|preserved|candied|crystallised|glace)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        let cookedFromDry: Bool = entry.range(of: #"\b(boiled|cooked|stewed|soaked|canned|drained)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        let seedOrNut: Bool = (entry + " " + food).range(of: #"\b(seed|nut)s?\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        let driedSaid: Bool = food.range(of: #"\b(dried|dry|dehydrated|preserved|candied|crystallised|glace|sultana|raisin|prune|date)"#, options: [.regularExpression, .caseInsensitive]) != nil
+        if driedEntry && !cookedFromDry && !seedOrNut && !driedSaid {
+            let kind: FoodKind = FoodKind.of(first)
+            let fresh: Bool = first.range(of: #"\b(ginger|garlic|chilli|chili|lemon|lime|herb|basil|parsley|coriander|mint|apricot|peach|nectarine|plum|cherry|cherries|fig|bean|lentil|chickpea|pea)s?\b"#,
+                                          options: [.regularExpression, .caseInsensitive]) != nil
+            if kind == .fruit || kind == .veg || fresh { return true }
+        }
         let rawSaid: Bool = s.contains("raw") || s.contains("uncooked") || s.contains("rare") || tags.contains("raw")
         let cookedTags: Set<String> = ["cooked", "baked", "fried", "grilled", "boiled", "steamed"]
         let prepared: Bool = tags.contains { cookedTags.contains($0) }

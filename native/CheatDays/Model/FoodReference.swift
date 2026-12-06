@@ -150,7 +150,8 @@ enum FoodReference {
     /// said glazed (28 Nov: 358 kcal and 19 g fat with sugar glaze, for an unsweetened fried dough stick).
     static func sweetClash(part: String, entry: String) -> Bool {
         let p = part.lowercased(), e = entry.lowercased()
-        return ["glazed", "frosted", "sugared", "iced", "jelly filling", "creme filling", "chocolate-coated", "sweetened"]
+        // (and honey-roasted or candied nuts for plain ones, 7 Dec: "Pecans" found "Pecans, honey roasted")
+        return ["glazed", "frosted", "sugared", "iced", "jelly filling", "creme filling", "chocolate-coated", "sweetened", "honey roasted", "candied", "praline"]
             .contains { w in e.range(of: "\\b" + w + "\\b", options: .regularExpression) != nil && p.range(of: "\\b" + w + "\\b", options: .regularExpression) == nil }
             && !p.contains("sweet")
     }

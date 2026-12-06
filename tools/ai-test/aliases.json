@@ -24,5 +24,7 @@
 ["oat milk|oat beverage|oat milk barista|barista oat milk","Oat beverage, not further defined"],
 ["rice milk|rice beverage","Rice beverage, not further defined"],
 ["cashew milk|cashew beverage","Cashew beverage"],
-["macadamia milk|macadamia beverage","Macadamia beverage"]
+["macadamia milk|macadamia beverage","Macadamia beverage"],
+["walnut|walnuts|walnut halves|raw walnuts|walnuts raw","Nut, walnut, raw, unsalted"],["pecan|pecans|pecan halves|raw pecans|pecans raw","Nut, pecan, raw, unsalted"],["raw almonds|almonds raw|raw almond|almond raw","Nut, almond, with skin, raw, unsalted"],["mixed nuts|mixed nut|unsalted mixed nuts|mixed nuts unsalted","Mixed nuts, almond, cashew & walnut, unsalted"],
+["crumpet|crumpets|crumpet toasted|toasted crumpet|crumpets toasted|toasted crumpets","Crumpet, from white flour, toasted"],["bagel|bagels|plain bagel|bagel plain|sesame bagel|bagel sesame|poppy seed bagel|bagel poppy seed|everything bagel","Bagel, from white flour, commercial"],["custard cream|custard creams|custard cream biscuit|custard cream biscuits","Biscuit, sweet, cream filled, commercial"],["digestive|digestives|digestive biscuit|digestive biscuits|biscuit digestive|biscuit base digestive|digestive biscuit base","Biscuit, sweet, wheatmeal"]
 ]

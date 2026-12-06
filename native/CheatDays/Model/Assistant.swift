@@ -1357,8 +1357,8 @@ enum Assistant {
         // the entry chosen by the part's tags too (bought, natural, skin on…); then a dish their country's table doesn't
         // have (biryani, pad thai, chocolate cheesecake) from the US dish table; then the other countries' (moussaka, rösti)
         for table in [FoodTable.current, .taiwan, .japan, .ingredients, .built, .dishes, .world] {
-            if let f = table.best(said, tags: tags(x)), sameFood(said, f.name), !FoodReference.fatClash(said, f.name, fat100: f.f), sameCooking(said, f.name),
-               !FoodReference.differentDish(said, f.name),
+            if let f = table.best(said, tags: tags(x)), !FoodReference.fatClash(said, f.name, fat100: f.f),
+               table.listed(said, as: f) || (sameFood(said, f.name) && sameCooking(said, f.name) && !FoodReference.differentDish(said, f.name)),
                plausible(f.kcal, aiKcal: ai, grams: g, name: said, cookedTag: cooked) {
                 let y = checked(x, kcal100: f.kcal, p100: f.p, c100: f.c, f100: f.f, source: table.src, match: f.name)
                 return rematched(y, from: f, table: table) ?? y
@@ -1388,9 +1388,13 @@ enum Assistant {
         if sugarClash(said, entry) { return false }
         if otherNoodle(said, entry) { return false }
         let ignore = describing.union(["raw", "cooked", "fried", "boiled", "baked", "grilled", "steamed", "roasted", "fresh", "with", "for", "and",
-                                       "or", "in", "on", "the", "of", "style", "type", "mixed", "chunk", "cube", "strip", "rasher", "wedge", "flesh"])
-        // one spelling for the words the tables spell both ways
-        let spelling = ["yogurt": "yoghurt", "chili": "chilli", "chile": "chilli", "doughnut": "donut", "ketchup": "sauce", "flavor": "flavour", "beverage": "milk"]   // "Almond milk" is the table's "Almond beverage" (6 Dec: it went to milk chocolate with almonds)
+                                       "or", "in", "on", "the", "of", "style", "type", "mixed", "chunk", "cube", "strip", "rasher", "wedge", "flesh",
+                                       // (7 Dec: "Milk, full cream" missed "Milk, cow, fluid, regular fat" for the cow; "Flaked
+                                       // almonds" missed the almonds)
+                                       "cow", "fluid", "flaked", "slivered", "halved", "halve"])
+        // one spelling for the words the tables spell both ways ("Toast, white" is "Bread, from white flour, toasted": it went
+        // to the US dish table's shrimp toast, 7 Dec)
+        let spelling = ["toasted": "toast", "yogurt": "yoghurt", "chili": "chilli", "chile": "chilli", "doughnut": "donut", "ketchup": "sauce", "flavor": "flavour", "beverage": "milk"]   // "Almond milk" is the table's "Almond beverage" (6 Dec: it went to milk chocolate with almonds)
         func words(_ s: String) -> [String] { FoodTable.words(s).map { spelling[$0] ?? $0 } }
         // a family word on its own ("Sauce, barbecue", "Cheese, cheddar") isn't the food: the next part says which one.
         // "Sauce, tomato, reduced sugar ketchup" was counted as "Sauce, barbecue, commercial" (28 Nov)
