@@ -404,6 +404,19 @@ final class FoodMatchTests: XCTestCase {
         XCTAssertFalse(FoodReference.differentDish("Croissant, plain", "Croissant, plain"))
     }
 
+    /// 1.5.22, the same plate: the croissant's flaked almonds took almond oil's numbers (133 kcal for 15 g, no protein);
+    /// and "Almond milk" had gone to milk chocolate with almonds. A thing made from the food isn't it.
+    func testAlmondsArentTheirOilAndAlmondMilkIsntChocolate() {
+        XCTAssertEqual(best("Almonds, flaked, baked", ["bought", "baked"]), "Nut, almond, with skin, roasted, unsalted")
+        XCTAssertEqual(best("Almonds, flaked, toasted", ["baked"]), "Nut, almond, with skin, roasted, unsalted")
+        XCTAssertTrue(FoodTable.changesFood("Oil, almond", said: "Almonds, flaked, baked"))
+        XCTAssertTrue(FoodTable.changesFood("Juice, orange, commercial", said: "Orange"))
+        XCTAssertFalse(FoodTable.changesFood("Flour, cornflour, from maize starch", said: "Cornflour"))
+        XCTAssertFalse(FoodTable.changesFood("Juice, lime", said: "Lime juice"))
+        XCTAssertEqual(best("Almond milk", []), "Almond beverage, not further defined")
+        XCTAssertEqual(best("Oat milk, barista", []), "Oat beverage, not further defined")
+    }
+
     /// Live runs, 6 Dec: the AI names a baked bake's base "Cookie dough, chocolate chip" or "Brioche swirl dough,
     /// laminated", tagged bought, baked, filled. Baked or cooked, it's never a raw dough.
     func testABakedPartIsntRawDough() {

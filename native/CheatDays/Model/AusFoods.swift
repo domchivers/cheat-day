@@ -440,6 +440,12 @@ final class FoodTable {
         let bakery: Bool = words(first).contains { bakeWords.contains($0) }
         let states: Set<String> = bakery ? stateWords.union(bakeStateWords) : stateWords
         if !e.subtracting(s).isDisjoint(with: states) { return true }
+        // a thing made from it that they didn't name: flaked almonds aren't almond oil (1.5.22, the same plate), an orange
+        // isn't orange juice. Said inside a word counts ("cornflour" is a flour).
+        let entryFirst: String = entry.split(whereSeparator: { $0 == "," || $0 == "(" }).first.map(String.init) ?? ""
+        let madeFrom: [String] = ["oil", "flour", "paste", "syrup", "essence", "extract", "juice", "powder"]
+        let saidText: String = food.lowercased()
+        if words(entryFirst).contains(where: { w in madeFrom.contains(w) && !saidText.contains(w) }) { return true }
         let rawSaid: Bool = s.contains("raw") || s.contains("uncooked") || s.contains("rare") || tags.contains("raw")
         let cookedTags: Set<String> = ["cooked", "baked", "fried", "grilled", "boiled", "steamed"]
         let prepared: Bool = tags.contains { cookedTags.contains($0) }

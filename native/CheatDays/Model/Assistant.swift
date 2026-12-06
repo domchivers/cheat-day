@@ -1390,7 +1390,7 @@ enum Assistant {
         let ignore = describing.union(["raw", "cooked", "fried", "boiled", "baked", "grilled", "steamed", "roasted", "fresh", "with", "for", "and",
                                        "or", "in", "on", "the", "of", "style", "type", "mixed", "chunk", "cube", "strip", "rasher", "wedge", "flesh"])
         // one spelling for the words the tables spell both ways
-        let spelling = ["yogurt": "yoghurt", "chili": "chilli", "chile": "chilli", "doughnut": "donut", "ketchup": "sauce", "flavor": "flavour"]
+        let spelling = ["yogurt": "yoghurt", "chili": "chilli", "chile": "chilli", "doughnut": "donut", "ketchup": "sauce", "flavor": "flavour", "beverage": "milk"]   // "Almond milk" is the table's "Almond beverage" (6 Dec: it went to milk chocolate with almonds)
         func words(_ s: String) -> [String] { FoodTable.words(s).map { spelling[$0] ?? $0 } }
         // a family word on its own ("Sauce, barbecue", "Cheese, cheddar") isn't the food: the next part says which one.
         // "Sauce, tomato, reduced sugar ketchup" was counted as "Sauce, barbecue, commercial" (28 Nov)
