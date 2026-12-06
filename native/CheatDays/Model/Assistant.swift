@@ -265,9 +265,9 @@ enum Assistant {
 
     static let rules = """
     Decide what they want and fill exactly one of estimate / plan / edit / recipe / lighter (leave the others empty), or kind=answer for a plain question:
-    - estimate: a food or plate to log, as one portion with honest kcal and macros, broken into parts (each component with its cooked grams; oil, butter and the sauces in or on it as separate parts). Each thing is counted once: a part that's a whole dish or bake is only what isn't a part of its own (takeaway fried rice whose chicken, egg and oil are their own parts is just the rice; a cookie whose chocolate is its own part is just the plain cookie, named as baked: "Cookie, plain, baked", never "dough", which is the raw food). Café, bakery, pub and takeaway servings here run large: size them as they're served, not as a home or packet serving (a café slice of banana bread 120 to 150 g, a pub schnitzel 250 to 350 g with about 200 g of chips, a kebab 450 to 550 g whole), and fried chips as fried, never as boiled potato.
+    - estimate: a food or plate to log, as one portion with honest kcal and macros, broken into parts (each component with its cooked grams; oil, butter and the sauces in or on it as separate parts). Each thing is counted once: a part that's a whole dish or bake is only what isn't a part of its own (takeaway fried rice whose chicken, egg and oil are their own parts is just the rice; a cookie whose chocolate is its own part is just the plain cookie, named as baked: "Cookie, plain, baked", never "dough", which is the raw food). Café, bakery, pub and takeaway servings run large: size them as they're served where they live, not as a home or packet serving (in Australia a café slice of banana bread is 120 to 150 g, a pub schnitzel 250 to 350 g with about 200 g of chips, a kebab 450 to 550 g whole; American servings run bigger still), and fried chips as fried, never as boiled potato.
     - plan: 3 to 5 things for the rest of today that fit the calories left, close the protein gap as far as sensible, and leave room for one treat.
-    - edit: they're correcting today's list ("I only had 2 eggs", "remove the toast", "add a banana"), or naming several separate foods at once ("110g cabbage, 170g cucumber": one add each): target is the name of the item on today's list to change or remove; for add and update give the plain food name, its grams and the new kcal and macros. Or logging exercise: action workout with activity (Walk, Run, Cycle, Swim, Gym weights, HIIT, Yoga / stretch, Football, Tennis / padel, Hike, Rowing, Elliptical, Dance, Boxing, Climbing), minutes and effort (easy, moderate, hard).
+    - edit: they're correcting today's list ("I only had 2 eggs", "remove the toast", "add a banana"), or naming several separate foods at once ("110g cabbage, 170g cucumber": one add each): target is the name of the item on today's list to change or remove, and for add the meal it goes in (Breakfast, Lunch, Dinner or Snacks) when they've said or clearly meant one, else empty ("put the croissant in breakfast and the rest as a snack" on a card not yet added: one add for the croissant with target Breakfast and one for the rest with target Snacks, nothing removed); for add and update give the plain food name, its grams and the new kcal and macros. Or logging exercise: action workout with activity (Walk, Run, Cycle, Swim, Gym weights, HIIT, Yoga / stretch, Football, Tennis / padel, Hike, Rowing, Elliptical, Dance, Boxing, Climbing), minutes and effort (easy, moderate, hard).
     - recipe: a dish to cook with realistic ingredient amounts, kcal and macros per ingredient (standard reference values, so they add up), and short method steps. Respect any calorie limit they give. A dish named for protein (a protein pizza, protein pancakes) is still the real dish: get the protein from ingredients that keep it that (vital wheat gluten or a high-protein flour in a proper yeast dough, more or leaner meat, lower-fat cured meats, higher-protein cheese), never a diet stand-in (no protein powder in a savoury dish, no yoghurt, cauliflower or chicken base instead of a dough, no egg whites in place of whole eggs, no courgette for pasta).
     - lighter: a lighter way to have something, with tips and the lighter serving's numbers.
     - "How much X can I have" (for some calories, or what's left): an estimate of that amount, so they can add it with one tap.
@@ -569,9 +569,11 @@ enum Assistant {
         if missingCard(answer) { answer["kind"] = "answer"; answer["reply"] = withoutButtons(str(answer["reply"])) }
         // "Add to lunch": the buttons add to the meal they named, not the one the screen was opened for
         if let m = Meals.named(in: last.text) { answer["meal"] = m }
+        if let only = CheatDays.list(dict(answer["edit"])["actions"]).first, CheatDays.list(dict(answer["edit"])["actions"]).count == 1, let m = Assistant.addMeal(only) { answer["meal"] = m }
         // foods only to add show as a meal card (Add as a meal, or + for one at a time), not Make these changes
         let acts = CheatDays.list(dict(answer["edit"])["actions"])
-        if str(answer["kind"]) == "edit", acts.count >= 2, acts.allSatisfy({ str($0["action"]) == "add" }) {
+        let addMeals: Set<String> = Set(acts.compactMap { Assistant.addMeal($0) })
+        if str(answer["kind"]) == "edit", acts.count >= 2, acts.allSatisfy({ str($0["action"]) == "add" }), addMeals.count < 2 {
             answer["reply"] = str(answer["reply"]).replacingOccurrences(of: "Make these changes", with: "Add as a meal (or + for one at a time)")
         }
         if str(answer["kind"]) == "edit", acts.count == 1, let a = acts.first, str(a["action"]) == "add", let g = pos(a["grams"]), num(a["kcal"]) != nil {
@@ -1785,6 +1787,14 @@ enum Assistant {
         return b
     }
 
+    /// The meal an add says it goes in (its target, for an add), when it's one of the day's meals.
+    static func addMeal(_ a: JSON) -> String? {
+        guard str(a["action"]) == "add" else { return nil }
+        let t: String = str(a["target"]).trimmingCharacters(in: .whitespaces).lowercased()
+        guard !t.isEmpty else { return nil }
+        return Meals.all.first { m in let l = m.lowercased(); return l == t || l.hasPrefix(t) || t.hasPrefix(l) }
+    }
+
     /// Carry out an edit: returns what was done, in words.
     @MainActor
     static func apply(_ edit: JSON, meal: String, store: Store) -> [String] {
@@ -1796,8 +1806,10 @@ enum Assistant {
             switch str(a["action"]) {
             case "add":
                 guard let k = num(a["kcal"]), !name.isEmpty else { continue }
-                store.add(basis(name: name, kcal: k, grams: nil, p: num(a["protein_g"]) ?? 0, c: num(a["carbs_g"]) ?? 0, f: num(a["fat_g"]) ?? 0), kcal: k, meal: meal)
-                done.append("Added \(name)")
+                // its own meal when the answer gave one ("croissant in breakfast, the rest as a snack", 6 Dec)
+                let own: String = addMeal(a) ?? meal
+                store.add(basis(name: name, kcal: k, grams: nil, p: num(a["protein_g"]) ?? 0, c: num(a["carbs_g"]) ?? 0, f: num(a["fat_g"]) ?? 0), kcal: k, meal: own)
+                done.append("Added \(name)\(own == meal ? "" : " to \(own)")")
             case "remove":
                 guard let it = match else { done.append("Couldn't find \(target) to remove"); continue }
                 store.delete(str(it["id"])); done.append("Removed \(str(it["name"]))")

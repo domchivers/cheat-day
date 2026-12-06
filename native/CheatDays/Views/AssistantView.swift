@@ -880,7 +880,7 @@ struct AssistantView: View {
     private func describe(_ a: JSON) -> String {
         let name = str(a["name"]).isEmpty ? str(a["target"]) : str(a["name"])
         switch str(a["action"]) {
-        case "add": return "Add \(name)\(num(a["kcal"]).map { ", \(Int($0)) kcal" } ?? "")"
+        case "add": return "Add \(name)\(Assistant.addMeal(a).map { " to \($0)" } ?? "")\(num(a["kcal"]).map { ", \(Int($0)) kcal" } ?? "")"
         case "remove": return "Remove \(str(a["target"]))"
         case "update": return "Change \(str(a["target"]))\(num(a["kcal"]).map { " to \(Int($0)) kcal" } ?? "")"
         case "workout": return "Log \(str(a["activity"])), \(Int(num(a["minutes"]) ?? 0)) min"
