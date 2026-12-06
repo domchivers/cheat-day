@@ -93,7 +93,12 @@ final class AdaptiveTests: XCTestCase {
     func testAChangeIsHeldUntilTheScaleCanShowIt() {
         let six: [Adaptive.Reading] = [("2026-10-31", 79.95), ("2026-11-07", 80.45), ("2026-11-14", 80.05), ("2026-11-21", 79.70),
                                        ("2026-11-28", 80.75), ("2026-12-05", 80.00)].map { Adaptive.Reading(day: $0.0, kg: $0.1) }
-        XCTAssertEqual(Adaptive.rate(six, weighDay: 6, end: "2026-12-07")?.perWeek ?? 1, 0.02, accuracy: 0.01)
+        // the 80.75 after a bigger week counts for less, so the line is flat, not tilted up by it
+        let r = Adaptive.rate(six, weighDay: 6, end: "2026-12-07")
+        XCTAssertEqual(r?.perWeek ?? 1, 0.005, accuracy: 0.012)
+        XCTAssertEqual(r?.eased.map(\.day), ["2026-11-28"])
+        XCTAssertEqual(Adaptive.line(six).map { $0.slope * 7 } ?? 1, 0.02, accuracy: 0.01)   // every reading in full
+        XCTAssertEqual(Adaptive.steadied(Array(six.prefix(4))), [1, 1, 1, 1])               // too few to tell
         XCTAssertTrue(Adaptive.holding(changed: "2026-11-30", readings: six, today: "2026-12-07"))
         let later: [Adaptive.Reading] = ["2026-12-12", "2026-12-19", "2026-12-26"].map { Adaptive.Reading(day: $0, kg: 80.1) }
         XCTAssertTrue(Adaptive.holding(changed: "2026-11-30", readings: six + later, today: "2026-12-21"))     // three weeks: not yet

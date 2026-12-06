@@ -17,19 +17,46 @@ enum Adaptive {
         let left: [Reading]         // on the chart but not counted: another day, or marked as not usual
         let method: String          // "last 5 Saturdays", "last 4 weeks"
         var swing: Double? = nil    // kg the latest reading sits off the earlier trend, when it's over 0.8
+        var eased: [Reading] = []   // counted, but for less: over half a kilo off the middle line through them all
         var perDay: Double { perWeek / 7 }
     }
 
-    /// Least squares through the readings, x in days from the first.
-    static func line(_ pts: [Reading]) -> (slope: Double, intercept: Double)? {
+    /// Least squares through the readings, x in days from the first; with weights, a reading counts for that much.
+    static func line(_ pts: [Reading], weights: [Double]? = nil) -> (slope: Double, intercept: Double)? {
         guard pts.count >= 2, let first = pts.first else { return nil }
-        let t0 = DayKey.date(first.day).timeIntervalSince1970 / 86400
-        let xs = pts.map { DayKey.date($0.day).timeIntervalSince1970 / 86400 - t0 }, ys = pts.map(\.kg)
-        let mx = xs.reduce(0, +) / Double(xs.count), my = ys.reduce(0, +) / Double(ys.count)
-        let den = xs.reduce(0) { $0 + pow($1 - mx, 2) }
+        let t0: Double = DayKey.date(first.day).timeIntervalSince1970 / 86400
+        let xs: [Double] = pts.map { DayKey.date($0.day).timeIntervalSince1970 / 86400 - t0 }, ys: [Double] = pts.map(\.kg)
+        let ws: [Double] = weights?.count == pts.count ? (weights ?? []) : Array(repeating: 1.0, count: pts.count)
+        let sw: Double = ws.reduce(0, +)
+        guard sw > 0 else { return nil }
+        let mx: Double = xs.indices.reduce(0.0) { $0 + ws[$1] * xs[$1] } / sw
+        let my: Double = xs.indices.reduce(0.0) { $0 + ws[$1] * ys[$1] } / sw
+        let den: Double = xs.indices.reduce(0.0) { $0 + ws[$1] * pow(xs[$1] - mx, 2) }
         guard den > 0 else { return nil }
-        let slope = xs.indices.reduce(0) { $0 + (xs[$1] - mx) * (ys[$1] - my) } / den
+        let slope: Double = xs.indices.reduce(0.0) { $0 + ws[$1] * (xs[$1] - mx) * (ys[$1] - my) } / den
         return (slope, my - slope * mx)
+    }
+
+    /// How much each reading counts (7 Dec: the 80.75 after a bigger week tilted six Saturdays). The middle line through
+    /// them all (the median of every pair's slope) isn't moved by one high or low reading; a reading over 0.6 kg off
+    /// it counts for less the further off it is. Under five readings there's too little to tell, so all count. The
+    /// latest always counts in full: whether that one's water is the swing check's call.
+    static let easeKg = 0.6
+    static func steadied(_ pts: [Reading]) -> [Double] {
+        let all: [Double] = Array(repeating: 1.0, count: pts.count)
+        guard pts.count >= 5, let first = pts.first else { return all }
+        func med(_ a: [Double]) -> Double { let b = a.sorted(), m = b.count / 2; return b.count % 2 == 1 ? b[m] : (b[m - 1] + b[m]) / 2 }
+        let t0: Double = DayKey.date(first.day).timeIntervalSince1970 / 86400
+        let xs: [Double] = pts.map { DayKey.date($0.day).timeIntervalSince1970 / 86400 - t0 }
+        var slopes: [Double] = []
+        for a in pts.indices { for b in pts.indices where b > a && xs[b] > xs[a] { slopes.append((pts[b].kg - pts[a].kg) / (xs[b] - xs[a])) } }
+        guard !slopes.isEmpty else { return all }
+        let slope: Double = med(slopes)
+        let base: Double = med(pts.indices.map { pts[$0].kg - slope * xs[$0] })
+        return pts.indices.map { i -> Double in
+            let off: Double = abs(pts[i].kg - (base + slope * xs[i]))
+            return off <= easeKg || i == pts.count - 1 ? 1 : pow(easeKg / off, 2)
+        }
     }
 
     /// With a weigh-in day: the latest 6 usual readings on it. Without one: every usual reading in the last 4 weeks
@@ -50,9 +77,12 @@ enum Adaptive {
         }
         guard used.count >= 3, let first = used.first, let last = used.last,
               DayKey.date(last.day).timeIntervalSince(DayKey.date(first.day)) >= 14 * 86400 - 3600,
-              let fit = line(used) else { return nil }
+              line(used) != nil else { return nil }
+        let weights: [Double] = steadied(used)
+        guard let fit = line(used, weights: weights) else { return nil }
         let left = rows.filter { r in r.day >= first.day && !used.contains(r) }
         var rate = Rate(perWeek: fit.slope * 7, used: used, left: left, method: method)
+        rate.eased = used.indices.filter { weights[$0] < 1 }.map { used[$0] }
         // the latest reading against the line through the ones before it
         if used.count >= 4, let before = line(Array(used.dropLast())) {
             let x = (DayKey.date(last.day).timeIntervalSince1970 - DayKey.date(first.day).timeIntervalSince1970) / 86400

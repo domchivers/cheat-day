@@ -184,8 +184,11 @@ extension Store {
                 let on: String = DayKey.date(ch.day).formatted(.dateTime.day().month(.abbreviated))
                 var moved: String = ""
                 if let a = ch.from, let b = ch.to { moved = " (\(Fmt.int(a)) → \(Fmt.int(b)))" }
-                let weeks: String = Adaptive.holdWeeks(changed: ch.day, readings: rate.used) == 3 ? "three" : "four"
-                verdict = "Your budget changed on \(on)\(moved). Giving it \(weeks) weeks of weigh-ins before judging it."
+                let three: Bool = Adaptive.holdWeeks(changed: ch.day, readings: rate.used) == 3
+                let weeks: String = three ? "three" : "four"
+                // only true when any day's weigh-ins count: with a weigh-in day picked, the others stay off the line
+                let sooner: String = !three && (weighDaySetting ?? -1) < 0 ? " Weigh most days and it takes three." : ""
+                verdict = "Your budget changed on \(on)\(moved). Giving it \(weeks) weeks of weigh-ins before judging it.\(sooner)"
                 held = true
             } else if let s = rate.swing, let last = rate.used.last {
                 verdict = "\(DayKey.date(last.day).formatted(.dateTime.weekday(.wide)))'s \(Fmt.kg(last.kg)) looks like a water swing, \(Fmt.one(abs(s))) kg \(s < 0 ? "under" : "over") your trend. Not changing anything on one reading. We'll check again next week."
