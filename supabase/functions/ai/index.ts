@@ -125,6 +125,9 @@ async function askClaude(req: Request, user: { id: string; email?: string }, job
     if (r.stop_reason === "max_tokens") return json({ error: "too long" }, 502);
     return json({ text, model });
   } catch (e: any) {
+    // (6 Dec) a failed call is written down too, at no cost, with its status: a chat that fell to the backup left no row
+    // and no way to say why. stop reads "error 529" (overloaded), "error 400" (the request refused), "error 0" (no reply)
+    try { await admin.from("ai_usage").insert({ user_id: user.id, job, model, input_tokens: 0, output_tokens: 0, cost: 0, ms: Date.now() - started, stop: `error ${e?.status ?? 0}` }); } catch { /* the answer matters more than the note */ }
     // never the error's own text, which could quote the request
     return json({ error: "Claude failed", status: e?.status ?? 0 }, e?.status === 429 || e?.status === 529 ? 503 : 502);
   }

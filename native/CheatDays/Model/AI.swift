@@ -44,12 +44,15 @@ enum Gemini {
     /// One structured answer: an image and a prompt in, JSON matching the schema out. It carries on for a while if
     /// you leave the app meanwhile (iOS gives about half a minute), so the answer is there when you come back.
     /// With a job, Claude answers (the server picks its model for that job); if it can't, the free Gemini models do.
-    static func ask(schema: JSON, parts: [JSON], quick: Bool = true, tries: Int = 99, job: String? = nil, extra: JSON = [:]) async throws -> JSON {
+    static func ask(schema: JSON, parts: [JSON], quick: Bool = true, tries: Int = 99, job: String? = nil, extra: JSON = [:], backup: Bool = true) async throws -> JSON {
         try await BackgroundWork.run("AI") {
-            if let job, var answer = await claude(job, schema: schema, parts: parts, extra: extra) { answer["via"] = "Claude"; return answer }
+            if let job, var answer = await claude(job, schema: schema, parts: parts, extra: extra, again: !backup) { answer["via"] = "Claude"; return answer }
             // over the daily allowance (AI_DAILY_CALLS on the server, 27 Nov): say so, rather than quietly sending it to the
             // free Gemini instead, which would make the limit no limit
             if job != nil, capped { throw Failure(message: "You've used today's AI. It's back in a few hours, and you can still scan, search or type.") }
+            // (6 Dec) the chat has no backup: a one-off failure became the free model's plate, unseen until the tag was read.
+            // Claude is asked twice, then it says so and nothing is made
+            if job != nil, !backup { throw Failure(message: "That didn't go through. Try again.") }
             var answer = try await askNow(schema: schema, parts: parts, quick: quick, tries: tries)
             if job != nil { answer["via"] = "Gemini (Claude didn't answer)" }
             return answer
@@ -68,7 +71,7 @@ enum Gemini {
         set { if !newValue { cappedAt = nil } }
     }
 
-    private static func claude(_ job: String, schema: JSON, parts: [JSON], extra: JSON = [:]) async -> JSON? {
+    private static func claude(_ job: String, schema: JSON, parts: [JSON], extra: JSON = [:], again: Bool = false) async -> JSON? {
         let body: JSON = ["parts": parts, "schema": schema, "maxTokens": 12000].merging(extra) { _, new in new }
         // The careful model took 25 to 51 s on a nine-dish receipt before any upload (22 Nov): at 60 it was given up on,
         // and the backup's low guess became the card. Given longer, and asked again when it fails straight away.
@@ -82,12 +85,17 @@ enum Gemini {
             }
             if let (d, status) = got, status == 200 {
                 capped = false
-                guard let reply = try? JSONSerialization.jsonObject(with: d) as? JSON, let data = str(reply["text"]).data(using: .utf8) else { return nil }
-                return try? JSONSerialization.jsonObject(with: data) as? JSON
+                if let reply = try? JSONSerialization.jsonObject(with: d) as? JSON, let data = str(reply["text"]).data(using: .utf8),
+                   let made = try? JSONSerialization.jsonObject(with: data) as? JSON { return made }
+                if !(again && attempt == 0 && !Task.isCancelled) { return nil }
+                continue
             }
             let dropped: Bool = got == nil || got?.1 == 502 || got?.1 == 503
             let atOnce: Bool = Date().timeIntervalSince(began) < 15
-            guard careful, attempt == 0, dropped, atOnce, !Task.isCancelled else { return nil }
+            // with no backup behind it, asked again whatever went wrong, unless the first try already used up a minute
+            // or was refused (422), which a second try won't change
+            let worthIt: Bool = again && got?.1 != 422 && Date().timeIntervalSince(began) < 60
+            guard attempt == 0, !Task.isCancelled, worthIt || (careful && dropped && atOnce) else { return nil }
         }
         return nil
     }

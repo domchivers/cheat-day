@@ -58,7 +58,7 @@ enum MealChat {
         let day: String = Assistant.context(store, skip: turns.first { $0.me }?.text ?? "", asking: last.text, leaving: leaving)
         let about: String = last.images.isEmpty && !pics.isEmpty ? " (about the photos from earlier)" : ""
         parts.append(["text": "\(day)\(said.isEmpty ? "" : "Recent conversation:\n\(said)\n")They now say: \"\(last.text)\"\(about)\n"])
-        let answer = try await Gemini.ask(schema: Assistant.mealFormat, parts: parts, quick: false, job: pics.isEmpty ? "chat" : "photos")
+        let answer = try await Gemini.ask(schema: Assistant.mealFormat, parts: parts, quick: false, job: pics.isEmpty ? "chat" : "photos", backup: false)
         var out = shaped(answer, before: before, said: last.text, photos: !last.images.isEmpty, base: base(turns, store: store, leaving: leaving))
         if let m = Meals.named(in: last.text) { out["meal"] = m } else if let m = before?["meal"] as? String, !m.isEmpty { out["meal"] = m }
         return out

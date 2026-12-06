@@ -560,12 +560,12 @@ enum Assistant {
                 a["via"] = "Claude"
                 return a
             }
-            return try await Gemini.ask(schema: shape, parts: parts, quick: simple, job: simple ? "logs" : pics.isEmpty ? "chat" : "photos", extra: lookUp)
+            return try await Gemini.ask(schema: shape, parts: parts, quick: simple, job: simple ? "logs" : pics.isEmpty ? "chat" : "photos", extra: lookUp, backup: false)
         }
         if let t = planned(await takeaway?.value) { first.cancel(); return t }
         var answer = try await first.value
         // "Tap Make these changes" with no changes to tap: the reply said edit but left the edit out. Asked once more.
-        if missingCard(answer) { answer = (try? await Gemini.ask(schema: shape, parts: parts, quick: simple, job: simple ? "logs" : pics.isEmpty ? "chat" : "photos", extra: lookUp)) ?? answer }
+        if missingCard(answer) { answer = (try? await Gemini.ask(schema: shape, parts: parts, quick: simple, job: simple ? "logs" : pics.isEmpty ? "chat" : "photos", extra: lookUp, backup: false)) ?? answer }
         if missingCard(answer) { answer["kind"] = "answer"; answer["reply"] = withoutButtons(str(answer["reply"])) }
         // "Add to lunch": the buttons add to the meal they named, not the one the screen was opened for
         // (6 Dec) the meal they asked for, as the router read it (usually in by now, typed messages only); the word
