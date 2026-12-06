@@ -251,6 +251,11 @@ struct AssistantView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Hold a message to copy it (6 Dec, the owner: "the ability to copy a message would be nice"), like Messages.
+    @ViewBuilder private func copyButton(_ text: String) -> some View {
+        Button { UIPasteboard.general.string = text } label: { Label("Copy", systemImage: "doc.on.doc") }
+    }
+
     @ViewBuilder private func turnView(_ t: Assistant.Turn) -> some View {
         if t.me {
             VStack(alignment: .trailing, spacing: 6) {
@@ -264,11 +269,14 @@ struct AssistantView: View {
                 }
                 Text(t.text).font(.subheadline).padding(12).foregroundStyle(Theme.onAccent)
                     .background(Theme.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .contextMenu { copyButton(t.text) }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 bot(VStack(alignment: .leading, spacing: 8) { Text(Self.rich(t.text)); trailLines(t.result?["trail"] as? [String] ?? []) })
+                    .contextMenu { copyButton(t.text.replacingOccurrences(of: "**", with: "")) }
                 if str(t.result?["engine"]) == "device" {
                     Label("Answered on this iPhone", systemImage: "bolt.fill").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).padding(.leading, 6)
                 }
