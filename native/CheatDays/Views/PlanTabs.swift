@@ -49,7 +49,7 @@ struct PlanTabs: View {
                 .frame(width: w, height: geo.size.height, alignment: .topLeading)
                 .clipped()
                 .contentShape(Rectangle())   // (the swipe kept while the screens under it can't be touched)
-                .modifier(TabSwipe(width: w, move: { dx in move(dx) }, end: { flick in finish(flick: flick, width: w) }, drag: swipe(width: w)))
+                .modifier(TabSwipe(width: w, tab: tab, move: { dx in move(dx) }, end: { flick in finish(flick: flick, width: w) }, drag: swipe(width: w)))
             }
             // down behind the tab bar, as the screens it holds were on their own (19 Nov: they stopped above it, on black)
             .ignoresSafeArea(.container, edges: .bottom)
@@ -71,6 +71,8 @@ struct PlanTabs: View {
                     if scrolling { return }
                     if ay > 12 && ay >= ax { scrolling = true; return }
                     guard ax >= 20, ax > ay * 2 else { return }
+                    // (7 Dec: towards no tab it isn't a swipe; it's a row's own, a weigh-in's Delete)
+                    if (tab == 1 && v.translation.width < 0) || (tab == 0 && v.translation.width > 0) { scrolling = true; return }
                     pullFrom = v.translation.width
                 }
                 move(v.translation.width - (pullFrom ?? 0))
@@ -126,12 +128,13 @@ struct PlanTabs: View {
 /// Plan and Goal's swipe: from iOS 18 UIKit's pan (SideSwipe), before it SwiftUI's drag as it was.
 private struct TabSwipe<G: Gesture>: ViewModifier {
     let width: CGFloat
+    let tab: Int
     let move: (CGFloat) -> Void
     let end: (CGFloat) -> Void
     let drag: G
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
-            content.gesture(SideSwipe(changed: move, ended: { v in end(v / 4) }))
+            content.gesture(SideSwipe(tab: tab, changed: move, ended: { v in end(v / 4) }))
         } else {
             content.simultaneousGesture(drag)
         }
@@ -144,6 +147,9 @@ private struct TabSwipe<G: Gesture>: ViewModifier {
 /// runs alongside it, as with the drag before.
 @available(iOS 18.0, *)
 private struct SideSwipe: UIGestureRecognizerRepresentable {
+    /// The tab showing. Towards a side with no tab the pan never begins (7 Dec: swiping a weigh-in for Delete on Goal
+    /// dragged the whole screen along with the row), so a row's own swipe, or the back swipe on Plan, has the finger.
+    var tab: Int
     /// Pulled this far since it began.
     var changed: (CGFloat) -> Void
     /// Let go at this speed across, in points a second.
@@ -151,9 +157,11 @@ private struct SideSwipe: UIGestureRecognizerRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var from: CGFloat = 0
+        var tab: Int = 0
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard let p = g as? UIPanGestureRecognizer else { return true }
             let t: CGPoint = p.translation(in: p.view)
+            if (tab == 1 && t.x < 0) || (tab == 0 && t.x > 0) { return false }
             return abs(t.x) > abs(t.y) * 2
         }
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool {
@@ -161,10 +169,12 @@ private struct SideSwipe: UIGestureRecognizerRepresentable {
         }
     }
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) { context.coordinator.tab = tab }
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let g = UIPanGestureRecognizer()
         g.maximumNumberOfTouches = 1
         g.delegate = context.coordinator
+        context.coordinator.tab = tab
         return g
     }
     func handleUIGestureRecognizerAction(_ r: UIPanGestureRecognizer, context: Context) {
