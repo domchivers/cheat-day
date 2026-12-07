@@ -11,6 +11,7 @@ struct CheckInView: View {
 
     var body: some View {
         let c = sample ?? store.checkIn
+        let answered: Bool = sample == nil && !store.checkInDue && c.logged > 0   // opened again from Progress: to read, not to choose
         List {
             Section { trend(c) }
             Section {
@@ -34,7 +35,12 @@ struct CheckInView: View {
                     .padding(.vertical, 4)
                 } header: { Text("This week, try") }
             }
-            if let step = c.step {
+            if answered {
+                if let step = c.step { Section { suggestion(c, step) } }
+                Section {
+                    Button { dismiss() } label: { Text("Done").font(.headline).frame(maxWidth: .infinity) }
+                } footer: { Text("You've answered this week's check-in. The next one is on Monday.") }
+            } else if let step = c.step {
                 Section { suggestion(c, step) }
                 // the choice in its own clear row under the card, not squeezed into its foot
                 Section {

@@ -217,6 +217,22 @@ extension Store {
 
     var checkInDue: Bool { str(doc["checkInSeen"]) != checkIn.week && checkIn.logged > 0 }
 
+    /// The answered check-in in a line, for the row on Progress that stays all week (7 Dec: the card was gone once
+    /// answered, with nowhere to read what it said).
+    var checkInLine: String { Store.checkInLine(checkIn, change: budgetChange, now: averageBudget) }
+
+    /// What it found, then what happened to the budget: a change since the week it looked at, or kept as it is.
+    static func checkInLine(_ c: CheckIn, change: (day: String, from: Double?, to: Double?)?, now: Double) -> String {
+        var head: String = "Budget unchanged"
+        if c.held { head = "Giving it time" }
+        else if c.verdict.hasPrefix("On track") { head = "On track" }
+        else if let pace = c.pace, let want = c.want, Adaptive.off(pace, want: want, tol: c.tol ?? 0.12) {
+            head = String(WeekCard.offTitle(more: pace < want, want: want).dropLast())
+        }
+        if let ch = change, ch.day > c.sun, let a = ch.from, let b = ch.to { return "\(head) · \(Fmt.int(a)) → \(Fmt.int(b))" }
+        return head == "Budget unchanged" ? "Budget kept at \(Fmt.int(now))" : "\(head) · budget kept at \(Fmt.int(now))"
+    }
+
     /// The kg a week the check-in aims for (minus is losing): the pace they picked on the weigh-in card, else the plan's,
     /// else one from their goal weight. A goal weight with no plan behind it left the check-in with nothing to aim for,
     /// so the owner's budget never moved however much was logged (28 Nov).

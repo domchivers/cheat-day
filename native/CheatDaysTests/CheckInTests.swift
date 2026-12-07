@@ -27,6 +27,20 @@ final class CheckInTests: XCTestCase {
         XCTAssertEqual(num(dict(d["plan"])["learnedBurn"]), 2300)
     }
 
+    /// The answered check-in stays on Progress as a line: what it found, and what happened to the budget.
+    func testTheAnsweredCheckInReadsAsALine() {
+        var c = CheckIn(week: "2026-12-07", mon: "2026-11-30", sun: "2026-12-06", logged: 7, avg: 2400, workouts: 3, change: 0,
+                        burn: nil, burnDays: 0, burnWeighins: 0, needs: [], pace: 0.01, want: -0.45, now: 2650, suggest: nil)
+        c.tol = 0.12; c.held = true
+        XCTAssertEqual(Store.checkInLine(c, change: ("2026-11-30", 2500, 2650), now: 2650), "Giving it time · budget kept at \(Fmt.int(2650))")
+        c.held = false
+        XCTAssertEqual(Store.checkInLine(c, change: ("2026-12-07", 2650, 2500), now: 2500), "Slower than your plan · \(Fmt.int(2650)) → \(Fmt.int(2500))")
+        c.pace = -0.45; c.verdict = "On track. Budget unchanged."
+        XCTAssertEqual(Store.checkInLine(c, change: nil, now: 2650), "On track · budget kept at \(Fmt.int(2650))")
+        c.pace = nil; c.verdict = ""
+        XCTAssertEqual(Store.checkInLine(c, change: nil, now: 2650), "Budget kept at \(Fmt.int(2650))")
+    }
+
     /// Whatever moves the budget is noted with its day and who did it; changed back the same day, there's nothing to note.
     func testABudgetChangeIsNoted() {
         var d: JSON = ["day": ["date": "2026-11-30", "items": [Any]()] as JSON, "budget": 2500]

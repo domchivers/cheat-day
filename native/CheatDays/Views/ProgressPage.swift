@@ -29,7 +29,7 @@ struct ProgressPage: View {
                     header
                     top.padding(.horizontal, 18).padding(.top, 14)
                     chartCard.padding(.horizontal, 14).padding(.top, 14)
-                    if store.checkInDue { checkInRow.padding(.horizontal, 14).padding(.top, 10) }
+                    if store.checkIn.logged > 0 { checkInRow.padding(.horizontal, 14).padding(.top, 10) }
                     section("Your plan")
                     planCard.padding(.horizontal, 14)
                     weekHeader
@@ -395,13 +395,14 @@ struct ProgressPage: View {
     // MARK: the week
 
     private var checkInRow: some View {
-        NavigationLink { CheckInView() } label: {
+        let due: Bool = store.checkInDue
+        return NavigationLink { CheckInView() } label: {
             HStack(spacing: 12) {
-                Image(systemName: "calendar.badge.checkmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.accent)
+                Image(systemName: "calendar.badge.checkmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(due ? Theme.accent : Color.secondary)
                     .frame(width: 34, height: 34).background(Color(.tertiarySystemFill), in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Your weekly check-in").font(.subheadline.weight(.bold)).foregroundStyle(.primary)
-                    Text("See how the week went and your budget for the next").font(.caption).foregroundStyle(.secondary)
+                    Text(due ? "Your weekly check-in" : "This week's check-in").font(.subheadline.weight(.bold)).foregroundStyle(.primary)
+                    Text(due ? "See how the week went and your budget for the next" : store.checkInLine).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
