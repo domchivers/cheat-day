@@ -112,7 +112,9 @@ struct AssistantView: View {
                     guard t, let last = turns.last?.id else { return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { withAnimation { proxy.scrollTo(last, anchor: .bottom) } }
                 }
-                composer
+                // the box floats over the foot of the chat, as in the Claude app (8 Dec): the chat scrolls on behind its
+                // glass and comes to rest above it, where it used to stop at a hard line
+                .safeAreaInset(edge: .bottom, spacing: 0) { composer }
               }
               .keyboardLift()
             }
