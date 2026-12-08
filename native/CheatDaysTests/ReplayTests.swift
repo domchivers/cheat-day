@@ -156,4 +156,123 @@ final class ReplayTests: XCTestCase {
         // a step that changes nothing isn't added
         XCTAssertEqual(list(Assistant.traced("again", out)["trace"]).count, trace.count)
     }
+
+    // MARK: the mince batch (8 Dec)
+
+    private func mix(_ share: Double, mince: String = "Jindurra Station Extra Lean Beef Mince, raw", from: String = "label") -> JSON {
+        func p(_ name: String, _ g: Double, _ k: Double, _ pr: Double, _ c: Double, _ fat: Double, _ from: String = "estimate") -> JSON {
+            ["name": name, "grams": g * share, "kcal": k * share, "protein_g": pr * share, "carbs_g": c * share, "fat_g": fat * share, "numbers_from": from, "tags": "raw"]
+        }
+        return ["name": "Beef mince mix", "parts": [
+            p(mince, 300, 396, 58.5, 1.8, 15, from), p("Soy sauce", 15, 8, 1, 0.5, 0), p("Dark soy sauce", 6, 5, 0.2, 1, 0),
+            p("Oyster sauce", 15, 17, 0.4, 3.2, 0.2), p("Brown sugar", 10, 37, 0, 9.7, 0), p("Sesame oil", 2, 18, 0, 0, 2),
+        ] as [Any]]
+    }
+    private func kcal(_ e: JSON) -> Double { list(e["parts"]).reduce(0) { $0 + (num($1["kcal"]) ?? 0) } }
+
+    /// The batch from a photo of the pack keeps their weights, and a pack's label never sends it to the shop's numbers
+    /// (the 500 g pack resized 300 g of mince and its sauces to 431 g and 687 kcal).
+    func testAPackPhotoKeepsTheBatchAsWeighed() async {
+        offline()
+        var first = await replay(mix(1), said: "Lean beef in image - 300g 15g soy sauce 6g dark soy sauce 15g oyster sauce 10g brown sugar 2g sesame oil", photos: true)
+        XCTAssertEqual(grams(first), 348, accuracy: 1)
+        XCTAssertEqual(kcal(first), 479, accuracy: 12)
+        first["shop"] = "Aldi"; first["shop_items"] = "Extra lean beef mince x1"
+        let shop = await Assistant.fromShop(first)
+        XCTAssertNil(shop)
+    }
+
+    /// "Raw", after being asked: a third of each part. The AI's share came back with numbers that can't be true (5 g of
+    /// oyster sauce at 25 kcal, 1 g of sesame oil at 17) and they stood as its own, 206 kcal where a third is about 161.
+    func testAShareWithImpossibleNumbersTakesTheTables() async {
+        offline()
+        let first = await replay(mix(1), said: "Lean beef in image - 300g 15g soy sauce 6g dark soy sauce 15g oyster sauce 10g brown sugar 2g sesame oil", photos: true)
+        let wrong: JSON = ["name": "Beef mince mix", "parts": [
+            ["name": "Jindurra Station Extra Lean Beef Mince", "grams": 101, "kcal": 133, "protein_g": 21.7, "carbs_g": 0, "fat_g": 5, "numbers_from": "brand"] as JSON,
+            ["name": "Soy sauce", "grams": 5, "kcal": 3, "protein_g": 0.4, "carbs_g": 0.3, "fat_g": 0, "numbers_from": "estimate"] as JSON,
+            ["name": "Dark soy sauce", "grams": 2, "kcal": 1, "protein_g": 0.1, "carbs_g": 0.1, "fat_g": 0, "numbers_from": "estimate"] as JSON,
+            ["name": "Oyster sauce", "grams": 5, "kcal": 25, "protein_g": 0.4, "carbs_g": 6.2, "fat_g": 0.5, "numbers_from": "estimate"] as JSON,
+            ["name": "Brown sugar", "grams": 3, "kcal": 25, "protein_g": 0, "carbs_g": 6.2, "fat_g": 0, "numbers_from": "estimate"] as JSON,
+            ["name": "Sesame oil", "grams": 1, "kcal": 17, "protein_g": 0, "carbs_g": 0, "fat_g": 1.9, "numbers_from": "estimate"] as JSON,
+        ] as [Any]]
+        let out = await replay(wrong, said: "Raw", earlier: [first])
+        for p in list(out["parts"]) { XCTAssertTrue(Assistant.physical(p), "\(str(p["name"])): \(num(p["kcal"]) ?? 0) kcal for \(num(p["grams"]) ?? 0) g") }
+        XCTAssertEqual(kcal(out), 161, accuracy: 12)
+    }
+
+    /// A share by cooked weight comes back as each raw part at that share (46% of the batch: 138 g of raw mince), and
+    /// the checks after leave it there: it isn't pulled back to a third of the raw weights.
+    func testACookedShareOfTheBatchHolds() async {
+        offline()
+        let first = await replay(mix(1), said: "Lean beef in image - 300g 15g soy sauce 6g dark soy sauce 15g oyster sauce 10g brown sugar 2g sesame oil", photos: true)
+        let out = await replay(mix(117.0 / 255), said: "cooked, 255g", earlier: [first])
+        XCTAssertEqual(kcal(out), 479 * 117.0 / 255, accuracy: 12)
+        let haiku = await replay(mix(117.0 / 255, mince: "Beef mince, extra lean, raw", from: "brand"), said: "cooked, 255g", earlier: [first])
+        XCTAssertEqual(kcal(haiku), 479 * 117.0 / 255, accuracy: 15)
+    }
+
+    // MARK: the 8 Dec read-through of the checks
+
+    /// A card set to 66% and then asked for in full: the full grams stand. With no percentage on the card, the weights
+    /// they set are still held.
+    func testTheFullOneComesBackAfterAPercentage() {
+        var before = mix(0.66)
+        before["parts"] = list(before["parts"]).map { p -> JSON in var x = p; x["locked"] = true; return x }
+        before["pctBase"] = 348.0; before["portion_g"] = 348 * 0.66
+        let full = Assistant.held(mix(1), before: before, said: "Give me the full original one").estimate
+        XCTAssertEqual(grams(full), 348, accuracy: 2)
+        before["pctBase"] = 348 * 0.66
+        let kept = Assistant.held(mix(1), before: before, said: "Give me the full original one").estimate
+        XCTAssertEqual(grams(kept), 348 * 0.66, accuracy: 2)
+    }
+
+    /// Numbers they gave earlier in the chat are still theirs when a later message only says how much; a label typed
+    /// out with its figures is a label without a photo.
+    func testTheirNumbersFromEarlierInTheChatStayTheirs() {
+        func from(_ e: JSON) -> String { str(list(e["parts"]).first?["numbers_from"]) }
+        let chicken: JSON = ["parts": [["name": "Chicken breast, boiled", "grams": 200, "numbers_from": "them"] as JSON]]
+        XCTAssertEqual(from(Assistant.tidied(chicken, said: "I'm having 200 g for lunch", photos: false, chat: ["918 g chicken breast, boiled, now 553 g"])), "them")
+        XCTAssertEqual(from(Assistant.tidied(chicken, said: "I'm having 200 g for lunch", photos: false)), "estimate")
+        let typed: JSON = ["parts": [["name": "Roast chicken", "grams": 150, "numbers_from": "label"] as JSON]]
+        XCTAssertEqual(from(Assistant.tidied(typed, said: "The packet says 163 kcal and 28 g protein per 100 g, I had 150 g", photos: false)), "label")
+    }
+
+    /// One name for one food, and numbers that only just could be true.
+    func testNamesAndSmallPartsAreToldApart() {
+        XCTAssertTrue(Assistant.sameNamed("Soy sauce", "Dark soy sauce"))
+        XCTAssertFalse(Assistant.sameNamed("Soy sauce", "Oyster sauce"))
+        XCTAssertFalse(Assistant.sameNamed("Sesame oil", "Sesame seeds"))
+        XCTAssertFalse(Assistant.believable(["name": "Oyster sauce", "grams": 5, "kcal": 25, "protein_g": 0.3, "carbs_g": 5.5, "fat_g": 0]))
+        XCTAssertTrue(Assistant.believable(["name": "Oyster sauce", "grams": 15, "kcal": 17, "protein_g": 0.4, "carbs_g": 3.2, "fat_g": 0.2]))
+        XCTAssertTrue(Sanity.prefersDatabase(884, aiKcal: 45, grams: 10, name: "Olive oil"))
+        XCTAssertEqual(Assistant.gramsSaid(2.5), "2.5")
+        XCTAssertEqual(Assistant.gramsSaid(150.4), "150")
+    }
+
+    /// A plate they put on the scale is never swapped for a shop's serve weights.
+    func testAWeighedPlateIsntSentToTheShop() async {
+        var plate = dinner()
+        plate["shop"] = "Nando's"; plate["shop_items"] = "Chicken, rice and broccoli x1"; plate["weighedTotal"] = 520.0
+        let shop = await Assistant.fromShop(plate)
+        XCTAssertNil(shop)
+    }
+
+    /// A weight they typed for one part isn't shared out again when the plate's total comes from the scale.
+    func testATypedPartKeepsItsWeightOnAWeighedPlate() {
+        var plate = dinner(150, 200, 150)
+        var parts = list(plate["parts"])
+        parts[0]["locked"] = true
+        plate["parts"] = parts
+        let out = Assistant.totalled(plate, 520, from: "typed")
+        XCTAssertEqual(num(list(out["parts"])[0]["grams"]) ?? 0, 150, accuracy: 0.5)
+        XCTAssertEqual(grams(out), 520, accuracy: 3)
+    }
+
+    /// Their own numbers for a sauce carry to the next amount of it, though it has no protein to be told by.
+    func testTheirOwnDressingKeepsItsNumbers() {
+        let first: JSON = ["parts": [["name": "Dressing", "grams": 20, "kcal": 62, "protein_g": 0, "carbs_g": 2, "fat_g": 6, "numbers_from": "them", "src": "them"] as JSON]]
+        let next: JSON = ["parts": [["name": "Dressing", "grams": 15, "kcal": 68, "protein_g": 0.2, "carbs_g": 1, "fat_g": 7, "src": "afcd"] as JSON]]
+        let out = Assistant.steady(next, earlier: [first])
+        XCTAssertEqual(num(list(out["parts"])[0]["kcal"]) ?? 0, 47, accuracy: 1)
+    }
 }

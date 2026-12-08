@@ -114,7 +114,7 @@ struct AssistantView: View {
                 }
                 // the box floats over the foot of the chat, as in the Claude app (8 Dec): the chat scrolls on behind its
                 // glass and comes to rest above it, where it used to stop at a hard line
-                .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+                .safeAreaInset(edge: .bottom, spacing: 0) { composer.chatFoot() }
               }
               .keyboardLift()
             }
@@ -658,7 +658,9 @@ struct AssistantView: View {
 
     private func scaled(_ p: JSON, _ f: Double) -> JSON {
         var x = p
-        x["grams"] = ((num(p["grams"]) ?? 0) * f).rounded(); x["kcal"] = ((num(p["kcal"]) ?? 0) * f).rounded()
+        // small parts keep a decimal: 2 g of oil at 20% went to 0 g and 0 kcal, and stayed 0 at any percentage after
+        func kept(_ v: Double) -> Double { v < 10 ? (v * 10).rounded() / 10 : v.rounded() }
+        x["grams"] = kept((num(p["grams"]) ?? 0) * f); x["kcal"] = kept((num(p["kcal"]) ?? 0) * f)
         for m in ["protein_g", "carbs_g", "fat_g"] { if let v = num(p[m]) { x[m] = v * f } }
         return x
     }
@@ -1518,7 +1520,18 @@ struct AssistantView: View {
                     // and a food already worked out in this chat, under another name or amount, keeps those numbers too
                     let others: [Assistant.Turn] = turns.filter { (t: Assistant.Turn) -> Bool in !t.me && t.id != turn.id && !Assistant.roughCard(t.result) }
                     let cards: [JSON] = others.compactMap { (t: Assistant.Turn) -> JSON? in t.result?["estimate"] as? JSON }
-                    let checked = await Assistant.checkedCard(e, before: before, earlier: cards)
+                    let checkedAsSaid = await Assistant.checkedCard(e, before: before, earlier: cards)
+                    // "how much rice for 300 kcal?": the amount that gives those calories by the checked numbers (230 g),
+                    // not the AI's guess at it (300 g, which the tables then made 390 kcal)
+                    var fitted: JSON? = nil
+                    if let target = Assistant.calorieTarget(t), let was = pos(checkedAsSaid["portion_g"]) {
+                        let f = dict(Assistant.fitToCalories(["kind": "estimate", "estimate": checkedAsSaid, "reply": ""], target: target)["estimate"])
+                        if let g = pos(f["portion_g"]), abs(g - was) >= 1 {
+                            fitted = f
+                            fitted?["shopNote"] = "\(Fmt.int(g)) g is what gives \(Fmt.int(target)) kcal by the food tables"
+                        }
+                    }
+                    let checked: JSON = fitted ?? checkedAsSaid
                     // the parts no food table had (the sparkle): kept, so the tables can be filled where they're used
                     let gaps = CheatDays.list(checked["parts"]).filter { str($0["src"]) == "ai" }.map { str($0["name"]) }
                     if !gaps.isEmpty { store.perform(["type": "gaps", "names": gaps, "at": ISO.now()]) }
@@ -1532,7 +1545,11 @@ struct AssistantView: View {
                     let shop = await Assistant.fromShop(checked)
                     if let i = turns.firstIndex(where: { $0.id == turn.id }), var res = turns[i].result {
                         let untouched = dict(res["estimate"])["aiPortion"] == nil && !done[turn.id, default: ""].contains("est")
-                        if let shop, untouched { res["estimate"] = Assistant.carried(checked, shop, "the shop's own numbers") }
+                        if let shop, untouched {
+                            var card = Assistant.carried(checked, shop, "the shop's own numbers")
+                            card["pctBase"] = card["portion_g"]   // the shop's card is 100%, not 144% of the one it replaced
+                            res["estimate"] = card
+                        }
                         res["trail"] = Assistant.trail(dict(res["estimate"]), shopFound: shop != nil && untouched)
                         withAnimation { turns[i].result = res }
                     }
@@ -1791,6 +1808,27 @@ extension View {
     }
     @ViewBuilder func composerBar() -> some View {
         if #available(iOS 26, *) { self } else { background(.regularMaterial) }
+    }
+    /// The assistant's box where it floats over the chat (8 Dec): lower, in the room the home bar's margin left empty,
+    /// and the chat behind and below it blurred and dimmed with a fall-off, as in the Claude app; sharp above the box. A bright bubble behind the bare
+    /// glass washed half the box purple and hid "Ask, or say what you ate".
+    func chatFoot() -> some View {
+        padding(.bottom, 12)
+            .background(alignment: .bottom) { ChatFootBlur() }
+            .ignoresSafeArea(.container, edges: .bottom)
+    }
+}
+
+/// The blur behind and below the floating chat box, none above it: nothing at the box's top edge, full a little way down.
+struct ChatFootBlur: View {
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+            LinearGradient(colors: [Theme.bg.opacity(0), Theme.bg.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+        }
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4), .init(color: .black, location: 1)],
+                             startPoint: .top, endPoint: .bottom))
+        .allowsHitTesting(false)
     }
 }
 

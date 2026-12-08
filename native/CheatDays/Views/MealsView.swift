@@ -623,8 +623,10 @@ private struct IngredientAsk: View {
             "name": ["type": "string"] as JSON,
             "usda_name": ["type": "string", "description": "the closest USDA FoodData Central description"] as JSON,
             "grams": ["type": "number", "description": "weight as used in the recipe"] as JSON,
-            "kcal": ["type": "number"] as JSON, "protein_g": ["type": "number"] as JSON, "carbs_g": ["type": "number"] as JSON, "fat_g": ["type": "number"] as JSON
-        ] as JSON, "required": ["name", "usda_name", "grams", "kcal", "protein_g", "carbs_g", "fat_g"]] as JSON] as JSON
+            "kcal": ["type": "number"] as JSON, "protein_g": ["type": "number"] as JSON, "carbs_g": ["type": "number"] as JSON, "fat_g": ["type": "number"] as JSON,
+            // their own numbers stay theirs: "200 g my protein yoghurt, 60 kcal per 100 g" was given the food table's yoghurt
+            "numbers_from": ["type": "string", "enum": ["them", "estimate"], "description": "them: they gave this ingredient's calories or macros themselves (a weight alone isn't that); estimate: otherwise"] as JSON
+        ] as JSON, "required": ["name", "usda_name", "grams", "kcal", "protein_g", "carbs_g", "fat_g", "numbers_from"]] as JSON] as JSON
     ] as JSON, "required": ["items"]]
 
     var body: some View {

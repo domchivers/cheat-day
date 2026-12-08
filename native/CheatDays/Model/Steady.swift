@@ -126,6 +126,8 @@ extension Assistant {
         var parts = CheatDays.list(e["parts"])
         func fixed(_ p: JSON) -> Bool {
             ["label", "them", "brand"].contains(str(p["numbers_from"])) || ["label", "them", "web"].contains(str(p["src"])) || str(p["weighed"]) == "weighed"
+                // a weight they typed for one part ("150 g chicken, rest rice · weighed 520 g") isn't shared out again
+                || (p["locked"] as? Bool == true && str(p["weighed"]) != "share")
         }
         let share = parts.indices.filter { !fixed(parts[$0]) && pos(parts[$0]["grams"]) != nil }
         guard !share.isEmpty else { return e }
@@ -189,6 +191,11 @@ extension Assistant {
         let saysAmount = givesAmount(said), again = asksAgainOnly(said)
         let saidWords = Set(FoodTable.words(said).filter { $0.count >= 4 })
         var notes: [String] = [], changed = false
+        // a card they'd set to a percentage: how much bigger the full one is
+        let fullF: Double? = {
+            guard let b = pos(before?["pctBase"]), let n = pos(before?["portion_g"]), abs(b - n) > max(1, b * 0.01) else { return nil }
+            return b / n
+        }()
         // Each earlier part answers to one new part at most: the one of the same name, else one that sounds like it.
         // A plate's lamb gyros and chicken gyros were both held to the one "gyros meat" of the card before, each put at
         // its 160 g, and the plate came out with 320 g of meat where the look had said 260.
@@ -259,6 +266,12 @@ extension Assistant {
             }
             // nothing new from them: as it was
             if again || (locked && !amount) {
+                // asked for in full again ("give me the full original one" after 66%): the full grams are right, not a
+                // drift to put back to the percentage they'd set
+                if let k = fullF, abs(g - wasG * k) <= max(1, wasG * k * 0.03) {
+                    keep((g * (1 - lockedSlack), g * (1 + lockedSlack)), locked: true)
+                    return p
+                }
                 // A sauce's few grams count too: their 7.5 g of soy, 3.8 g of dark soy and 2.5 g of sesame oil came back as
                 // 7, 3 and 2 on a follow-up, each under the 1 g this used to need (24 Nov). Put back without a word when
                 // it's under a gram.

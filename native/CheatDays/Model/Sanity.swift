@@ -209,6 +209,9 @@ enum Sanity {
         if db < 5 && r != nil { return false }   // "2 kcal per 100 g" for cabbage: a unit mix-up, not a better number
         if ai > 0 && db >= ai * 0.55 && db <= ai * 1.8 { return fits(db) || !fits(ai) }
         if ai < 10 { return db >= 5 && fits(db) }   // the AI said next to nothing: a sensible database value wins
+        // a spoonful, far from the table: the table's. 10 g of olive oil at 45 kcal and 5 g of oyster sauce at 25 were
+        // kept as "another food"; for a sauce or a food with no range, both numbers "fit", and nothing chose (8 Dec)
+        if grams > 0 && grams <= 20 { return fits(db) }
         return fits(db) && !fits(ai)
     }
 

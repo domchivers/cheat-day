@@ -97,6 +97,9 @@ enum ChainMenu {
                                "carbs_g": it.carbs ?? 0, "fat_g": it.fat ?? 0, "source": c.source]
             var x: JSON = a.grams.map { ["name": it.name, "grams": $0] as JSON } ?? ["name": it.name, "servings": a.count]
             if it.serveG == nil {
+                // a weight they had of it, and no serve weight to scale by: not the whole serve's calories ("125 g of
+                // their large chips" came out as all of them, 0 g); the estimate stands
+                if a.grams != nil { return nil }
                 // no serve weight published: counted by how many, its grams left as the AI saw them
                 x["kcal"] = (it.kcal * a.count).rounded()
                 for (k, v) in [("protein_g", it.protein), ("carbs_g", it.carbs), ("fat_g", it.fat)] { x[k] = (v ?? 0) * a.count }
