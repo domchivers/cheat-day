@@ -295,7 +295,7 @@ struct SessionView: View {
             if let how = steadyHow(ex.name) {
                 Label(how, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary).opacity(ex.complete ? 0.55 : 1)
             }
-            if let t = planTarget(ex.name) {
+            if let t = planTarget(ex.name) ?? store.ownTarget(ex.name, session: s.startedAt) {
                 Label(t.hint, systemImage: t.up ? "arrow.up.right.circle.fill" : "target")
                     .font(.footnote).foregroundStyle(t.up ? Color.green : .secondary).opacity(ex.complete ? 0.55 : 1)
             } else {

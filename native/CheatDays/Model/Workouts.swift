@@ -297,9 +297,12 @@ extension Store {
 
     func startSession(_ routine: JSON?) {
         let s = LiveSession(startedAt: Double(nowMs()), name: str(routine?["name"]), routineId: (routine?["id"] as? String),
-                            exercises: list(routine?["exercises"]).map { r in
+                            exercises: list(routine?["exercises"]).map { (r: JSON) -> LiveExercise in
                                 // the sets you did last time, however many; the routine's own count is for the first time
-                                liveExercise(str(r["exercise"]), sets: num(r["sets"]), reps: num(r["reps"]), kg: num(r["kg"]))
+                                var e: LiveExercise = liveExercise(str(r["exercise"]), sets: num(r["sets"]), reps: num(r["reps"]), kg: num(r["kg"]))
+                                // every set reached the bar last time: the new weight is filled in (ownTarget)
+                                if (routine?["id"] as? String)?.hasPrefix("plan:") != true, let t = ownTarget(e.name), t.up, t.kg > 0 { e.sets = e.sets.map { _ in LiveSet(reps: Double(t.reps), kg: t.kg) } }
+                                return e
                             })
         saveSession(s)
     }

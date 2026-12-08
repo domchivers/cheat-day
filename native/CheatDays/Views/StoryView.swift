@@ -68,6 +68,10 @@ struct StoryView: View {
     @State private var drag: CGFloat = 1000
     @State private var sent = false
     @FocusState private var typing: Bool
+    // the keyboard's top and this screen's bottom, watched directly (KeyboardWatch): the message box sits on the keyboard
+    @State private var keysTop: CGFloat?
+    @State private var footBase: CGFloat = 0
+    private var keysLift: CGFloat { keysTop.map { max(0, footBase - $0) } ?? 0 }
     private static let seconds = 5.0
 
     enum Slide { case snap(JSON), post(JSON), meal(String, [JSON]), workout(JSON) }
@@ -259,9 +263,10 @@ struct StoryView: View {
                     .buttonStyle(.plain).padding(.bottom, 72).accessibilityIdentifier("tagged-add")
                     .opacity((bare ? 0 : 1) * footerIn * max(0, 1 - Double(abs(swipe) / max(1, width * 0.4))))
                 }
-                footer(s[min(slide, s.count - 1)]).frame(height: 52).padding(.horizontal, 8).padding(.bottom, typing ? 6 : 0)
+                footer(s[min(slide, s.count - 1)]).frame(height: 52).padding(.horizontal, 8).padding(.bottom, (typing ? 6 : 0) + keysLift)
                     .opacity((bare ? 0 : 1) * footerIn * max(0, 1 - Double(abs(swipe) / max(1, width * 0.4))))
                 }
+                .modifier(KeyboardWatch(top: $keysTop, base: $footBase))
                 .animation(.easeOut(duration: 0.18), value: typing)
                 // the row of emoji is open: a tap anywhere else puts it away
                 if reacting { Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { withAnimation(.snappy(duration: 0.2)) { reacting = false } } }

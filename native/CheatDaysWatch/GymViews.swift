@@ -249,7 +249,11 @@ struct SetView: View {
                 .focused($focused)
                 .digitalCrownRotation(editing == .kg ? $kg : $reps, from: 0, through: editing == .kg ? 500 : 100,
                                       by: editing == .kg ? l.step : 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
-                Text(lastLine(l)).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary).lineLimit(2)
+                if let aim = l.aim {
+                    Text(aim).font(.system(size: 10, weight: .bold)).foregroundStyle(.green).lineLimit(2)
+                } else {
+                    Text(lastLine(l)).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary).lineLimit(2)
+                }
                 Button { done(Weight.snap(kg), max(1, reps.rounded())) } label: {
                     Text("Done").font(.headline.weight(.heavy)).foregroundStyle(theme.onAccent)
                         .frame(maxWidth: .infinity).frame(height: 40)

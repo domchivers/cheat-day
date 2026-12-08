@@ -432,12 +432,28 @@ struct Target { let reps: Int; let kg: Double; let sets: Int; let hint: String; 
 enum Progression {
     static func step(_ name: String, kg: Double) -> Double {
         let n = name.lowercased()
-        if ["dumbbell", "goblet", "curl", "raise", "fly", "extension", "arnold", "kettlebell"].contains(where: { n.contains($0) }) { return 2 }
+        if ["dumbbell", "goblet", "curl", "raise", "fly", "flies", "extension", "arnold", "kettlebell"].contains(where: { n.contains($0) }) { return 2 }
         if ["squat", "deadlift", "leg press", "hip thrust"].contains(where: { n.contains($0) }) { return kg >= 40 ? 5 : 2.5 }
         return 2.5
     }
 
     static func snap(_ kg: Double, _ step: Double) -> Double { max(step, (kg / step).rounded() * step) }
+
+    /// One of their own routines has no rep range, so their sets give it (9 Dec, design/routine-targets-mockup.html):
+    /// every set up to the best set of the first time at this weight, and at least two above its lowest. From the first
+    /// time at the weight, not last time, so the bar stays put while they work up to it (`past`, newest first).
+    static func ownMove(_ name: String, last: [(reps: Double, kg: Double)], past: [[(reps: Double, kg: Double)]]) -> PlanMove {
+        let kg: Double = last.map { $0.kg }.max() ?? 0
+        var first: [(reps: Double, kg: Double)] = last
+        for s in past {
+            if s.isEmpty { continue }
+            guard s.allSatisfy({ abs($0.kg - kg) < 0.01 && $0.reps > 0 }) else { break }
+            first = s
+        }
+        let reps: [Int] = first.map { Int($0.reps) }
+        let low: Int = max(1, reps.min() ?? 8), top: Int = reps.max() ?? low
+        return PlanMove(exercise: name, sets: max(1, last.count), low: low, high: max(top, low + 2))
+    }
 
     /// Today's aim for a move (4 Dec, rule sheet): double progression, plus reps left (`left`, 4 or more on the last
     /// set is an early go-up), a sore spot that hurt 4–5 last time holding the weight (`hold`, the area's name), and
@@ -561,6 +577,30 @@ extension Store {
     func liftedOn(_ date: String) -> Bool { workouts(on: date).contains { !list($0["lifts"]).isEmpty } }
 
     // MARK: the plan's rules at the gym (4 Dec, design/plan-workout-additions-mockup.html, plan-injury-mockup-v2.html)
+
+    /// Today's aim for an exercise in one of their own routines: the same rule the plan's moves get, from their own
+    /// sets. Nil for a new exercise, or when last time's sets weren't all at one weight (a pyramid has no one bar).
+    func ownTarget(_ name: String) -> Target? {
+        guard let last = lastSets(name), !last.isEmpty, last.allSatisfy({ $0.reps > 0 }) else { return nil }
+        let kg: Double = last[0].kg
+        guard last.allSatisfy({ abs($0.kg - kg) < 0.01 }) else { return nil }
+        let past: [[(reps: Double, kg: Double)]] = sessions(of: name).map { s in
+            list(s.lift["detail"]).map { (d: JSON) -> (reps: Double, kg: Double) in (num(d["reps"]) ?? 0, num(d["kg"]) ?? 0) }
+        }
+        let m: PlanMove = Progression.ownMove(name, last: last, past: past)
+        return Progression.target(m, last: last, deload: false, left: toFailure ? nil : lastLeft(name))
+    }
+
+    /// The same, worked out once per exercise per session (it reads all of History, and the session redraws often).
+    private static var ownMemo: (session: Double, aims: [String: Target?]) = (0, [:])
+    func ownTarget(_ name: String, session: Double) -> Target? {
+        if Self.ownMemo.session != session { Self.ownMemo = (session, [:]) }
+        let key: String = name.lowercased()
+        if let t = Self.ownMemo.aims[key] { return t }
+        let t: Target? = ownTarget(name)
+        Self.ownMemo.aims[key] = t
+        return t
+    }
 
     /// Today's aim for a plan move: its sore spot, if it has one, holding it or easing it; reps left from last time.
     func target(for m: PlanMove, plan: WorkoutPlan) -> Target {

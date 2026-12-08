@@ -74,25 +74,31 @@ enum WatchGymSide {
     }
 
     /// Last time's sets and the best set, worked out once per exercise per session (they read all of History).
-    private static var memo: (session: Double, lines: [String: (last: [String], best: String)]) = (0, [:])
+    private static var memo: (session: Double, lines: [String: (last: [String], best: String, aim: String?)]) = (0, [:])
 
     static func live(_ s: LiveSession, store: Store) -> WatchGym.Live {
         if memo.session != s.startedAt { memo = (s.startedAt, [:]) }
         let lifts: [WatchGym.Lift] = s.exercises.map { (e: LiveExercise) -> WatchGym.Lift in
             let key: String = e.name.lowercased()
-            let lines: (last: [String], best: String)
+            let lines: (last: [String], best: String, aim: String?)
             if let m = memo.lines[key] { lines = m } else {
                 let last: [String] = (store.lastSets(e.name) ?? []).map { setText(kg: $0.kg, reps: $0.reps) }
                 let b: JSON? = store.exercise(e.name)?["bestSet"] as? JSON
                 let best: String = b.map { setText(kg: num($0["kg"]) ?? 0, reps: num($0["reps"]) ?? 0) } ?? ""
-                lines = (last, best)
+                // going up today: the plan's own aim for its moves, theirs for a routine's
+                var t: Target? = nil
+                if let rid = s.routineId, rid.hasPrefix("plan:"), let plan = store.workoutPlan, let ps = plan.sessions.first(where: { "plan:\($0.id)" == rid }),
+                   let m = ps.moves.first(where: { $0.exercise.lowercased() == key }) { t = store.target(for: m, plan: plan) }
+                if t == nil { t = store.ownTarget(e.name) }
+                let aim: String? = t.flatMap { $0.up && $0.kg > 0 ? "Go up to \(Fmt.kg($0.kg)) kg" : nil }
+                lines = (last, best, aim)
                 memo.lines[key] = lines
             }
             return WatchGym.Lift(name: e.name.isEmpty ? "Exercise" : e.name,
                                  sets: e.sets.map { WatchGym.LiftSet(reps: $0.reps, kg: $0.kg, done: $0.done, pb: $0.pb) },
                                  last: e.sets.indices.map { $0 < lines.last.count ? lines.last[$0] : "" },
                                  best: lines.best,
-                                 step: Progression.step(e.name, kg: e.sets.first?.kg ?? 0))
+                                 step: Progression.step(e.name, kg: e.sets.first?.kg ?? 0), aim: lines.aim)
         }
         return WatchGym.Live(startedAt: s.startedAt, name: sessionName(s, store: store), restUntil: s.restUntil, lifts: lifts)
     }

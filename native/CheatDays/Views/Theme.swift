@@ -392,6 +392,29 @@ struct KeyboardLift: ViewModifier {
     }
 }
 
+/// Watches the keyboard for a screen that places its own foot over it: where the keyboard's top is (screen points, nil
+/// when it's away) and where the screen's own bottom is. The story's message box went by SwiftUI's keyboard safe area,
+/// which in a full-screen cover sometimes isn't there: the box stayed under the keyboard until something made the
+/// screen lay out again (a screenshot did, 9 Dec).
+struct KeyboardWatch: ViewModifier {
+    @Binding var top: CGFloat?
+    @Binding var base: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { base = $0 }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
+                guard let f = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                let screen = UIScreen.main.bounds.height
+                withAnimation(.snappy(duration: 0.25)) { top = f.minY >= screen - 1 || f.height < 1 ? nil : f.minY }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                withAnimation(.snappy(duration: 0.25)) { top = nil }
+            }
+    }
+}
+
 /// For a list of boxes with a bar pinned over its foot. Locking the phone with the keyboard up could leave the
 /// keyboard's safe area behind, squashing the whole list and stranding the bar mid-screen; so the list ignores the
 /// keyboard and makes its own room: a bottom margin the keyboard's height, and the box being typed in scrolled clear.

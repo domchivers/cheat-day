@@ -59,6 +59,8 @@ struct WatchGym: Codable, Equatable {
         var best: String
         /// What the crown moves the weight by.
         var step: Double
+        /// "Go up to 88 kg", when last time earned it (9 Dec); nil otherwise, and from a phone that doesn't send it.
+        var aim: String? = nil
     }
 
     struct LiftSet: Codable, Equatable {

@@ -144,4 +144,29 @@ final class PlanRulesTests: XCTestCase {
         let out = PlanRules.balanceWork(s)
         XCTAssertEqual(out.filter { $0.moves.contains { $0.exercise == "Heel-to-toe walk" } }.count, 3)
     }
+
+    /// Their own routine (9 Dec): the bar is the best set of the first time at this weight, at least two above its
+    /// lowest, and it stays there while they work up to it.
+    func testTheirOwnRoutineGetsATarget() {
+        typealias Sets = [(reps: Double, kg: Double)]
+        let first: Sets = [(16, 86), (13, 86), (12, 86)]
+        var m = Progression.ownMove("Chest flies", last: first, past: [first])
+        XCTAssertEqual(m.high, 16)
+        var t = Progression.target(m, last: first, deload: false)
+        XCTAssertFalse(t.up)
+        XCTAssertEqual(t.kg, 86)
+        XCTAssertTrue(t.hint.contains("every set hits 16"), t.hint)
+        // every set there: up by the step for a fly, and the bar didn't move on the way (16, 14, 13 in between)
+        let top: Sets = [(16, 86), (16, 86), (16, 86)]
+        m = Progression.ownMove("Chest flies", last: top, past: [top, [(16, 86), (14, 86), (13, 86)], first, [(12, 84), (12, 84), (12, 84)]])
+        XCTAssertEqual(m.high, 16)
+        t = Progression.target(m, last: top, deload: false)
+        XCTAssertTrue(t.up)
+        XCTAssertEqual(t.kg, 88)
+        // three equal sets aren't the top straight away: two more reps first
+        let flat: Sets = [(8, 60), (8, 60), (8, 60)]
+        m = Progression.ownMove("Bench press", last: flat, past: [flat])
+        XCTAssertEqual(m.high, 10)
+        XCTAssertFalse(Progression.target(m, last: flat, deload: false).up)
+    }
 }
