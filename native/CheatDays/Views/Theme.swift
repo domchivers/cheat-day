@@ -407,8 +407,10 @@ struct KeyboardWatch: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .ignoresSafeArea(.keyboard, edges: .bottom)
+            // measured on the content itself, inside the ignore: outside it the frame is the one that stops at the
+            // keyboard, so the bottom read as the keyboard's top and the lift came out nought (1.5.35)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { base = $0 }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
                 guard let f = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
                 let screen = UIScreen.main.bounds.height

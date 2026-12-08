@@ -71,7 +71,12 @@ struct StoryView: View {
     // the keyboard's top and this screen's bottom, watched directly (KeyboardWatch): the message box sits on the keyboard
     @State private var keysTop: CGFloat?
     @State private var footBase: CGFloat = 0
-    private var keysLift: CGFloat { keysTop.map { max(0, footBase - $0) } ?? 0 }
+    // a bottom that reads at or above the keyboard is a wrong reading (1.5.35's did): the screen's own bottom then
+    private var keysLift: CGFloat {
+        guard let top = keysTop else { return 0 }
+        let lift = footBase - top
+        return lift > 40 ? lift : max(0, UIScreen.main.bounds.height - top)
+    }
     private static let seconds = 5.0
 
     enum Slide { case snap(JSON), post(JSON), meal(String, [JSON]), workout(JSON) }
