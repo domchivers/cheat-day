@@ -119,8 +119,13 @@ enum Theme {
         default: return Palette.current.snacks ?? Color(red: 0.93, green: 0.55, blue: 0.70)
         }
     }
-    /// Near-black, or a soft grey-white in light mode.
-    static let uiBackground = UIColor { $0.userInterfaceStyle == .light ? UIColor(red: 0.953, green: 0.961, blue: 0.976, alpha: 1) : UIColor(red: 0.027, green: 0.035, blue: 0.047, alpha: 1) }
+    /// Near-black, or a soft grey-white in light mode. In a sheet (the system's "elevated" level) the dark one is the
+    /// system's own sheet grey, so every sheet matches the ones that never set a background (Add food), 9 Dec; full
+    /// screens and covers stay near-black.
+    static let uiBackground = UIColor { (t: UITraitCollection) -> UIColor in
+        if t.userInterfaceStyle == .light { return UIColor(red: 0.953, green: 0.961, blue: 0.976, alpha: 1) }
+        return t.userInterfaceLevel == .elevated ? UIColor(red: 0.110, green: 0.110, blue: 0.118, alpha: 1) : UIColor(red: 0.027, green: 0.035, blue: 0.047, alpha: 1)
+    }
 
     static func tone(_ name: String) -> (bg: Color, fg: Color) {
         switch toneKey(name) {
