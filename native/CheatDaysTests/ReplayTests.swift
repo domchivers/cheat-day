@@ -18,8 +18,8 @@ final class ReplayTests: XCTestCase {
     }
 
     /// The whole chain after the AI, as the chat runs it.
-    private func replay(_ e: JSON, said: String, photos: Bool = false, before: JSON? = nil, earlier: [JSON] = [], reply: String = "") async -> JSON {
-        let shown = Assistant.shown(e, said: said, photos: photos, before: before, via: "Claude", reply: reply).estimate
+    private func replay(_ e: JSON, said: String, photos: Bool = false, before: JSON? = nil, earlier: [JSON] = [], reply: String = "", chat: [String] = []) async -> JSON {
+        let shown = Assistant.shown(e, said: said, photos: photos, before: before, via: "Claude", reply: reply, chat: chat).estimate
         return await Assistant.checkedCard(shown, before: before, earlier: earlier)
     }
 
@@ -274,5 +274,43 @@ final class ReplayTests: XCTestCase {
         let next: JSON = ["parts": [["name": "Dressing", "grams": 15, "kcal": 68, "protein_g": 0.2, "carbs_g": 1, "fat_g": 7, "src": "afcd"] as JSON]]
         let out = Assistant.steady(next, earlier: [first])
         XCTAssertEqual(num(list(out["parts"])[0]["kcal"]) ?? 0, 47, accuracy: 1)
+    }
+
+    // Cards from the chats people shared (the 8 Dec audit of chat_shares), as the AI gave them.
+
+    /// "Yes 358g", after a batch weighed raw (1013 g) and cooked (815 g) earlier in the chat: the share worked out from
+    /// their weights stays theirs. It was put down as a guess and given the table's baked chicken, 445 kcal made 544.
+    func testAShareOfTheirBatchKeepsItsNumbers() async {
+        offline()
+        let share: JSON = ["name": "Chicken breast", "parts": [
+            part("Chicken breast, cooked with marinade, from the 815 g batch", 358, 445, 100, 1, 4, from: "them")] as [Any]]
+        let chat = ["1013g raw chicken breast and 22g of this sauce. Will cook for 35 mins, let you know the weight after",
+                    "How many cals for 100g protein?", "Final weight 815g"]
+        let out = await replay(share, said: "Yes 358g", chat: chat)
+        XCTAssertEqual(kcal(out), 445, accuracy: 2)
+        XCTAssertEqual(grams(out), 358, accuracy: 1)
+    }
+
+    /// "Pos 527g" with the pack's label in the photo: 527 g stays 527 g. The shop step made it the 500 g pack (859 kcal
+    /// made 815).
+    func testAWeightOffTheirLabelIsntThePack() async {
+        offline()
+        let mince: JSON = ["name": "Lean pork mince", "parts": [part("Lean pork mince, raw", 527, 859, 97, 9, 48.5, from: "label")] as [Any]]
+        var out = await replay(mince, said: "Pos 527g", photos: true)
+        XCTAssertEqual(grams(out), 527, accuracy: 1)
+        XCTAssertEqual(kcal(out), 859, accuracy: 2)
+        out["shop"] = "Aldi"; out["shop_items"] = "Ironbark lean pork mince x1"
+        let shop = await Assistant.fromShop(out)
+        XCTAssertNil(shop)
+    }
+
+    /// "150ml of champagne" is champagne, not the table's "Champagne punch" (105 kcal made 180, with 17 g of carbs).
+    func testChampagneIsntThePunch() async {
+        offline()
+        let glass: JSON = ["name": "Champagne", "parts": [part("Champagne, 150 ml", 150, 105, 0.1, 1.8, 0)] as [Any]]
+        let out = await replay(glass, said: "150ml of champagne")
+        XCTAssertEqual(kcal(out), 110, accuracy: 15)
+        XCTAssertLessThan(num(list(out["parts"])[0]["carbs_g"]) ?? 0, 6)
+        XCTAssertNil(FoodTable.dishes.best("Champagne, 150 ml", tags: []).flatMap { $0.name.lowercased().contains("punch") ? $0 : nil })
     }
 }

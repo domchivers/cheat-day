@@ -51,7 +51,10 @@ final class FoodTable {
     private static let changers: Set<String> = ["liver", "flour", "powder", "mix", "dough", "concentrate", "seasoning", "stock", "raw", "uncooked", "dry", "dried", "substitute", "imitation", "diet"]
     /// Another food in the entry's own name ("Potato dumpling w/ pork" for pork dumplings, "Goulash soup" for goulash).
     private static let otherFoods: Set<String> = ["potato", "soup", "sauce", "salad", "bread", "rice", "pasta", "noodle", "cake", "pie", "pastry",
-                                                  "sandwich", "pizza", "juice", "drink", "dressing", "dip", "spread", "filling", "baby"]
+                                                  "sandwich", "pizza", "juice", "drink", "dressing", "dip", "spread", "filling", "baby",
+                                                  // a mixed drink made with it ("Champagne" found "Champagne punch", 105 kcal
+                                                  // made 180: a shared chat, 5 Dec)
+                                                  "punch", "cocktail", "spritzer", "sangria", "cooler"]
     /// Only the dish's own name counts for that, before "with" or "in" ("Swedish meatballs with cream or white sauce" is
     /// still meatballs).
     private func strayed(_ r: Row, from said: Set<String>) -> Bool {
