@@ -104,17 +104,20 @@ final class FoodTable {
     /// ("vegetable oil" never finds puff pastry made with it). Raw unless the name says cooked, the table's own measured data first.
     func find(_ name: String) -> Food? {
         let first = name.split(whereSeparator: { $0 == "," || $0 == "(" }).first.map(String.init) ?? ""
-        let want = Self.words(first)
+        // "Cooked lamb leg" is lamb leg: an entry needn't have the word, but must be a cooked one (see foodWords)
+        let firstWords: [String] = Self.words(first), want: [String] = Self.foodWords(firstWords)
+        let ledCooked: Bool = firstWords.count != want.count
         guard let head = want.last else { return nil }
         let cooked = name.range(of: "cooked|boil|grill|roast|fried|fry|bake|steam|brais|stew|simmer|poach|casserol", options: [.regularExpression, .caseInsensitive]) != nil
+        let plainNamed: Food? = ledCooked ? aliases[want.joined(separator: " ")].flatMap { (f: Food) -> Food? in Self.cookedEntry(f.name) ? f : nil } : nil
         // "potato, boiled" isn't the raw potato its everyday name means, and dried noodles aren't boiled ones
         let dry = name.range(of: #"\b(dry|dried|uncooked)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
-        if let named = aliases[want.joined(separator: " ")], !(cooked && named.name.range(of: #"\braw\b|uncooked"#, options: [.regularExpression, .caseInsensitive]) != nil),
+        if let named = aliases[firstWords.joined(separator: " ")] ?? plainNamed, !(cooked && named.name.range(of: #"\braw\b|uncooked"#, options: [.regularExpression, .caseInsensitive]) != nil),
            !(dry && named.name.range(of: #"\b(boiled|cooked|drained)\b"#, options: [.regularExpression, .caseInsensitive]) != nil) { return named }
         let said = Set(Self.words(name))
         let hits = Self.narrow(name, rows.filter { r in
             want.allSatisfy { r.words.contains($0) } && (r.kind.contains(head) || r.kind.contains(want[0]) || want.allSatisfy { r.lead.contains($0) })
-                && !(strict && strayed(r, from: said)) && !unsaid(r, said)
+                && !(strict && strayed(r, from: said)) && !unsaid(r, said) && (!ledCooked || Self.cookedEntry(r.food.name))
         }, want: want)
         var best: (rank: Int, food: Food)?
         for r in hits {
@@ -230,7 +233,7 @@ final class FoodTable {
         func specialVersion(_ r: Row) -> Bool {
             r.words.contains { Self.special.contains($0) && !asked.contains($0) } || Self.strayVariety(r.food.name, name) || (!fatSaid && addedFat(r))
         }
-        func unasked(_ r: Row) -> Bool { specialVersion(r) || Self.changesFood(r.food.name, said: name, tags: given) }
+        func unasked(_ r: Row) -> Bool { specialVersion(r) || Self.fatOnly(r.food.name, name) || Self.changesFood(r.food.name, said: name, tags: given) }
         func score(_ r: Row) -> Double {
             // the food's own words count most; a descriptor ("skin" in "skin on") a little, and a row that's about it
             // ("Chicken, skin") isn't the food
@@ -325,7 +328,7 @@ final class FoodTable {
         // cooked in water or stock is boiled (poached stays poached: there's a poached egg) (21 Nov: "Onion, cooked in chicken water" found a fried onion)
         n = n.replacingOccurrences(of: #"\b(simmer(ed|ing)?|(cooked|softened|sweated) in (\w+ )?(water|stock|broth))\b"#,
                                    with: "boiled", options: .regularExpression)
-        var h = hits
+        var h = hits.filter { !fatOnly($0.food.name, n) }
         func keep(_ test: (String) -> Bool) { let k = h.filter { test($0.food.name.lowercased()) }; if !k.isEmpty { h = k } }
         func has(_ s: String, _ p: String) -> Bool { s.range(of: p, options: .regularExpression) != nil }
         keep { words(String($0.split(separator: ",").first ?? "")) == want }   // a potato is a potato, not a sweet potato
@@ -338,6 +341,26 @@ final class FoodTable {
         if has(n, #"\bfresh\b"#) || (has(n, #"\b(boiled|steamed)\b"#) && !has(n, #"\b(canned|tinned)\b"#)) { keep { !$0.contains("canned") } }
         keep { !strayVariety($0, n) }
         return h
+    }
+
+    /// An animal's trimmed-off fat, its skin or its crackling isn't the meat, unless they said so (10 Dec: "Cooked lamb
+    /// leg" was counted as "Lamb, fat, average, cooked": 704 kcal for 124 g). Same as fatOnly in tools/ai-test/jobs.js.
+    static func fatOnly(_ entry: String, _ name: String) -> Bool {
+        let e: String = entry.lowercased()
+        guard e.range(of: #"\bseparable fat\b|^[a-z]+, fat(,| only)|, fat only\b|\bcrackling\b|^[a-z]+, skin,|\bskin only\b|\bskin (&|and) fat\b"#, options: .regularExpression) != nil else { return false }
+        return name.lowercased().range(of: #"\b(fat|crackling|skin|rind|lard|dripping|suet)\b"#, options: .regularExpression) == nil
+    }
+    /// A name's words without "cooked" (or "slow cooked"): that says how it is, not which food, and the tables say
+    /// roasted, grilled or boiled where people say cooked. All of them when there's nothing else.
+    static func foodWords(_ w: [String]) -> [String] {
+        var k: [String] = []
+        for (i, x) in w.enumerated() where x != "cooked" && !(x == "slow" && i + 1 < w.count && w[i + 1] == "cooked") { k.append(x) }
+        return k.isEmpty ? w : k
+    }
+    /// Whether an entry is the food cooked: for a name that led with "cooked", not the dry pasta, smoked salmon or canned tuna.
+    static func cookedEntry(_ entry: String) -> Bool {
+        entry.lowercased().replacingOccurrences(of: "uncooked", with: "")
+            .range(of: "cooked|boil|roast|grill|fried|bake|steam|casserol|brais|stew|poach|microwav|bbq|barbecue|simmer", options: .regularExpression) != nil
     }
 
     /// Kinds of a food that are another thing from it, chosen only when they're said: a potato's varieties, a spring or

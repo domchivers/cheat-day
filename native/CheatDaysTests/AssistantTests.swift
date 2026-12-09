@@ -113,6 +113,28 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(Assistant.foodData("what's left for today?"), "")
     }
 
+    /// 10 Dec, the owner: 124 g of "Cooked lamb leg" came to 704 kcal, as "Lamb, fat, average, cooked" (the trimmed-off
+    /// fat). "Cooked" says how it is, not which food; and an animal's fat, skin or crackling is only that when said.
+    func testCookedMeatIsTheMeatNotItsFat() {
+        XCTAssertEqual(FoodTable.uk.find("Cooked lamb leg")?.name, "Lamb, leg joint, roasted, lean")
+        XCTAssertEqual(FoodTable.au.find("Cooked lamb leg")?.name, "Lamb, leg roast, lean, roasted, no added fat")
+        XCTAssertEqual(FoodTable.uk.named(in: "124g cooked lamb leg").map { $0.food.name }, ["Lamb, leg joint, roasted, lean"])
+        for (table, name) in [(FoodTable.uk, "Cooked lamb"), (.au, "Cooked lamb"), (.uk, "Cooked beef"), (.au, "Cooked beef"), (.au, "Cooked chicken"),
+                              (.uk, "Cooked pork"), (.au, "Pork, cooked"), (.uk, "Chicken"), (.au, "Mutton"), (.au, "Duck, cooked"), (.uk, "Cooked bacon")] {
+            guard let f = table.find(name) else { continue }
+            XCTAssertFalse(FoodTable.fatOnly(f.name, name), "\(name): \(f.name)")
+            XCTAssertLessThan(f.kcal, 320, "\(name): \(f.name)")
+        }
+        // said, it's still found
+        XCTAssertEqual(FoodTable.au.find("Pork crackling")?.name, "Pork, crackling, roasted, salted")
+        XCTAssertEqual(FoodTable.au.find("Chicken skin, baked")?.name, "Chicken, skin, composite, baked, no added fat")
+        // led by "cooked", only a cooked entry: not the dry pasta or lentil
+        XCTAssertEqual(FoodTable.au.find("Cooked lentils")?.name, "Lentil, dried, boiled, drained")
+        XCTAssertEqual(FoodTable.au.find("Cooked rice")?.name, "Rice, white, boiled or rice cooker, no added salt")
+        XCTAssertEqual(FoodTable.foodWords(["slow", "cooked", "lamb", "shoulder"]), ["lamb", "shoulder"])
+        XCTAssertEqual(FoodTable.foodWords(["cooked"]), ["cooked"])
+    }
+
     /// Each country has its own table and everyday names: "crisps" and "courgette" in the UK, "fries" and "zucchini" in the US.
     func testEachCountryHasItsOwnFoodTable() {
         XCTAssertEqual(FoodTable.uk.find("watermelon")?.name, "Melon, watermelon, flesh only")

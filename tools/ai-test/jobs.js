@@ -19,13 +19,20 @@ for (const [names, foodName] of JSON.parse(fs.readFileSync(path.join(__dirname, 
 // how it's cooked counts ("pan fried, no oil" is the no-added-fat fried potato, not boiled), and a variety only when
 // they named it (the table lists potatoes as coliban, desiree, sebago…; a plain potato is the plain one). Same in tables.js and FoodTable.
 const METHODS = ['boiled', 'fried', 'baked', 'roast', 'grilled', 'steamed', 'microwaved'];
+// An animal's trimmed-off fat, its skin or its crackling isn't the meat (10 Dec: "Cooked lamb leg" was counted as
+// "Lamb, fat, average, cooked", 704 kcal for 124 g). Only when they said so.
+const fatOnly = (entry, name) => /\bseparable fat\b|^[a-z]+, fat(,| only)|, fat only\b|\bcrackling\b|^[a-z]+, skin,|\bskin only\b|\bskin (&|and) fat\b/.test(entry) && !/\b(fat|crackling|skin|rind|lard|dripping|suet)\b/.test(name);
+// "Cooked lamb leg" is lamb leg: "cooked" (and "slow cooked") says how it is, not which food, so an entry needn't have the word.
+const foodWords = w => { const k = w.filter((x, i) => x !== 'cooked' && !(x === 'slow' && w[i + 1] === 'cooked')); return k.length ? k : w; };
+// ...and then only an entry that is cooked will do: not the dry pasta, the dried chickpea, smoked salmon or canned tuna.
+const cookedEntry = entry => /cooked|boil|roast|grill|fried|bake|steam|casserol|brais|stew|poach|microwav|bbq|barbecue|simmer/.test(entry.toLowerCase().replace(/uncooked/g, ''));
 function narrow(name, hits, want) {
   let n = name.toLowerCase();
   for (const [said, row] of [['fry', 'fried'], ['boil', 'boiled'], ['bake', 'baked'], ['grill', 'grilled'], ['steam', 'steamed']])
     n = n.replace(new RegExp(`\\b${said}(ing)?\\b`, 'g'), row);   // "will pan fry" is fried
   // cooked in water or stock is boiled (poached stays poached: there's a poached egg) ("Onion, cooked in chicken water" found a fried onion, 21 Nov)
   n = n.replace(/\b(simmer(ed|ing)?|(cooked|softened|sweated) in (\w+ )?(water|stock|broth))\b/g, 'boiled');
-  let h = hits;
+  let h = hits.filter(x => !fatOnly(x.f.name.toLowerCase(), n));
   const keep = test => { const k = h.filter(x => test(x.f.name.toLowerCase())); if (k.length) h = k; };   // only when something's left
   keep(f => words(f.split(',')[0]).join(' ') === want.join(' '));   // a potato is a potato, not a sweet potato
   for (const m of METHODS) if (n.includes(m)) keep(f => f.includes(m));
@@ -39,10 +46,10 @@ function narrow(name, hits, want) {
   return h;
 }
 function resolve(name) {
-  const want = words(name.split(/[,(]/)[0]);
+  const said = words(name.split(/[,(]/)[0]), want = foodWords(said);
   if (!want.length) return null;
   const cooked = /cooked|boil|grill|roast|fried|fry|bake|steam|brais|stew|simmer|poach|casserol/i.test(name);
-  const named = alias.get(want.join(' '));
+  const plain = alias.get(want.join(' ')), named = alias.get(said.join(' ')) || (plain && cookedEntry(plain.name) ? plain : undefined);   // "Cooked spaghetti" is the everyday spaghetti, if that's a cooked one
   const dry = /\b(dry|dried|uncooked)\b/i.test(name);
   // "potato, boiled" isn't the raw potato, and dried noodles aren't boiled ones
   if (named && !(cooked && /\braw\b|uncooked/i.test(named.name)) && !(dry && /\b(boiled|cooked|drained)\b/i.test(named.name))) return named;
@@ -51,7 +58,7 @@ function resolve(name) {
     if (!want.every(w => x.w.has(w))) return false;
     const parts = x.f.name.split(','), kind = words(parts[0]), lead = words(parts.slice(0, 2).join(' '));
     return kind.includes(head) || kind.includes(want[0]) || want.every(w => lead.includes(w));   // "Salmon fillet", "Beef, rump steak"
-  }), want);
+  }).filter(x => said.length === want.length || cookedEntry(x.f.name)), want);
   if (!hits.length) return null;
   const rank = x => (x.raw === !cooked ? 0 : 100) + (x.f.source === 'AFCD3' ? 0 : 20) + x.w.size * 2;
   return hits.sort((a, b) => rank(a) - rank(b))[0].f;
@@ -153,4 +160,4 @@ const parse = text => {
   }
   throw new Error('no JSON');
 };
-module.exports = { jobs, split, parse, resolve, within, words, narrow };
+module.exports = { jobs, split, parse, resolve, within, words, narrow, foodWords, cookedEntry };
