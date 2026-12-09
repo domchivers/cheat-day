@@ -569,6 +569,9 @@ extension Store {
         if let r = routine(for: ps) { startSession(r); return }
         let exercises = ps.moves.map { (m: PlanMove) -> LiveExercise in
             let t: Target = target(for: m, plan: plan)
+            // going up is offered on the exercise, not filled in (9 Dec): it starts from what they did last time. A
+            // lighter week or a sore spot's easier weight still is.
+            if t.up, lastSets(m.exercise) != nil { return liveExercise(m.exercise) }
             return LiveExercise(name: m.exercise, sets: (0..<max(1, t.sets)).map { _ in LiveSet(reps: Double(t.reps), kg: t.kg) })
         }
         saveSession(LiveSession(startedAt: Double(nowMs()), name: ps.name, routineId: "plan:\(ps.id)", exercises: exercises))

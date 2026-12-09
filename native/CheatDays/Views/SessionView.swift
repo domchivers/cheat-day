@@ -5,6 +5,7 @@ import UserNotifications
 struct SessionView: View {
     @State private var s: LiveSession
     @State private var reordering = false
+    @State private var beforeUp: [UUID: [LiveSet]] = [:]   // an exercise's sets as they were before "go up" was taken
     @State private var picking = false
     @State private var swapOut: LiveExercise?
     @State private var confirmDiscard = false
@@ -271,6 +272,51 @@ struct SessionView: View {
 
     // MARK: exercises
 
+    /// The line under an exercise's name. Going up is theirs to choose (9 Dec): the sets start at last time's weight, and
+    /// the green arrow, in the ticks' column, puts the new weight on the sets still to do. Then it's a tick, and a tap
+    /// on that puts them back. (The weight was filled in for them, 1.5.34 to 1.5.39: eating under budget, they may not want it.)
+    @ViewBuilder
+    private func targetLine(_ t: Target, _ e: Binding<LiveExercise>) -> some View {
+        let ex = e.wrappedValue
+        let open = ex.sets.contains { !$0.done }
+        if t.up, t.kg > 0, open {
+            let taken = !ex.sets.contains { !$0.done && abs($0.kg - t.kg) > 0.01 }
+            HStack(alignment: .center, spacing: 12) {
+                Text(taken && t.hint.hasPrefix("Go up to") ? "Going up to" + String(t.hint.dropFirst(8)) : t.hint)
+                    .font(.footnote).foregroundStyle(taken ? Color.secondary : Color.green)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                Button { goUp(t, e, undo: taken) } label: {
+                    Image(systemName: taken ? "checkmark.circle" : "arrow.up.right.circle.fill")
+                        .font(.system(size: 30)).foregroundStyle(Color.green.opacity(taken ? 0.7 : 1))
+                        .background { if !taken { Circle().fill(Color.green.opacity(0.18)).padding(-5) } }
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(taken ? "Back to last time's weight" : "Use \(Fmt.kg(t.kg)) kg")
+                .accessibilityIdentifier("use-target")
+            }
+        } else {
+            Label(t.hint, systemImage: t.up ? "arrow.up.right.circle.fill" : "target")
+                .font(.footnote).foregroundStyle(t.up ? Color.green : .secondary).opacity(ex.complete ? 0.55 : 1)
+        }
+    }
+
+    private func goUp(_ t: Target, _ e: Binding<LiveExercise>, undo: Bool) {
+        var ex = e.wrappedValue
+        // back to what the sets were; after a relaunch, to last time's
+        let old: [LiveSet] = undo ? (beforeUp[ex.id] ?? store.liveExercise(ex.name).sets) : []
+        if !undo { beforeUp[ex.id] = ex.sets }
+        for i in ex.sets.indices where !ex.sets[i].done {
+            if undo {
+                guard let was = i < old.count ? old[i] : old.last else { continue }
+                ex.sets[i].kg = was.kg; ex.sets[i].reps = was.reps
+            } else {
+                ex.sets[i].kg = t.kg; ex.sets[i].reps = Double(t.reps)
+            }
+        }
+        withAnimation(.snappy) { e.wrappedValue = ex }
+    }
+
     @ViewBuilder
     private func exerciseSection(_ e: Binding<LiveExercise>) -> some View {
         let ex = e.wrappedValue
@@ -296,8 +342,7 @@ struct SessionView: View {
                 Label(how, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary).opacity(ex.complete ? 0.55 : 1)
             }
             if let t = planTarget(ex.name) ?? store.ownTarget(ex.name, session: s.startedAt) {
-                Label(t.hint, systemImage: t.up ? "arrow.up.right.circle.fill" : "target")
-                    .font(.footnote).foregroundStyle(t.up ? Color.green : .secondary).opacity(ex.complete ? 0.55 : 1)
+                targetLine(t, e)
             } else {
                 Text(store.lastLine(ex.name)).font(.footnote).foregroundStyle(.secondary).opacity(ex.complete ? 0.55 : 1)
             }
