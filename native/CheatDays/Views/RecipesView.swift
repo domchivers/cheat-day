@@ -322,10 +322,20 @@ struct BookBrowse: View {
     @State private var query = ""
     private var book: RecipeBook { RecipeBook.shared }
 
-    private var results: [BookRecipe] {
-        let words = query.lowercased().split(separator: " ").map(String.init).filter { !$0.isEmpty }
-        guard !words.isEmpty else { return [] }
-        return Array(book.recipes.filter { r in let n = (r.name + " " + r.local).lowercased(); return words.allSatisfy { n.contains($0) } }.prefix(60))
+    // what the last finished search found, and what it was for: the rows are only rebuilt when typing pauses, not on
+    // every letter (each letter filtered the whole book and rebuilt up to 60 rows, and the keyboard lagged, 9 Dec)
+    @State private var found: [BookRecipe] = []
+    @State private var searched = ""
+    private var asked: String { query.trimmingCharacters(in: .whitespaces) }
+
+    private func look() async {
+        let q = asked
+        guard q.count >= 2 else { found = []; searched = q; return }
+        try? await Task.sleep(for: .milliseconds(180))
+        guard !Task.isCancelled else { return }
+        let hits = await book.search(q)
+        guard !Task.isCancelled else { return }
+        found = hits; searched = q
     }
 
     var body: some View {
@@ -344,10 +354,11 @@ struct BookBrowse: View {
             if !book.ready {
                 HStack(spacing: 8) { ProgressView(); Text("Opening the recipe book…").font(.footnote).foregroundStyle(.secondary) }
                     .frame(maxWidth: .infinity, minHeight: 80)
-            } else if query.trimmingCharacters(in: .whitespaces).count >= 2 {
-                let found = results
+            } else if asked.count >= 2 {
                 if found.isEmpty {
+                    // (said only once the search for these very letters has come back empty)
                     Text("Nothing in the book called that. Try another word, or ask the assistant.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+                        .opacity(searched == asked ? 1 : 0)
                 } else {
                     BookRows(recipes: found, showGroup: true)
                 }
@@ -370,6 +381,7 @@ struct BookBrowse: View {
                 }
             }
         }
+        .task(id: query) { await look() }
     }
 
     private func tile(_ g: Int) -> some View {
@@ -392,9 +404,10 @@ struct BookRows: View {
     var showGroup = false
     var body: some View {
         LazyVStack(spacing: 0) {
-            ForEach(recipes.indices, id: \.self) { i in
-                NavigationLink { BookRecipeView(recipe: recipes[i]) } label: { row(recipes[i]) }.buttonStyle(.plain)
-                if i < recipes.count - 1 { Divider().padding(.leading, 64) }
+            // by the recipe, not its place in the list: a row that's still there after another letter is kept as it is
+            ForEach(recipes) { r in
+                NavigationLink { BookRecipeView(recipe: r) } label: { row(r) }.buttonStyle(.plain)
+                if r.id != recipes.last?.id { Divider().padding(.leading, 64) }
             }
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))

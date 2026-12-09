@@ -53,6 +53,26 @@ final class RecipeBook {
     fileprivate var stop: Set<String> = []
 
     @ObservationIgnored private var loading: Task<Void, Never>?
+    /// Each recipe's names in small letters, made once: the search box's haystack.
+    @ObservationIgnored private var searchKeys: [String] = []
+
+    /// The recipes whose names hold every word typed, looked for off the main thread. The search box filtered all
+    /// five thousand on every letter, in the middle of drawing, and typing lagged (9 Dec).
+    func search(_ query: String, limit: Int = 60) async -> [BookRecipe] {
+        let words = query.lowercased().split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return [] }
+        if searchKeys.count != recipes.count { searchKeys = recipes.map { ($0.name + " " + $0.local).lowercased() } }
+        let keys = searchKeys
+        let hits: [Int] = await Task.detached(priority: .userInitiated) {
+            var out: [Int] = []
+            for (i, k) in keys.enumerated() where words.allSatisfy({ k.contains($0) }) {
+                out.append(i)
+                if out.count == limit { break }
+            }
+            return out
+        }.value
+        return hits.compactMap { recipes.indices.contains($0) ? recipes[$0] : nil }
+    }
 
     /// Read once, off the main thread (5 MB), the first time anything needs it.
     func load() {
