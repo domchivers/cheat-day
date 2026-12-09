@@ -45,7 +45,7 @@ final class FriendActivity {
         async let sendsQ = rows("/rest/v1/sends?to_user=eq.\(me)&select=*&order=created_at.desc&limit=30")
         await Follows.shared.load()
         async let sharesQ = rows("/rest/v1/post_shares?to_user=eq.\(me)&select=*&order=created_at.desc&limit=30")   // empty until set up
-        let posts = await postsQ, sends = await sendsQ, shares = await sharesQ
+        let posts = await postsQ.filter { !Feed.archived($0) }, sends = await sendsQ, shares = await sharesQ
         let mine = posts.filter { str($0["owner"]) == me }
         let myIds = mine.map { str($0["id"]) }.joined(separator: ",")
         var reactions: [JSON] = [], comments: [JSON] = [], reposts: [JSON] = []

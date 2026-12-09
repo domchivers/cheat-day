@@ -187,7 +187,8 @@ final class Profiles {
     /// Their posts, or nil when it couldn't load (so what's showing stays). Run outside the caller's task: pull to
     /// refresh cancels its own, and a cancelled request came back as no posts at all.
     func posts(of id: String) async -> [JSON]? {
-        await Task { try? await rows("/rest/v1/posts?owner=eq.\(id)&select=*&order=created_at.desc&limit=60") }.value
+        // (your own archived ones still come down to you: they're only in your post archive)
+        await Task { (try? await rows("/rest/v1/posts?owner=eq.\(id)&select=*&order=created_at.desc&limit=60"))?.filter { !Feed.archived($0) } }.value
     }
 
     /// The posts someone's tagged in (a post lists who's in it under `tags` in its extra), newest first: the ones

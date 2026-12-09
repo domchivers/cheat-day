@@ -580,6 +580,7 @@ struct ReelsView: View {
                             Button { Task { await saveVideo(p) } } label: { Label("Save video", systemImage: "arrow.down.to.line") }
                             if str(p["owner"]) == feed.me {
                                 Button { rewording = PostBox(post: p) } label: { Label("Edit", systemImage: "pencil") }
+                                Button { Task { await feed.archive(p) }; dismiss() } label: { Label("Archive", systemImage: "archivebox") }
                                 Button(role: .destructive) { deleting = PostBox(post: p) } label: { Label("Delete post", systemImage: "trash") }
                             } else {
                                 Button { Profiles.shared.toggleMute(str(p["owner"])); dismiss() } label: { Label("Hide posts from \(feed.name(str(p["owner"])))", systemImage: "eye.slash") }

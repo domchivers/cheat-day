@@ -170,7 +170,7 @@ final class Follows {
     /// The posts this account may read whose caption has this hashtag, newest first.
     func tagged(_ tag: String) async -> [JSON] {
         let t = tag.lowercased(), enc = t.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? t
-        guard let got = try? await rows("/rest/v1/posts?caption=ilike.*%23\(enc)*&kind=neq.moment&select=*&order=created_at.desc&limit=100") else { return [] }
+        guard let got = try? await rows("/rest/v1/posts?caption=ilike.*%23\(enc)*&kind=neq.moment&select=*&order=created_at.desc&limit=100").filter({ !Feed.archived($0) }) else { return [] }
         // the whole tag, not one that starts with it ("#protein" isn't "#proteinshake")
         let out = got.filter { p in !blocked.contains(str(p["owner"])) && Tagging.hashtags(in: str(p["caption"])).contains(t) }
         await Profiles.shared.load(out.map { str($0["owner"]) })

@@ -198,6 +198,9 @@ struct TodayView: View {
                 Color.clear.frame(height: 70).listRowBackground(Color.clear)
             }
             .listStyle(.insetGrouped)
+            // the list's own gap above its first row taken off (about 33 pt): Today and the panel sat low under the clock
+            // (the owner's mockup, 9 Dec)
+            .contentMargins(.top, 2, for: .scrollContent)
             .onReceive(NotificationCenter.default.publisher(for: .tourScrollTop)) { _ in
                 offset = 0
                 withAnimation { proxy.scrollTo("top", anchor: .top) }   // the tour points at the top of today

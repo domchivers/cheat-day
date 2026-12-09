@@ -39,6 +39,7 @@ struct ProfileView: View {
     @State private var showCode = false
     @State private var honorsOpen = false
     @State private var archive = false   // your old stories
+    @State private var postArchive = false   // posts you've put away
     @State private var counts: (followers: Int, following: Int)?
     /// The posts count as it last was (kept on the phone), until this profile's posts have come down.
     @State private var keptPosts: Int?
@@ -104,6 +105,7 @@ struct ProfileView: View {
                             Button { makingEdit = true } label: { Label("Make an edit", systemImage: "film.stack") }
                             Divider()
                             Button { archive = true } label: { Label("Story archive", systemImage: "clock.arrow.circlepath") }
+                            Button { postArchive = true } label: { Label("Post archive", systemImage: "archivebox") }
                         } label: { Image(systemName: "plus") }
                         .accessibilityLabel("New story or post")
                     }
@@ -160,6 +162,7 @@ struct ProfileView: View {
         .fullScreenCover(isPresented: $makingEdit) { EditFlow() }
         .fullScreenCover(isPresented: $watching) { StoryView(people: [id], at: 0) }
         .navigationDestination(isPresented: $archive) { StoryArchiveView() }
+        .navigationDestination(isPresented: $postArchive) { PostArchiveView() }
         .task { await Stories.shared.load() }   // a profile opened before the feed has its stories too
         .fullScreenCover(item: $reels) { r in ReelsView(posts: tab == 6 || tab == 7 ? listed : posts + tagged.filter { t in !posts.contains { str($0["id"]) == str(t["id"]) } }, startAt: r.id) }
         // a post that's just gone up shows in the grid without a pull to refresh

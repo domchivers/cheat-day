@@ -56,7 +56,8 @@ final class Feed {
             let owners = Set([me] + Friends.shared.people.map(\.id) + Follows.shared.following).filter { UUID(uuidString: $0) != nil }
             guard !owners.isEmpty else { posts = []; return }
             let own: [JSON] = try await rows("/rest/v1/posts?owner=in.(\(owners.joined(separator: ",")))&select=*&order=created_at.desc&limit=40")
-            posts = await withReposts(own, from: Array(owners))
+            // (your own archived ones still come down to you: they're only in your post archive)
+            posts = await withReposts(own.filter { !Self.archived($0) }, from: Array(owners))
             // your badges from before they went in stories: on your story now instead, once (Medal.carryOver)
             if posts.contains(where: { str($0["kind"]) == "moment" && str($0["owner"]) == me }) { Task { await Medal.carryOver() } }
             let ids = posts.map { str($0["id"]) }.joined(separator: ",")
@@ -371,6 +372,29 @@ final class Feed {
         }
     }
     func clearSending() { withAnimation(.snappy) { sending = nil } }
+
+    /// A post its owner has archived: kept, and seen only by them, in their post archive.
+    static func archived(_ p: JSON) -> Bool { !str(p["archived_at"]).isEmpty }
+
+    /// Your post put away: off the feed and your profile at once, kept in your post archive.
+    func archive(_ post: JSON) async {
+        let id = str(post["id"])
+        guard await update(post, change: ["archived_at": ISO.now()]) else { error = "Couldn't archive that post. Try again in a moment."; return }
+        withAnimation(.snappy) { removed.insert(id); posts.removeAll { str($0["id"]) == id } }
+    }
+
+    /// Put back where it was, by its date. False when the server didn't take it.
+    func unarchive(_ post: JSON) async -> Bool {
+        guard await update(post, change: ["archived_at": NSNull()]) else { return false }
+        removed.remove(str(post["id"]))
+        await load()
+        return true
+    }
+
+    /// Your archived posts, newest put away first; nil when they couldn't be read.
+    func archivedPosts() async -> [JSON]? {
+        try? await rows("/rest/v1/posts?owner=eq.\(me)&archived_at=not.is.null&select=*&order=archived_at.desc&limit=200")
+    }
 
     /// Posts deleted this session: gone at once from every list showing them (a profile keeps its own copy), not
     /// when the server has answered.
@@ -780,6 +804,7 @@ struct FeedView: View {
                     }
                     if owner == feed.me {
                         Button { rewording = PostBox(post: p) } label: { Label("Edit", systemImage: "pencil") }
+                        Button { Task { await feed.archive(p) } } label: { Label("Archive", systemImage: "archivebox") }
                         Button(role: .destructive) { deleting = PostBox(post: p) } label: { Label("Delete post", systemImage: "trash") }
                     }
                 } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).padding(10) }
