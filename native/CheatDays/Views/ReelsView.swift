@@ -67,9 +67,31 @@ struct ReelsView: View {
     private var rate: Float { fast || locked ? 2 : 1 }
     private var feed: Feed { Feed.shared }
 
+    /// The reel that was tapped, and whether the pages have come to rest on it. Until they have, the pages aren't
+    /// allowed to name another one as showing: the first layout sometimes came up on a different reel, which then
+    /// played as if it had been the one tapped (the owner's recording, 10 Dec: the cake reel tapped, the pizza one opened).
+    private let startAt: String
+    @State private var settled = false
+
     init(posts: [JSON], startAt: String) {
-        self.posts = posts.filter { Feed.video($0) != nil }
+        var seen = Set<String>()   // one page to a post: a list with a post in it twice gave two pages the same name
+        self.posts = posts.filter { Feed.video($0) != nil && seen.insert(str($0["id"])).inserted }
+        self.startAt = startAt
         _current = State(initialValue: startAt)
+    }
+
+    /// True when the pages moved off the tapped reel before they'd settled: they're put back on it.
+    private func strayed(_ now: String?) -> Bool {
+        guard !settled, now != startAt, posts.contains(where: { str($0["id"]) == startAt }) else { return false }
+        current = startAt
+        return true
+    }
+
+    private func settle() async {
+        try? await Task.sleep(for: .milliseconds(120))
+        if current != startAt, posts.contains(where: { str($0["id"]) == startAt }) { current = startAt }
+        try? await Task.sleep(for: .milliseconds(500))
+        settled = true
     }
 
     // body in three steps (the pages as a card; the swipe back and what it watches; its sheets), each worked out by the
@@ -148,7 +170,8 @@ struct ReelsView: View {
         .preferredColorScheme(.dark)
         .onChange(of: fast) { _, _ in sound() }
         .onChange(of: locked) { _, _ in sound() }
-        .onChange(of: current) { _, now in paused = false; held = false; fast = false; locked = false; holding = nil; head.at = 0; head.length = 0; sound(); if let now { Feed.warmAhead(now, in: posts, swiped: true) } }
+        .task { await settle() }
+        .onChange(of: current) { _, now in if strayed(now) { return }; paused = false; held = false; fast = false; locked = false; holding = nil; head.at = 0; head.length = 0; sound(); if let now { Feed.warmAhead(now, in: posts, swiped: true) } }
         .onAppear { if let current { Feed.warmAhead(current, in: posts, swiped: true) } }   // the next two reels fetched while this one plays (MediaCache)
         .onChange(of: paused) { _, _ in sound() }
         .onChange(of: phase) { _, p in away = p != .active; sound() }
