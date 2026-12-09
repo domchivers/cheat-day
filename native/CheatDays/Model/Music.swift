@@ -26,7 +26,7 @@ struct Song: Identifiable, Hashable {
 
     /// Who made it, where that's known for certain (18 Nov). Only HoliznaCC0's are: the OpenGameArt songs name who
     /// put them up, not always who wrote them, and FreePD kept no artist. Where it isn't known, the mood stands in.
-    var artist: String? { Music.holizna.contains(id) ? "HoliznaCC0" : nil }
+    var artist: String? { Music.holizna.contains(id) ? "HoliznaCC0" : Music.moreArtists[id] }
     /// What's shown before the title: the artist, or else the mood.
     var byline: String { artist ?? mood }
 }
@@ -37,11 +37,13 @@ struct Song: Identifiable, Hashable {
 /// which the site's GitHub Pages serves. A post carries its song as extra.song {id, title}.
 enum Music {
     static let base = "https://domchivers.github.io/cheat-day/music/"
-    static let moods = ["Upbeat", "Gym", "Epic", "Chill", "Lofi", "Metal", "Hardcore", "Funny"]
+    static let moods = ["Upbeat", "Gym", "Epic", "Chill", "Lofi", "Metal", "Hardcore", "Funny", "Hip hop", "Dance", "Acoustic", "Cafe", "World"]
     /// HoliznaCC0's songs (music/SOURCES.json, collection "HoliznaCC0").
     static let holizna: Set<String> = ["2-hour-delay", "winter-blues", "first-snow", "snow-drift", "fire-place", "kids", "spring-at-last",
                                        "sense-of-purpose", "april-showers", "deja-vu", "boredom", "anxiety", "love", "old-age", "dreams"]
-    static let all: [Song] = [
+    /// Every song: the first 99, then the 528 added on 10 Dec (MusicMore.swift).
+    static let all: [Song] = first + more
+    static let first: [Song] = [
         Song(id: "advertime", title: "Advertime", mood: "Upbeat"),
         Song(id: "and-just-like-that", title: "And Just Like That", mood: "Upbeat"),
         Song(id: "city-sunshine", title: "City Sunshine", mood: "Upbeat"),
