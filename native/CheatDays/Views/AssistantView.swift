@@ -739,7 +739,12 @@ struct AssistantView: View {
     private func setGrams(_ turn: UUID, index i: Int, to g: Double) {
         let parts = list(estimate(turn)["parts"])
         guard parts.indices.contains(i), let was = pos(parts[i]["grams"]), g > 0, abs(g - was) >= 1 else { return }
-        change(turn) { parts in parts[i] = scaled(parts[i], g / was); parts[i]["grams"] = g.rounded() }
+        // marked as theirs, with what the AI had said: the next card is told to keep it (a pack typed in at 605 g went
+        // back to the AI's own guess when the card was redone, 9 Dec)
+        change(turn) { parts in
+            let first = parts[i]["byHandFrom"] ?? was
+            parts[i] = scaled(parts[i], g / was); parts[i]["grams"] = g.rounded(); parts[i]["byHand"] = true; parts[i]["byHandFrom"] = first
+        }
         logCorrection(turn, "grams", part: parts[i], from: was, to: g.rounded())
     }
 

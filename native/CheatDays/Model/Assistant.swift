@@ -501,6 +501,12 @@ enum Assistant {
             if let r = t.result, let e = r["estimate"] as? JSON {
                 let parts = CheatDays.list(e["parts"]).map { "\(str($0["name"])) \(gramsSaid(num($0["grams"]) ?? 0)) g \(Int((num($0["kcal"]) ?? 0).rounded())) kcal" }
                 line += " [you worked out: \(str(e["name"])), \(Int(num(e["kcal_total"]) ?? 0)) kcal\(parts.isEmpty ? "" : ": " + parts.joined(separator: "; "))]"
+                // amounts they typed over on the card are theirs: listed plainly, the card was otherwise redone from the AI's own
+                // sizes and their number was lost (9 Dec)
+                let hand = CheatDays.list(e["parts"]).filter { $0["byHand"] as? Bool == true }
+                if !hand.isEmpty {
+                    line += " [they then changed these amounts on that card by hand, so each is the amount they really have: \(hand.map { "\(str($0["name"])) \(gramsSaid(num($0["grams"]) ?? 0)) g\(pos($0["byHandFrom"]).map { " (you had said \(gramsSaid($0)) g)" } ?? "")" }.joined(separator: "; ")). Keep each of those exactly as they set it on any card you make now, and don't scale the other parts to match it, unless what they now say changes that part or asks for the rest to follow it]"
+                }
                 // a card they set to a percentage says so, with its full weight: told only the changed card, "give me the
                 // full original one" came back as the 66% one (8 Dec)
                 if let base = pos(e["pctBase"]), let now = pos(e["portion_g"]), abs(base - now) > max(1, base * 0.01) {
@@ -1246,7 +1252,21 @@ enum Assistant {
         var cur = on("unfolded") ? carried(e, unfolded(e, earlier: earlier), "parts put back from an earlier card") : e
         if on("ground") { cur = carried(cur, await ground(cur), "checked against the food tables") }
         if on("keepingEarlier") { cur = carried(cur, keepingEarlier(cur, before), "kept the last card's numbers") }
-        return on("steady") ? carried(cur, steady(cur, earlier: earlier), "kept steady with earlier cards") : cur
+        return stillByHand(on("steady") ? carried(cur, steady(cur, earlier: earlier), "kept steady with earlier cards") : cur, before)
+    }
+
+    /// A part they set by hand on the last card, still at that amount on this one, is still theirs: the mark carries on,
+    /// so the card after this one is told to keep it too.
+    static func stillByHand(_ e: JSON, _ before: JSON?) -> JSON {
+        let was = CheatDays.list(before?["parts"]).filter { $0["byHand"] as? Bool == true }
+        guard !was.isEmpty else { return e }
+        func key(_ p: JSON) -> String { str(p["name"]).lowercased().trimmingCharacters(in: .whitespaces) }
+        var out = e
+        out["parts"] = CheatDays.list(e["parts"]).map { p -> JSON in
+            guard let o = was.first(where: { key($0) == key(p) }), abs((num(o["grams"]) ?? 0) - (num(p["grams"]) ?? -9)) < 1.5 else { return p }
+            var x = p; x["byHand"] = true; x["byHandFrom"] = o["byHandFrom"]; return x
+        }
+        return out
     }
 
     /// A card's parts one line each, and its total: what a step left it as.
@@ -1339,6 +1359,9 @@ enum Assistant {
             // numbers from their label or their own words win: the Portuguese chicken's label (163 kcal per 100 g cooked)
             // was swapped for a generic roast chicken's 190
             if ["label", "them"].contains(str(x["numbers_from"])) { parts[i]["src"] = x["numbers_from"]; continue }
+            // nothing in it at all by the AI's count (water, ice, salt): left at nothing. The 60 g of water for a
+            // cornflour slurry was matched to tonic water, 14 kcal (9 Dec)
+            if ["kcal", "protein_g", "carbs_g", "fat_g"].allSatisfy({ (num(x[$0]) ?? 0) == 0 }) { continue }
             // a food they logged from its own label: theirs, not the table's (Kenny's ice cream was counted as plain ice cream, 195 for 106)
             if ownFoods, let y = await yours(str(x["name"])), plausible(y.kcal100, aiKcal: believable(x) ? num(x["kcal"]) ?? 0 : 0, grams: g, name: str(x["name"])) { parts[i] = checked(x, kcal100: y.kcal100, p100: y.p100, c100: y.c100, f100: y.f100, source: "label", match: y.food); continue }
             // a branded product: its own label from the web, or the AI's guess (44 kcal for a Monarc mango stick, label 43;

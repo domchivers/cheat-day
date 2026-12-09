@@ -246,4 +246,25 @@ final class SteadyTests: XCTestCase {
         XCTAssertEqual(list(one.estimate["parts"]).map { num($0["grams"]) ?? 0 }, [200, 80, 375])
         XCTAssertFalse(Assistant.saysShare("a quarter pounder"))
     }
+
+    /// 9 Dec: 598 g typed over the pork on the card; "white pepper and sesame oil" then put it back to the label's 605 g.
+    func testAWeightTypedOnTheCardStaysWhenTheCardIsRedone() {
+        let pork: JSON = ["name": "Pork loin steaks", "grams": 598, "kcal": 646, "protein_g": 116, "carbs_g": 19.8, "fat_g": 10.8,
+                          "low": 545, "high": 665, "byHand": true, "byHandFrom": 605, "src": "label"]
+        let cabbage: JSON = ["name": "Cabbage, raw", "grams": 370, "kcal": 89, "protein_g": 4.4, "carbs_g": 14.1, "fat_g": 0, "low": 300, "high": 450]
+        let before: JSON = ["parts": [pork, cabbage]]
+        var back = pork; back["grams"] = 605; back["kcal"] = 653; back["byHand"] = nil; back["byHandFrom"] = nil
+        let oil: JSON = ["name": "Sesame oil", "grams": 5, "kcal": 44, "protein_g": 0, "carbs_g": 0, "fat_g": 5]
+        let out = Assistant.held(["parts": [back, cabbage, oil]], before: before, said: "Let's do white pepper and sesame oil")
+        XCTAssertEqual(list(out.estimate["parts"]).map { num($0["grams"]) ?? 0 }, [598, 370, 5])
+        XCTAssertTrue(out.notes.contains { $0.contains("598 g you set") })
+        // the mark goes on to the new card, so the one after it is told too; a part they then change loses it
+        let next = Assistant.stillByHand(out.estimate, before)
+        XCTAssertEqual(list(next["parts"]).map { $0["byHand"] as? Bool == true }, [true, false, false])
+        var moved = back; moved["grams"] = 300
+        XCTAssertEqual(list(Assistant.stillByHand(["parts": [moved]], before)["parts"]).map { $0["byHand"] as? Bool == true }, [false])
+        // a new weight from them is theirs too
+        let told = Assistant.held(["parts": [moved, cabbage]], before: before, said: "the pork was 300 g")
+        XCTAssertEqual(num(list(told.estimate["parts"])[0]["grams"]), 300)
+    }
 }

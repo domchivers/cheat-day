@@ -243,7 +243,8 @@ extension Assistant {
             // a weight they set on the card (typed in, a half, a smaller share) sits outside the range the photo gave:
             // it's theirs, and a follow-up mustn't put it back inside ("half", then "it was the dense kind", put the
             // tiramisu back up from 40 g to 60)
-            let setByThem = wasG.map { w in wasRange.map { w < $0.low - 0.5 || w > $0.high + 0.5 } ?? false } ?? false
+            // (or marked as typed in, when it sits inside the range: 598 g on a 605 g pack went back to the label's 605, 9 Dec)
+            let setByThem = (wasG.map { w in wasRange.map { w < $0.low - 0.5 || w > $0.high + 0.5 } ?? false } ?? false) || was?["byHand"] as? Bool == true
             let locked = was?["locked"] as? Bool == true || setByThem
             let amount = anyGiven ? given(p) : saysAmount
             func keep(_ r: (low: Double, high: Double), locked l: Bool) { p["low"] = r.low.rounded(); p["high"] = r.high.rounded(); p["locked"] = l ? true : nil }
