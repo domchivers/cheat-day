@@ -17,7 +17,12 @@ struct ReelsHarness: View {
             VStack(spacing: 20) {
                 Text("Profile").font(.largeTitle.weight(.heavy))
                 if posts.isEmpty { ProgressView("Making the clips") }
-                else { Button("Open reels") { reels = ReelStart(id: "reel-0") }.buttonStyle(.borderedProminent).accessibilityIdentifier("openReels") }
+                else {
+                    Button("Open reels") { reels = ReelStart(id: "reel-0") }.buttonStyle(.borderedProminent).accessibilityIdentifier("openReels")
+                    // not the first one: the pages have to be moved there (10 Dec: the tapped reel's sound over the first reel's frozen picture)
+                    Button("Open the second reel") { reels = ReelStart(id: "reel-1") }.buttonStyle(.bordered).accessibilityIdentifier("openReel1")
+                    Button("Open the fourth reel") { reels = ReelStart(id: "reel-3") }.buttonStyle(.bordered).accessibilityIdentifier("openReel3")
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(white: 0.12))
@@ -28,9 +33,13 @@ struct ReelsHarness: View {
         .task {
             guard posts.isEmpty else { return }
             let iso = ISO8601DateFormatter()
-            var made: [JSON] = []
+            var made: [JSON] = [], clips: [URL] = []
             for (i, tint) in [UIColor.systemTeal, UIColor.systemOrange].enumerated() {
-                guard let url = await Self.clip(named: "reel-test-\(i)", tint: tint) else { continue }
+                if let url = await Self.clip(named: "reel-test-\(i)", tint: tint) { clips.append(url) }
+            }
+            // five reels from the two clips, teal and orange in turn
+            for i in 0..<5 where clips.count == 2 {
+                let url = clips[i % 2]
                 made.append(["id": "reel-\(i)", "owner": "test-owner-\(i)", "kind": "photo", "name": "", "kcal": 0, "macros": [:] as JSON,
                              "caption": "Test reel \(i)", "created_at": iso.string(from: Date().addingTimeInterval(-Double(i) * 3600)),
                              "photo": NSNull(), "payload": [:] as JSON,

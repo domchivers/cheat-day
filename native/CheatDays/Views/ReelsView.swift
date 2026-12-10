@@ -72,6 +72,10 @@ struct ReelsView: View {
     /// played as if it had been the one tapped (the owner's recording, 10 Dec: the cake reel tapped, the pizza one opened).
     private let startAt: String
     @State private var settled = false
+    /// The page that's really at the top of the screen, read from where the pages lie (not from what the scrolling
+    /// says is showing). 1.5.42 held "showing" on the tapped reel but nothing moved the pages there: the cake reel was
+    /// tapped, the pizza page stayed on screen, frozen, with the cake's sound playing (the owner, 10 Dec, 1.5.44).
+    @State private var top = TopPage()
 
     init(posts: [JSON], startAt: String) {
         var seen = Set<String>()   // one page to a post: a list with a post in it twice gave two pages the same name
@@ -87,11 +91,23 @@ struct ReelsView: View {
         return true
     }
 
-    private func settle() async {
-        try? await Task.sleep(for: .milliseconds(120))
-        if current != startAt, posts.contains(where: { str($0["id"]) == startAt }) { current = startAt }
-        try? await Task.sleep(for: .milliseconds(500))
+    /// Puts the pages on the tapped reel, and keeps putting them there until that's the page seen at the top twice
+    /// running (about a sixth of a second when all's well; it gives up after a second and a half). Then whatever page
+    /// is really at the top is the one showing, so what plays is always what's on screen.
+    private func settle(_ proxy: ScrollViewProxy) async {
+        if posts.contains(where: { str($0["id"]) == startAt }) {
+            var seen = 0
+            for wait in [0, 60, 100, 150, 200, 250, 300, 400] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                if top.id == startAt { seen += 1; if seen == 2 { break }; continue }
+                seen = 0
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { proxy.scrollTo(startAt, anchor: .top) }
+                if current != startAt { current = startAt }
+            }
+        }
         settled = true
+        if let shown = top.id, shown != current { current = shown }
     }
 
     // body in three steps (the pages as a card; the swipe back and what it watches; its sheets), each worked out by the
@@ -102,15 +118,20 @@ struct ReelsView: View {
     /// The pages, one reel to each, as a card that the swipe back moves.
     private var pager: some View {
         let ids = posts.map { str($0["id"]) }
-        return ScrollView(.vertical) {
-            LazyVStack(spacing: 0) {
-                ForEach(ids, id: \.self) { id in
-                    if let p = posts.first(where: { str($0["id"]) == id }) {
-                        page(p).containerRelativeFrame([.horizontal, .vertical])
+        return ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                LazyVStack(spacing: 0) {
+                    ForEach(ids, id: \.self) { id in
+                        if let p = posts.first(where: { str($0["id"]) == id }) {
+                            page(p).containerRelativeFrame([.horizontal, .vertical]).modifier(AtTop(id: id))
+                        }
                     }
                 }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
+            .coordinateSpace(name: "reels")
+            .onPreferenceChange(TopPageKey.self) { (id: String?) in if let id { top.id = id } }
+            .task { await settle(proxy) }
         }
         .scrollTargetBehavior(.paging)
         // a finger holding for 2× slides down to lock it, not to the reel before; and once a swipe right is taken up
@@ -170,7 +191,6 @@ struct ReelsView: View {
         .preferredColorScheme(.dark)
         .onChange(of: fast) { _, _ in sound() }
         .onChange(of: locked) { _, _ in sound() }
-        .task { await settle() }
         .onChange(of: current) { _, now in if strayed(now) { return }; paused = false; held = false; fast = false; locked = false; holding = nil; head.at = 0; head.length = 0; sound(); if let now { Feed.warmAhead(now, in: posts, swiped: true) } }
         .onAppear { if let current { Feed.warmAhead(current, in: posts, swiped: true) } }   // the next two reels fetched while this one plays (MediaCache)
         .onChange(of: paused) { _, _ in sound() }
@@ -745,6 +765,24 @@ private struct CardMask: View {
 /// Where the reels are as a card being swiped back out. Only CardMotion reads x and y, so a finger moving them redraws
 /// the card's place and nothing inside it; the viewer reads only taken (the pages stop scrolling), set as the swipe
 /// starts and ends.
+/// The reel page lying at the top of the pager (ReelsView.top). Not watched: nothing redraws when it changes.
+final class TopPage { var id: String? }
+
+struct TopPageKey: PreferenceKey {
+    static var defaultValue: String? { nil }
+    static func reduce(value: inout String?, nextValue: () -> String?) { value = value ?? nextValue() }
+}
+
+/// Says when its page is the one at the top of the pager (within a few points: at rest, not on the way past).
+struct AtTop: ViewModifier {
+    let id: String
+    func body(content: Content) -> some View {
+        content.background(GeometryReader { g in
+            Color.clear.preference(key: TopPageKey.self, value: abs(g.frame(in: .named("reels")).minY) < 4 ? id : nil)
+        })
+    }
+}
+
 @Observable final class CardSlide {
     var x: CGFloat = 0
     var y: CGFloat = 0

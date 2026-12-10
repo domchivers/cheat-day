@@ -112,4 +112,32 @@ final class ReelsUITests: XCTestCase {
             XCTAssertGreaterThan(bar.frame.maxY, app.frame.height - 60, "the comment bar isn't at the bottom: the page stopped part way")
         }
     }
+
+    /// Opened on a reel that isn't the first (10 Dec, the owner on 1.5.44: the second reel tapped, the first one's
+    /// page came up frozen with the second's sound). The reel tapped is the one on screen, and it's playing.
+    func testReelsOpenOnTheOneTapped() {
+        for (button, caption, other) in [("openReel1", "Test reel 1", "Test reel 0"), ("openReel3", "Test reel 3", "Test reel 0")] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-uitest-reels"]
+            app.launch()
+            let open = app.buttons[button]
+            guard open.waitForExistence(timeout: 30) else { XCTFail("no \(button)"); continue }
+            open.tap()
+            XCTAssertTrue(app.buttons["Add a comment…"].waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 3)
+            shot(app, "reels-\(button)")
+            let mine = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", caption)).allElementsBoundByIndex.filter { $0.isHittable }
+            let wrong = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", other)).allElementsBoundByIndex.filter { $0.isHittable }
+            XCTAssertFalse(mine.isEmpty, "\(button): \(caption) isn't on screen")
+            XCTAssertTrue(wrong.isEmpty, "\(button): \(other) is on screen instead")
+            let bars = app.buttons.matching(identifier: "Add a comment…").allElementsBoundByIndex.filter { $0.isHittable }
+            XCTAssertEqual(bars.count, 1, "\(button): not one whole reel on the screen")
+            // playing: the time on the line moves on
+            let a = seconds(app)
+            Thread.sleep(forTimeInterval: 3)
+            if let a, let b = seconds(app) { XCTAssertNotEqual(a, b, "\(button): the reel isn't playing (\(a)s, then \(b)s)") }
+            else { XCTFail("\(button): no time on the line along the bottom") }
+            app.terminate()
+        }
+    }
 }
