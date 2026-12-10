@@ -116,7 +116,7 @@ final class ReelsUITests: XCTestCase {
     /// Opened on a reel that isn't the first (10 Dec, the owner on 1.5.44: the second reel tapped, the first one's
     /// page came up frozen with the second's sound). The reel tapped is the one on screen, and it's playing.
     func testReelsOpenOnTheOneTapped() {
-        for (button, caption, other) in [("openReel1", "Test reel 1", "Test reel 0"), ("openReel3", "Test reel 3", "Test reel 0")] {
+        for (button, caption, other) in [("openReel1", "Test reel 1", "Test reel 0"), ("openReel3", "Test reel 3", "Test reel 2")] {
             let app = XCUIApplication()
             app.launchArguments = ["-uitest-reels"]
             app.launch()
