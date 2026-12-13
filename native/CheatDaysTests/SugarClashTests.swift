@@ -19,6 +19,18 @@ final class SugarClashTests: XCTestCase {
         XCTAssertFalse(Assistant.sameFood("Soft drink, diet lemon", "Soft drink, cola flavour"))
     }
 
+    func testSweetenedIsNotThePlainIngredient() {
+        XCTAssertTrue(Assistant.sweetClash("Soy milk snow ice, sweetened", "Soy beverage, regular fat (~3%), unfortified"))
+        XCTAssertFalse(Assistant.sameFood("Soy milk snow ice, sweetened", "Soy beverage, regular fat (~3%), unfortified"))
+        XCTAssertTrue(Assistant.sweetClash("Cream cheese filling, sweetened", "Cheese, cream, plain"))
+        XCTAssertFalse(Assistant.sweetClash("Sweetened condensed milk", "Milk, condensed, sweetened"))
+        XCTAssertFalse(Assistant.sweetClash("Custard cream, sweetened", "Custard cream"))
+        XCTAssertFalse(Assistant.sweetClash("Soft serve, sweetened, vanilla", "Ice cream, vanilla flavour, soft serve, fast food chain"))
+        XCTAssertFalse(Assistant.sweetClash("Soy milk", "Soy beverage, regular fat (~3%), unfortified"))
+        XCTAssertFalse(Assistant.sweetClash("Almond milk, unsweetened", "Almond beverage, unsweetened"))
+        XCTAssertFalse(Assistant.sweetClash("Soft drink, intense sweetened", "Soft drink, cola flavour"))
+    }
+
     func testStatedKcal() {
         XCTAssertEqual(Assistant.statedKcal("KFC pack + mousse\n1,050 kcal · 43 g protein"), [1050])
         XCTAssertEqual(Assistant.statedKcal("about 4184 kJ"), [1000])

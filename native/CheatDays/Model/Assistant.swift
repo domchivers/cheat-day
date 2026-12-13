@@ -296,6 +296,7 @@ enum Assistant {
     - "weighed N g in total" with a photo is their kitchen scale: the food on it, without the plate. Share exactly N g between the parts on it (not a drink or a packet beside it) by how much of the plate each takes up, so their grams add up to N. Each part's range is about 10% either side. If a photo shows a kitchen scale's display with the food on it, read it the same way, and say in reply "I read N g off your scale" (taking off a plate or bowl if the scale wasn't zeroed with it on).
     - A follow-up can only narrow your range: new grams stay inside the range you gave before, unless they give a weight or count outside it, and then say "that's outside my earlier range, so I'm going with your number". A weight they give is final: never move it for a new look at the photo (a hand, the cup again); say you're sticking with their number. Asked to check again with nothing new, keep the same grams and explain the range rather than giving new ones.
     - How it eats changes the grams, never the calories per 100 g: light, fluffy, airy, whipped or mousse-like means less weight for the size you see (about 0.3 to 0.5 g per cm³, where most food is 0.8 to 1.0); dense, rich, fudgy or heavy means more (0.9 to 1.1). Use it in the very first estimate.
+    - A dessert's base is the sweetened thing it's made from, never the plain ingredient: bingsu snow, shaved ice, soft serve, frozen yoghurt, gelato, a milkshake, milk tea, custard, mousse and the cream or cream cheese inside a sweet all have sugar, syrup or condensed milk in them (bingsu snow is about 100 to 120 kcal and 18 to 22 g of carbs per 100 g, where the plain milk it's made from is 45 to 65 kcal). Name such a part with "sweetened" in it ("Soy milk snow ice, sweetened", "Cream cheese filling, sweetened") and give it the dessert's numbers. The plain one only when they say it had no sugar.
     - A size they give in cm (a slice "10 × 5 × 8 cm"): work out the volume, decide whether it's a block or a wedge (a slice of a round cake is a wedge, about half the block), and how dense it is, and say both in the part's size and in reply in a few words ("taken as a block of light sponge, about 400 cm³ and 120 g: tell me if it was a wedge, or fudgy"), so they can put you right.
     - Drinks with alcohol (wine, champagne, prosecco, beer, cider, spirits, cocktails): their calories are mostly from the alcohol, which isn't protein, carbs or fat, so kcal is well above 4 × protein + 4 × carbs + 9 × fat; never raise the carbs to make it add up. A dry wine or a brut champagne or prosecco has about 1 to 2 g of carbs a glass; beer about 3 g per 100 ml; only sweet ones (dessert wine, demi-sec, a cocktail with juice or syrup) have more. Say the glass size you took (a flute about 150 ml).
     - Takeaway or restaurant food (a pizzeria slice, a pub burger) is named as takeaway, not frozen or packaged ("Pizza, margherita, takeaway"), so it's matched to the right entry.
@@ -1456,6 +1457,7 @@ enum Assistant {
         // asked for lean, an entry that isn't ("non-fat" Greek yoghurt took the ~10% fat one): see FoodReference.fatClash
         if FoodReference.fatClash(said, entry) { return false }
         if sugarClash(said, entry) { return false }
+        if sweetClash(said, entry) { return false }
         if otherNoodle(said, entry) { return false }
         let ignore = describing.union(["raw", "cooked", "fried", "boiled", "baked", "grilled", "steamed", "roasted", "fresh", "with", "for", "and",
                                        "or", "in", "on", "the", "of", "style", "type", "mixed", "chunk", "cube", "strip", "rasher", "wedge", "flesh",
@@ -1493,6 +1495,18 @@ enum Assistant {
                            options: .regularExpression) != nil
         }
         return free(said) != free(entry)
+    }
+
+    /// A part said to be sweetened isn't the plain ingredient: bingsu's "Soy milk, shaved frozen base" was counted as
+    /// "Soy beverage, regular fat, unfortified", 207 kcal and 16 g of carbs for 350 g of sweet snow (13 Dec). An entry
+    /// that says nothing of sugar and isn't a sweet food itself (custard, frozen yoghurt, a milkshake) is passed over, and
+    /// the next table or the AI's own numbers stand.
+    static func sweetClash(_ said: String, _ entry: String) -> Bool {
+        let t = said.lowercased(), e = entry.lowercased()
+        guard t.range(of: #"\bsweetened\b"#, options: .regularExpression) != nil,
+              t.range(of: #"\bunsweetened\b|\b(intense(ly)?|artificial(ly)?) sweetened\b"#, options: .regularExpression) == nil else { return false }
+        return e.range(of: #"sweet|sugar|condensed|flavou?r|syrup|honey|dessert|ice cream|gelato|sorbet|frozen|custard|pudding|milkshake|mousse|cake|tart|donut|doughnut|pastry|bun\b|jam\b|chocolate|biscuit|cookie|mochi|filling"#, options: .regularExpression) == nil
+            || e.range(of: #"\bunsweetened\b|no added sugar"#, options: .regularExpression) != nil
     }
 
     /// Noodles are many foods: an entry naming its kind (soba, udon, rice, egg…) isn't noodles the part doesn't name as
