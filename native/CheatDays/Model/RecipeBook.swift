@@ -296,6 +296,21 @@ extension RecipeBook {
         return Rx.test(#"\b(recipes?|cook|cooking|make|making|something|anything|ideas?|what (can|should|could|shall) (i|we)|thinking|fancy|craving|suggest|feel like|in the mood|meal prep)\b"#, t)
     }
 
+    /// With a recipe on screen a message is about that recipe, unless it names another dish from the book in full
+    /// ("the chicken parmigiana instead"). 13 Dec: under salt and pepper chicken, "Have no Thai basil, have coriander and
+    /// mint. And no corn starch and thinking of using chicken breast" was answered with slow cooker Tuscan chicken: the
+    /// word "thinking" read as asking for a recipe, and chicken breast found one. What it means is the AI's to judge.
+    func namesAnother(_ text: String, than current: String) -> Bool {
+        let flat: (String) -> String = { " " + Rx.replace(#"[^a-z0-9]+"#, $0.lowercased(), " ").trimmingCharacters(in: .whitespaces) + " " }
+        let t = flat(text), now = flat(current)
+        return recipes.contains { r in
+            [r.name, r.local].contains { title in
+                let n = flat(title)   // two words or more, so "curry" in passing isn't a dish asked for
+                return n.count >= 8 && n.split(separator: " ").count >= 2 && !now.contains(n) && t.contains(n)
+            }
+        }
+    }
+
     func parse(_ text: String) -> RecipeAsk {
         var q = " " + Rx.replace(#"\s+"#, Rx.replace(#"[?!.,;:()"]"#, text.lowercased().replacingOccurrences(of: "’", with: "'"), " "), " ") + " "
         var p = RecipeAsk()

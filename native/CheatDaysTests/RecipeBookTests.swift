@@ -60,6 +60,17 @@ final class RecipeBookTests: XCTestCase {
         for q in ["Thinking something using chicken breast, peppers and onions Korean for dinner??", "What can I make with beef mince?", "A recipe for laksa"] { XCTAssertTrue(b.wantsRecipe(q), q) }
     }
 
+    /// 13 Dec: swaps said under a recipe card were answered with a different recipe from the book.
+    func testUnderARecipeOnlyANamedDishIsAnotherRecipe() async {
+        let b = RecipeBook.shared
+        await b.ensure()
+        let said = "Have no Thai basil, have coriander and mint. And no corn starch and thinking of using chicken breast"
+        XCTAssertTrue(b.wantsRecipe(said))   // the word list still says yes: the card on screen is what stops it
+        XCTAssertFalse(b.namesAnother(said, than: "Salt and pepper chicken"))
+        XCTAssertFalse(b.namesAnother("thinking of making the salt and pepper chicken with pork", than: "Salt and pepper chicken (chicken breast, coriander and mint)"))
+        XCTAssertTrue(b.namesAnother("Something else, maybe the chicken parmigiana?", than: "Salt and pepper chicken"))
+    }
+
     func testTypedChangesToACard() {
         let rc: JSON = ["name": "Spicy stir-fried chicken", "portions": 3.0, "steps": ["Add the rice cakes."], "ingredients": [
             ["name": "chicken thigh fillet, skinless", "grams": 600.0, "kcal": 624.0, "protein_g": 114.6, "carbs_g": 0.0, "fat_g": 18.0],

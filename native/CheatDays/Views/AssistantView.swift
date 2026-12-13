@@ -1100,6 +1100,9 @@ struct AssistantView: View {
         let book = RecipeBook.shared
         guard book.wantsRecipe(t) else { return nil }
         await book.ensure()
+        // cooking (a recipe is the last answer): it's about that recipe, so the AI's, unless it names another book dish
+        if let last = earlier.last, !last.me, str(last.result?["kind"]) == "recipe",
+           !book.namesAnother(t, than: str(dict(last.result?["recipe"])["name"])) { return nil }
         let found = book.find(t, left: store.left)
         guard found.verdict != .ai, let best = found.top.first else { return nil }
         let made = book.card(best)
