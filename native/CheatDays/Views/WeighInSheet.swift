@@ -86,8 +86,10 @@ struct WeighInSheet: View {
                             kg = Fmt.kg2(kg + step); text = Fmt.kg(kg)
                         }
                         .font(.headline).buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                     }
                 }
+                .typeUpTo(.xxLarge)   // "−0.5" wrapped mid-number into a tall circle at Extra large (13 Dec)
                 if let note { Label(note, systemImage: "checkmark.circle.fill").font(.footnote).foregroundStyle(Theme.accent) }
             }
             .frame(maxWidth: .infinity)

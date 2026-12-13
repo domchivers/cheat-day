@@ -192,7 +192,7 @@ struct SettingsView: View {
             FluentIcon(emoji: emoji, size: 26)
             Text(title)
             Spacer()
-            if let value { Text(value).foregroundStyle(.secondary) }
+            if let value { Text(value).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1) }   // "Automat- / ic"
         }
     }
 

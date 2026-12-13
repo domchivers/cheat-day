@@ -311,7 +311,7 @@ struct ProgressPage: View {
                             AxisValueLabel(anchor: anchor) {
                                 if let d = v.as(Date.self) {
                                     Text(Calendar.current.isDate(d, inSameDayAs: last.date) && last.id == store.today ? "Today" : d.formatted(.dateTime.day().month(.abbreviated)))
-                                        .font(.caption2).foregroundStyle(.secondary)
+                                        .font(.caption2).foregroundStyle(.secondary).typeUpTo(.xLarge)   // the dates met at Extra large
                                 }
                             }
                         }
@@ -349,7 +349,7 @@ struct ProgressPage: View {
             if pts.count >= 2 {
                 Divider().padding(.top, 2)
                 HStack(spacing: 8) {
-                    lastWeighed.font(.subheadline).lineLimit(1).minimumScaleFactor(0.8)
+                    lastWeighed.font(.subheadline).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     Button { weighing = true } label: {
                         Text("Weigh in").font(.footnote.weight(.heavy)).foregroundStyle(Theme.accent)

@@ -519,9 +519,9 @@ struct TodayView: View {
             }
             HStack {
                 stat(Fmt.int(eaten), "eaten")
-                Spacer()
+                Spacer(minLength: 10)   // the three touched at Extra large
                 stat(store.proteinGoal.map { "\(Int(protein.rounded())) / \(Int($0))g" } ?? "\(Int(protein.rounded()))g", "protein")
-                Spacer()
+                Spacer(minLength: 10)
                 stat(Fmt.int(budget), "budget")
             }
             if moreOpen {
@@ -717,8 +717,8 @@ struct TodayView: View {
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(value).font(.headline.weight(.heavy)).monospacedDigit().contentTransition(.numericText())
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.headline.weight(.heavy)).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
     }
 
@@ -758,8 +758,8 @@ struct TodayView: View {
                 }
             } header: {
                 HStack {
-                    Text(meal).font(.title3.bold()).foregroundStyle(.primary).textCase(nil)
-                    Spacer()
+                    Text(meal).font(.title3.bold()).foregroundStyle(.primary).textCase(nil).lineLimit(1).minimumScaleFactor(0.7)   // "Break / fast"
+                    Spacer(minLength: 6)
                     if offset == 0 && lines.count >= 2 {
                         // where Same as yesterday sits on an empty meal
                         Button { savingMeal = meal } label: {
@@ -769,7 +769,7 @@ struct TodayView: View {
                         .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small).textCase(nil)
                     }
                     if total > 0 {
-                        Text("\(Fmt.int(total)) kcal").font(.subheadline.weight(.bold)).foregroundStyle(.secondary).textCase(nil)
+                        Text("\(Fmt.int(total)) kcal").font(.subheadline.weight(.bold)).foregroundStyle(.secondary).textCase(nil).lineLimit(1).fixedSize()
                     } else if !again.isEmpty {
                         let kcal = again.reduce(0) { $0 + (num($1["kcal"]) ?? 0) }
                         Button {

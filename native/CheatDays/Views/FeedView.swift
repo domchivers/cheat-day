@@ -595,7 +595,7 @@ struct FeedView: View {
                 if only == nil { PostingBanner().padding(.horizontal, 14).padding(.bottom, 8) }
                 if let e = feed.error { Text(e).font(.footnote).foregroundStyle(Theme.warn).padding(.horizontal, 16).padding(.bottom, 8) }
                 if only == nil && feed.posts.isEmpty && !feed.loading {
-                    Text("Nothing in the feed yet. Share something, or add a friend.").foregroundStyle(.secondary).padding(.top, 40)
+                    Text("Nothing in the feed yet. Share something, or add a friend.").foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24).padding(.top, 40)
                 }
                 // badges and rank-ups go in stories now (17 Nov), so ones posted before don't show here
                 ForEach(keyed((only ?? feed.posts).filter { str($0["kind"]) != "moment" && !feed.removed.contains(str($0["id"])) && !Profiles.shared.muted.contains(str($0["owner"])) && !Follows.shared.blocked.contains(str($0["owner"])) })) { entry in   // by post id: deleting one can't leave a row past the end
@@ -733,7 +733,7 @@ struct FeedView: View {
                         .accessibilityLabel("\(tag) day streak")
                 }
             }
-            Text(name).font(.caption2).foregroundStyle(.secondary).lineLimit(1).frame(width: 78)
+            Text(name).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6).frame(width: 78)
         }
     }
 

@@ -312,7 +312,7 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 0) {
             if let n { Text(n).font(.headline.weight(.heavy)) }
             else { Text("00").font(.headline.weight(.heavy)).hidden().overlay(alignment: .leading) { Skeleton.bar(22, 15).shimmering() } }
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(label).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)   // "fol- / lower / s"
         }
     }
 
@@ -356,7 +356,7 @@ struct ProfileView: View {
 
     private func pill(_ title: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.subheadline.weight(.bold)).frame(maxWidth: .infinity).padding(.vertical, 9)
+            Text(title).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8).frame(maxWidth: .infinity).padding(.vertical, 9)
                 .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)

@@ -216,6 +216,8 @@ struct SessionView: View {
                 Text("All sets done").font(.subheadline.weight(.semibold))
             }
         }
+        .lineLimit(1)
+        .typeUpTo(.xxLarge)   // at Extra large the rest time wrapped as "1:0 / 8" and Skip as "Ski / p" (13 Dec)
         .padding(.horizontal, 18).padding(.vertical, 12)
         .background(.regularMaterial, in: Capsule())
         .accessibilityElement(children: .contain).accessibilityIdentifier("timerBar")
@@ -238,6 +240,7 @@ struct SessionView: View {
             }
             .lineLimit(1).fixedSize(horizontal: false, vertical: true)
             .controlSize(.small)
+            .typeUpTo(.xxLarge)   // at Extra large it cut to "Rest 1:…" with "…" for buttons (13 Dec)
             .listRowBackground(Theme.hero)
         } else {
             Stepper("Rest between sets \(mmss(store.restSeconds))", onIncrement: { store.setRest(store.restSeconds + 15) }, onDecrement: { store.setRest(store.restSeconds - 15) })
@@ -603,6 +606,7 @@ struct SetRow: View {
             Text(set.pb ? "PB" : label)
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(set.pb ? (set.setPb ? Color.green : Color.yellow) : (isNext ? Theme.accent : Color.secondary))
+                .lineLimit(1).minimumScaleFactor(0.6)   // "Set 2" wrapped to two lines with bigger text
                 .frame(width: 46, alignment: .leading)
             box($repsText, "reps", field: "reps")
             box($kgText, "kg", field: "kg")

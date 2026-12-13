@@ -114,7 +114,7 @@ struct WeekCardView: View {
         if card.kind == .monday { label = card.step != nil ? "Keep \(Fmt.int(check.now))" : (card.good ? "Nice, see you Monday" : "Got it, see you Monday") }
         else { label = "Hide till Monday" }
         return Button { if card.kind == .monday { finish(false) } else { hide() } } label: {
-            Text(label).font(.subheadline.weight(.bold)).foregroundStyle(Theme.accent).lineLimit(1)
+            Text(label).font(.subheadline.weight(.bold)).foregroundStyle(Theme.accent).lineLimit(1).minimumScaleFactor(0.6)
                 .padding(.horizontal, 12).padding(.vertical, 7).background(Theme.accent.opacity(0.16), in: Capsule())
         }
         .buttonStyle(.borderless)

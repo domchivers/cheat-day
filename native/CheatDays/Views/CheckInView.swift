@@ -116,6 +116,7 @@ struct CheckInView: View {
         .chartYScale(domain: lo...hi)
         .chartXAxis { AxisMarks(values: .stride(by: .day, count: 7)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
         .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) }
+        .typeUpTo(.xLarge)   // the dates ran together at Extra large ("14 Nov21 Nov28 Nov5 Dec")
         .accessibilityLabel("Weight trend chart")
     }
 

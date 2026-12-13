@@ -103,6 +103,17 @@ enum TextSize {
     /// The biggest the app goes: Extra large.
     static let top = DynamicTypeSize.accessibility1
     static func name(_ id: String) -> String { choices.first { $0.id == id }?.name ?? "Match phone" }
+    /// Puts the size on the phone's window scene, so sheets and covers get it too: a sheet takes its text size from the
+    /// window, not from the view that opened it, and the add sheet and the Assistant stayed at the iPhone's size (the
+    /// Mac's audit of 1.5.48, 13 Dec).
+    @MainActor static func apply(_ id: String) {
+        let phone = DynamicTypeSize(UIApplication.shared.preferredContentSizeCategory) ?? .large
+        let want = size(id, phone: phone)
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            if want == phone { scene.traitOverrides.remove(UITraitPreferredContentSizeCategory.self) }
+            else { scene.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(want) }
+        }
+    }
     /// How much more room a block of text and buttons needs at a size, against the standard one.
     static func room(_ size: DynamicTypeSize) -> CGFloat {
         switch size {
@@ -137,7 +148,18 @@ extension View {
 struct TextSized: ViewModifier {
     @AppStorage(TextSize.key) private var choice = "system"
     @Environment(\.dynamicTypeSize) private var phone
-    func body(content: Content) -> some View { content.dynamicTypeSize(TextSize.size(choice, phone: phone)) }
+    func body(content: Content) -> some View {
+        content.dynamicTypeSize(TextSize.size(choice, phone: phone))
+            .onAppear { TextSize.apply(choice) }
+            .onChange(of: choice) { _, new in TextSize.apply(new) }
+            // the iPhone's own size changed while the app was open
+            .onReceive(NotificationCenter.default.publisher(for: UIContentSizeCategory.didChangeNotification)) { _ in TextSize.apply(choice) }
+    }
+}
+
+extension View {
+    /// A tight row of buttons, numbers or chart labels that has no room to grow: its text stops at this size.
+    func typeUpTo(_ top: DynamicTypeSize) -> some View { dynamicTypeSize(...top) }
 }
 
 /// The look from the prototype: near-black, one accent colour (yours to pick), rounded type.
