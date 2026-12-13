@@ -94,6 +94,52 @@ enum Appearance {
     static func scheme(_ id: String) -> ColorScheme? { id == "light" ? .light : id == "system" ? nil : .dark }
 }
 
+/// The app's own text size (13 Dec, design/text-size-mockup.png: on the owner's mum's phone, with the iPhone's text turned
+/// up, rows and buttons covered each other and some couldn't be reached, and the only switch was the iPhone's own, which
+/// changes every app). Match phone follows the iPhone, up to the biggest size the screens are laid out for.
+enum TextSize {
+    static let key = "textSize"
+    static let choices: [(id: String, name: String)] = [("system", "Match phone"), ("standard", "Standard"), ("large", "Large"), ("xlarge", "Extra large")]
+    /// The biggest the app goes: Extra large.
+    static let top = DynamicTypeSize.accessibility1
+    static func name(_ id: String) -> String { choices.first { $0.id == id }?.name ?? "Match phone" }
+    /// How much more room a block of text and buttons needs at a size, against the standard one.
+    static func room(_ size: DynamicTypeSize) -> CGFloat {
+        switch size {
+        case .xLarge: return 1.08
+        case .xxLarge: return 1.16
+        case .xxxLarge: return 1.24
+        default: return size > .xxxLarge ? 1.45 : 1
+        }
+    }
+    static func size(_ id: String, phone: DynamicTypeSize) -> DynamicTypeSize {
+        switch id {
+        case "standard": return .large
+        case "large": return .xxLarge
+        case "xlarge": return top
+        default: return min(phone, top)
+        }
+    }
+}
+
+/// A short sheet of a set height, taller as the text grows: at the standard height bigger text pushed a sheet's last
+/// button under its bottom edge, out of reach (13 Dec).
+struct SheetHeight: ViewModifier {
+    let height: CGFloat
+    @Environment(\.dynamicTypeSize) private var type
+    func body(content: Content) -> some View { content.presentationDetents([.height(height * TextSize.room(type))]) }
+}
+extension View {
+    func sheetHeight(_ height: CGFloat) -> some View { modifier(SheetHeight(height: height)) }
+}
+
+/// Puts the app's text size on everything inside (the root; sheets and covers take it from there).
+struct TextSized: ViewModifier {
+    @AppStorage(TextSize.key) private var choice = "system"
+    @Environment(\.dynamicTypeSize) private var phone
+    func body(content: Content) -> some View { content.dynamicTypeSize(TextSize.size(choice, phone: phone)) }
+}
+
 /// The look from the prototype: near-black, one accent colour (yours to pick), rounded type.
 enum Theme {
     static var accent: Color { Palette.current.accent }

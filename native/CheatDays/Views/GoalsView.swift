@@ -84,7 +84,7 @@ struct GoalsView: View {
         .navigationTitle("Goals and badges")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { store.checkBadges() }
-        .sheet(item: $shown) { b in BadgeSheet(badge: b, stats: stats, got: seen.contains(b.id) || b.earned(stats)).presentationDetents([.height(360)]) }
+        .sheet(item: $shown) { b in BadgeSheet(badge: b, stats: stats, got: seen.contains(b.id) || b.earned(stats)).sheetHeight(360) }
         .sheet(isPresented: $ranks) { RanksView() }
         .sheet(isPresented: $targets) { targetsSheet(defs).presentationDetents([.medium]) }
     }

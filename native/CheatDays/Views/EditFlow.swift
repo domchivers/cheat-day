@@ -108,7 +108,7 @@ struct EditFlow: View {
             picks = []
             load(now)
         }
-        .sheet(isPresented: $sharing) { shareSheet.presentationDetents([.height(330)]).presentationDragIndicator(.visible) }
+        .sheet(isPresented: $sharing) { shareSheet.sheetHeight(330).presentationDragIndicator(.visible) }
         // a post or a story of it: shared, so is this done; backed out of, back to the finished video (22 Nov audit:
         // either way this closed, and the draft had gone already)
         .sheet(item: $posting, onDismiss: { composerClosed() }) { b in postComposer(b.url) }

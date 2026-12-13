@@ -37,6 +37,7 @@ struct CheatDaysApp: App {
                 .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-demo-light") ? ColorScheme.light : Appearance.scheme(appearance))
                 .fontDesign(.rounded)
                 .tint(Palette.named(theme).accent)
+                .modifier(TextSized())
         }
     }
 }

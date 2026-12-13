@@ -15,7 +15,7 @@ struct TaggedSheet: View {
                     .padding(.horizontal, 18).padding(.bottom, 20)
             }
         }
-        .presentationDetents([.height(min(520, 100 + CGFloat(ids.count) * 74))])
+        .sheetHeight(min(520, 100 + CGFloat(ids.count) * 74))
         .presentationDragIndicator(.visible)
     }
 

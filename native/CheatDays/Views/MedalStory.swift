@@ -165,7 +165,7 @@ struct MedalAsk: View {
             Button("Not now") { done() }.font(.subheadline.weight(.semibold)).padding(.bottom, 8).disabled(busy)
         }
         .padding(.horizontal, 22)
-        .presentationDetents([.height(520)])
+        .sheetHeight(520)
         .presentationDragIndicator(.visible)
     }
 }

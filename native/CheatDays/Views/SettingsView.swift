@@ -37,6 +37,7 @@ struct SettingsView: View {
     static let privacyPolicy = URL(string: "https://domchivers.github.io/cheat-day/privacy.html")!
     @AppStorage("dailyTips") private var dailyTips = true
     @AppStorage(Appearance.key) private var appearance = "dark"
+    @AppStorage(TextSize.key) private var textSize = "system"
 
     var body: some View {
         let helpers = Family.shared.helpers.count
@@ -91,6 +92,9 @@ struct SettingsView: View {
                 }
                 if shows("Assistant") { NavigationLink { page("Assistant") { assistantPage } } label: { row("✨", "Assistant") } }
                 if shows("Colour") { NavigationLink { page("Colour") { colourPage } } label: { row("🎨", "Colour", value: Palette.current.name) } }
+                if shows("Text size bigger larger font") {
+                    NavigationLink { page("Text size") { textSizePage } } label: { row("🔠", "Text size", value: TextSize.name(textSize)) }
+                }
             } header: { if search.isEmpty { Text("How you use Cheat Days") } }
             Section {
                 if shows("Account privacy private public") {
@@ -212,6 +216,37 @@ struct SettingsView: View {
         let light = LinearGradient(colors: [Color(red: 0.094, green: 0.137, blue: 0.227), Color(red: 0.039, green: 0.059, blue: 0.110)], startPoint: .top, endPoint: .bottom)
         let dark = LinearGradient(colors: [Color(red: 0.957, green: 0.965, blue: 0.984), Color(red: 0.788, green: 0.816, blue: 0.886)], startPoint: .top, endPoint: .bottom)
         return LogoMark().fill(scheme == .light ? light : dark).frame(width: 41, height: 22).accessibilityHidden(true)
+    }
+
+    /// The app's text size (design/text-size-mockup.png): a food row to see it on, then the four sizes. Changes straight away.
+    @ViewBuilder private var textSizePage: some View {
+        Section {
+            HStack(spacing: 12) {
+                FluentIcon(emoji: "🥣", size: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Greek Style Light Natural Yogurt")
+                    Text("2.5 pots").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Text("225").fontWeight(.bold)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        Section {
+            ForEach(TextSize.choices, id: \.id) { c in
+                Button { textSize = c.id } label: {
+                    HStack {
+                        Text(c.name).foregroundStyle(.primary)
+                        Spacer()
+                        if textSize == c.id { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent) }
+                    }
+                }
+                .accessibilityIdentifier("textsize-" + c.id)
+                .accessibilityAddTraits(textSize == c.id ? .isSelected : [])
+            }
+        } header: { Text("Size") } footer: {
+            Text("Changes Cheat Days only. Match phone follows your iPhone's own text size, up to Extra large.")
+        }
     }
 
     /// The app's colour: a preview of Left to eat, then every colour to pick from. Changes straight away.

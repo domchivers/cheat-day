@@ -342,7 +342,7 @@ struct AccountsSheet: View {
             }
             Spacer(minLength: 0)
         }
-        .presentationDetents([.height(CGFloat(140 + accounts.accounts.count * 64 + (accounts.problem == nil ? 0 : 44)))])
+        .sheetHeight(CGFloat(140 + accounts.accounts.count * 64 + (accounts.problem == nil ? 0 : 44)))
         .presentationDragIndicator(.visible)
         .onAppear { accounts.remember(); accounts.problem = nil }
     }
