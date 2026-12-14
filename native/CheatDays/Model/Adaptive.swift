@@ -14,7 +14,7 @@ enum Adaptive {
     struct Rate {
         let perWeek: Double
         let used: [Reading]
-        let left: [Reading]         // on the chart but not counted: another day, or marked as not usual
+        let left: [Reading]         // on the chart but not counted: another day than the weigh-in day
         let method: String          // "last 5 Saturdays", "last 4 weeks"
         var swing: Double? = nil    // kg the latest reading sits off the earlier trend, when it's over 0.8
         var eased: [Reading] = []   // counted, but for less: over half a kilo off the middle line through them all
@@ -59,16 +59,18 @@ enum Adaptive {
         }
     }
 
-    /// With a weigh-in day: the latest 6 usual readings on it. Without one: every usual reading in the last 4 weeks
-    /// (6 when there aren't 4), unusual-looking ones dropped. Needs 3 readings over 2 weeks or more.
+    /// With a weigh-in day: the latest 6 readings on it. Without one: every reading in the last 4 weeks (6 when there
+    /// aren't 4), unusual-looking ones dropped. A reading marked "something was different" counts like any other
+    /// (14 Dec: half the owner's Saturdays were "no toilet", so the rate came from three of seven and read flat while
+    /// they were losing); the mark is a note, and one far off the line is eased by steadied() whatever it's marked. Needs 3 readings over 2 weeks or more.
     static func rate(_ all: [Reading], weighDay: Int?, end: String) -> Rate? {
         let rows = all.filter { $0.day <= end && $0.day >= DayKey.shift(end, days: -70) }.sorted { $0.day < $1.day }
         var used: [Reading], method: String
         if let wd = weighDay {
-            used = Array(rows.filter { $0.usual && DayKey.weekday($0.day) == wd }.suffix(6))
+            used = Array(rows.filter { DayKey.weekday($0.day) == wd }.suffix(6))
             method = "last \(used.count) \(Calendar.current.weekdaySymbols[wd])s"
         } else {
-            let usual = rows.filter(\.usual)
+            let usual = rows
             let odd = usual.count >= 4 ? Trend.fit(days: usual.map(\.day), values: usual.map(\.kg)).odd : Array(repeating: false, count: usual.count)
             let kept = usual.indices.filter { !odd[$0] }.map { usual[$0] }
             let four = kept.filter { $0.day >= DayKey.shift(end, days: -28) }
@@ -92,10 +94,10 @@ enum Adaptive {
         return rate
     }
 
-    /// The weekday they usually weigh on: 70% or more of the days with a usual weigh-in over the last 8 weeks (at least 4),
+    /// The weekday they usually weigh on: 70% or more of the days with a weigh-in over the last 8 weeks (at least 4),
     /// so a Saturday weigher's midweek readings stay off the line without them finding the setting. Nil for daily weighers.
     static func usualDay(_ all: [Reading], end: String) -> Int? {
-        let days = Set(all.filter { $0.usual && $0.day <= end && $0.day > DayKey.shift(end, days: -56) }.map(\.day))
+        let days = Set(all.filter { $0.day <= end && $0.day > DayKey.shift(end, days: -56) }.map(\.day))
         guard days.count >= 4 else { return nil }
         let counts = Dictionary(grouping: days, by: DayKey.weekday).mapValues(\.count)
         guard let best = counts.max(by: { ($0.value, -$0.key) < ($1.value, -$1.key) }), Double(best.value) >= Double(days.count) * 0.7 else { return nil }

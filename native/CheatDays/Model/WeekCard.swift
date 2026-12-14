@@ -81,7 +81,12 @@ struct WeekCard {
         return "A little less food gets it moving again."
     }
 
-    static func signed(_ v: Double) -> String { "\(v > 0.05 ? "+" : v < -0.05 ? "−" : "")\(Fmt.one(abs(v)))" }
+    /// To the hundredth when it has one, as the check-in shows it (14 Dec: a 0.25 goal read "−0.3" and −0.03 read "0").
+    static func signed(_ v: Double) -> String {
+        let cents: Int = Int((abs(v) * 100).rounded())
+        let text: String = cents % 10 == 0 ? Fmt.one(Double(cents) / 100) : String(format: "%.2f", Double(cents) / 100)
+        return "\(cents == 0 ? "" : v > 0 ? "+" : "−")\(text)"
+    }
 
     /// Monday's card, with the check-in: the week's numbers, what changed since the week before, the weight line, and
     /// the check-in's own fix as a button.

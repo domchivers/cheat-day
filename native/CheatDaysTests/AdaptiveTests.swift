@@ -24,12 +24,21 @@ final class AdaptiveTests: XCTestCase {
         XCTAssertNil(Adaptive.rate(Array(saturdays.prefix(4)), weighDay: 6, end: "2026-11-01")?.swing)
     }
 
-    /// A reading marked as not the usual way stays off the line; with no weigh-in day, every usual reading counts.
-    func testUnusualReadingsAreLeftOut() {
+    /// A reading marked as not the usual way counts like any other (14 Dec); with no weigh-in day, every reading counts.
+    func testReadingsMarkedDifferentStillCount() {
         var odd = saturdays; odd[4].usual = false
         let r = Adaptive.rate(odd, weighDay: 6, end: "2026-11-01")
-        XCTAssertEqual(r?.used.count, 4)
-        XCTAssertEqual(r?.left.map(\.day), ["2026-10-31"])
+        XCTAssertEqual(r?.used.count, 5)
+        XCTAssertEqual(r?.left, [])
+        XCTAssertEqual(r?.perWeek ?? 0, Adaptive.rate(saturdays, weighDay: 6, end: "2026-11-01")?.perWeek ?? 1, accuracy: 0.0001)
+        // half of seven Saturdays marked "no toilet": all of the last six count, and the rate is a loss, not flat
+        let mixed = [("2026-10-31", 80.0, true), ("2026-11-07", 80.45, true), ("2026-11-14", 80.05, false), ("2026-11-21", 79.7, false),
+                     ("2026-11-28", 80.75, false), ("2026-12-05", 80.0, true), ("2026-12-12", 79.0, false)].map { Adaptive.Reading(day: $0.0, kg: $0.1, usual: $0.2) }
+        let m = Adaptive.rate(mixed, weighDay: 6, end: "2026-12-13")
+        XCTAssertEqual(m?.used.count, 6)
+        XCTAssertEqual(m?.method, "last 6 Saturdays")
+        XCTAssertLessThan(m?.perWeek ?? 0, -0.1)
+        XCTAssertEqual(Adaptive.usualDay(mixed, end: "2026-12-13"), 6)
         let any = Adaptive.rate(saturdays + [thursday], weighDay: nil, end: "2026-11-01")
         XCTAssertEqual(any?.used.count, 5)   // the last 4 weeks: 10 Oct on, the Thursday included
         XCTAssertEqual(any?.method, "last 4 weeks")

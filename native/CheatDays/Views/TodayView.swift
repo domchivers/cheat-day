@@ -25,6 +25,7 @@ private struct MealChoice: Identifiable { let id: String }
 private struct Line: Identifiable { let id: String; let item: JSON }
 
 struct TodayView: View {
+    @Environment(\.dynamicTypeSize) private var bigType   // Extra large: Save as meal drops to its icon so the meal name fits
     @State private var offset = 0
     @State private var allSent = false   // "Show 2 more" tapped on the Sent to you card
     @State private var clock = TodayView.clockKey()   // the day and the hour, so midnight, 5am and the meal times redraw the page
@@ -763,7 +764,7 @@ struct TodayView: View {
                     if offset == 0 && lines.count >= 2 {
                         // where Same as yesterday sits on an empty meal
                         Button { savingMeal = meal } label: {
-                            HStack(spacing: 5) { Image(systemName: "bookmark"); Text("Save as meal") }.font(.caption.weight(.bold)).lineLimit(1).fixedSize()   // never squeezed to "Save as m…"
+                            HStack(spacing: 5) { Image(systemName: "bookmark"); if bigType < .accessibility1 { Text("Save as meal") } }.font(.caption.weight(.bold)).lineLimit(1).fixedSize()   // never squeezed to "Save as m…"
                         }
                         .accessibilityLabel("Save this \(meal.lowercased()) as a meal")
                         .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small).textCase(nil)

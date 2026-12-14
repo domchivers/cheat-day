@@ -48,5 +48,9 @@ final class WeekCardTests: XCTestCase {
         XCTAssertEqual(WeekCard.offTitle(more: false, want: -0.25), "Slower than your plan.")
         XCTAssertEqual(WeekCard.offTitle(more: true, want: 0.25), "Slower than your plan.")
         XCTAssertEqual(WeekCard.signed(-0.4), "−0.4")
+        XCTAssertEqual(WeekCard.signed(-0.25), "−0.25")
+        XCTAssertEqual(WeekCard.signed(-0.03), "−0.03")
+        XCTAssertEqual(WeekCard.signed(0.5), "+0.5")
+        XCTAssertEqual(WeekCard.signed(0.004), "0")
     }
 }

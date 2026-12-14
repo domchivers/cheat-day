@@ -17,7 +17,7 @@ struct WeighInSheet: View {
     @State private var note: String?
     @State private var when: Date   // when the scale took it: now, or the screenshot's date and time
     @State private var checking = false
-    @State private var usual = true   // taken the usual way: off leaves it out of the trend
+    @State private var usual = true   // taken the usual way: a note with the reading, which counts either way
     private let editing: String?    // the day of a reading being changed
     private var store: Store { Store.shared }
 
@@ -100,7 +100,7 @@ struct WeighInSheet: View {
             Toggle(isOn: $usual) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Usual weigh-in")
-                    Text("Fasted, after the toilet. Off and it won't move your trend.").font(.caption).foregroundStyle(.secondary)
+                    Text("Fasted, after the toilet. A note for you: it counts in your trend either way.").font(.caption).foregroundStyle(.secondary)
                 }
             }
             field("fat", "Body fat (optional)", "%")

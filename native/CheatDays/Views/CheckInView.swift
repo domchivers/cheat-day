@@ -93,7 +93,7 @@ struct CheckInView: View {
         }
     }
 
-    /// The readings that count, the line through them, and the ones left out in grey; a likely water swing as a ring.
+    /// The readings that count, the line through them, and other days' readings in grey; a likely water swing as a ring.
     private func chart(_ r: Adaptive.Rate) -> some View {
         let fit = Adaptive.line(r.used), first = r.used.first.map { DayKey.date($0.day) } ?? Date()
         let kgs = (r.used + r.left).map(\.kg), lo = (kgs.min() ?? 0) - 0.6, hi = (kgs.max() ?? 1) + 0.3   // room under the lowest dot, so it clears the axis label

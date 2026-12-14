@@ -158,7 +158,7 @@ struct AddSheet: View {
                 HStack(spacing: 12) {
                     FoodDot(name: e.name)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(e.name).font(.body.weight(.semibold)).lineLimit(2)
+                        Text(e.name).font(.body.weight(.semibold)).lineLimit(3)
                         if !e.detail.isEmpty { Text(e.detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
                     }
                     Spacer(minLength: 4)
@@ -189,7 +189,7 @@ struct AddSheet: View {
             VStack(spacing: 7) {
                 // every icon in the same box, so a taller symbol (sparkles, book) can't make its tile taller (28 Nov)
                 Image(systemName: symbol).font(.title).foregroundStyle(Theme.accent).frame(height: 32)
-                Text(label).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(label).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 16)
             .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))

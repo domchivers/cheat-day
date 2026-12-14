@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// On Today, when Apple Health brings in a weigh-in-day reading: was it the usual way? Yes counts it; something
-/// different keeps it on the chart but out of the trend. Left alone, it counts as usual and the card goes the next day.
+/// different is kept as a note with the reading (it still counts: 14 Dec). Left alone, it counts as usual and the card goes the next day.
 struct WeighInConfirmCard: View {
     let day: String, kg: Double, at: Date?
     @State private var different = false
@@ -34,13 +34,13 @@ struct WeighInConfirmCard: View {
                 ButtonPair(first: "Save", second: "Back",
                            onFirst: { withAnimation { store.markWeighIn(day, usual: false, why: Self.reasons.filter(why.contains)) } },
                            onSecond: { withAnimation { different = false } })
-                Text("It stays on your chart but is left out of your trend.").font(.caption).foregroundStyle(.secondary)
+                Text("Kept as a note. It still counts in your trend.").font(.caption).foregroundStyle(.secondary)
             } else {
                 (Text("Usual weigh-in? ") + Text("Fasted, after the toilet.").foregroundColor(.secondary)).font(.subheadline)
                 ButtonPair(first: "Yes, usual", second: "Something was different",
                            onFirst: { withAnimation { store.markWeighIn(day, usual: true) } },
                            onSecond: { withAnimation { different = true } })
-                Text("Left alone, it counts as usual. Only asked on your weigh-in day.").font(.caption).foregroundStyle(.secondary)
+                Text("Either way it counts in your trend. Only asked on your weigh-in day.").font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)

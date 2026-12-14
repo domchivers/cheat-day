@@ -84,8 +84,8 @@ struct AssistantView: View {
                         }
                         if turns.isEmpty {
                             HStack(spacing: 10) {
-                                Button { openPhotos(camera: true) } label: { Label("Snap a plate", systemImage: "camera.fill").lineLimit(1).frame(maxWidth: .infinity) }
-                                Button { openPhotos(camera: false) } label: { Label("Photos", systemImage: "photo.on.rectangle").lineLimit(1).frame(maxWidth: .infinity) }
+                                Button { openPhotos(camera: true) } label: { Label("Snap a plate", systemImage: "camera.fill").lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity) }
+                                Button { openPhotos(camera: false) } label: { Label("Photos", systemImage: "photo.on.rectangle").lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity) }
                             }
                             .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14)).controlSize(.large)
                         }
