@@ -597,7 +597,7 @@ struct OnboardingView: View {
                 Text(k.id).font(.caption.weight(.bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
                 if badge { Text("Good at 60+").font(.caption2.weight(.heavy)).foregroundStyle(Color.green) }
             }
-            .frame(maxWidth: .infinity, minHeight: 78).padding(.horizontal, 4).padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: 78, maxHeight: .infinity).padding(.horizontal, 4).padding(.vertical, 4)   // as tall as the tallest in its row (15 Dec)
             .background(on ? Theme.hero : Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(on ? Theme.accent : .clear, lineWidth: 2))
             .contentShape(Rectangle())

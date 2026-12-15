@@ -205,7 +205,7 @@ struct RunRouteCard: View {
             Text(value).font(.title3.weight(.heavy)).monospacedDigit()
             Text(label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(12)   // as tall as the tallest in its row (15 Dec)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 

@@ -106,7 +106,7 @@ struct ProgressDashboard: View {
                         Text(t.title).font(.headline).foregroundStyle(.primary)
                         Text(t.hint).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)   // as tall as the tallest in its row (15 Dec)
                     .padding(14)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }

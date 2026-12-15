@@ -391,7 +391,8 @@ struct BookBrowse: View {
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             Text("\(book.count(g)) recipes").font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
-        .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)   // (no empty band under one-line names)
+        // every tile in a row as tall as its tallest (15 Dec: Italian sat shorter beside the two-line "Australian and British")
+        .frame(maxWidth: .infinity, minHeight: 84, maxHeight: .infinity, alignment: .topLeading)
         .padding(14)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))

@@ -586,7 +586,7 @@ struct TimeItView: View {
                 let c: (label: String, type: String, hk: HKWorkoutActivityType) = Self.chips[i]
                 let on: Bool = c.label == chip
                 Button { chip = c.label } label: {
-                    Label(c.label, systemImage: Activities.symbol(c.type)).font(.subheadline.weight(.bold))
+                    Label(c.label, systemImage: Activities.symbol(c.type)).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
                         .foregroundStyle(on ? Theme.onAccent : Color.primary)
                         .frame(maxWidth: .infinity).padding(.vertical, 10)
                         .background(on ? Theme.accent : Color(.secondarySystemGroupedBackground), in: Capsule())

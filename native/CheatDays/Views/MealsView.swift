@@ -418,7 +418,7 @@ struct FoodPicker: View {
                 // your scanned foods (their own labels) come before any generic match
                 let q = query.trimmingCharacters(in: .whitespaces).lowercased()
                 let cupboard = PantryItem.Saved.load(UserDefaults.standard.string(forKey: "pantry.scans") ?? "[]")
-                    .filter { s in q.count < 2 || s.name.lowercased().contains(q) || q.split(separator: " ").allSatisfy { s.name.lowercased().contains($0) } }
+                    .filter { s in q.count < 2 || s.name.lowercased().contains(q) || q.split(separator: " ").allSatisfy { s.name.lowercased().contains($0) } || Fuzzy.matches(q.split(separator: " ").map(String.init), in: s.name) }
                 if !cupboard.isEmpty {
                     Section("Your cupboard") {
                         ForEach(cupboard) { s in
@@ -471,8 +471,8 @@ struct FoodPicker: View {
     }
     private func wayLabel(_ symbol: String, _ label: String) -> some View {
         VStack(spacing: 5) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(Theme.accent)
-            Text(label).font(.caption.weight(.bold))
+            Image(systemName: symbol).font(.title3).foregroundStyle(Theme.accent).frame(height: 26)   // symbols differ in height: every tile the same (15 Dec)
+            Text(label).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 10)
         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))

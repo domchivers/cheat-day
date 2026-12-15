@@ -28,6 +28,14 @@ enum FoodsDB {
         let stop: Set<String> = ["a", "an", "of", "the", "and", "with", "some", "my", "one"]
         let words = query.lowercased().split(whereSeparator: { $0 == " " || $0 == "," }).map(String.init).filter { !$0.isEmpty && !stop.contains($0) }
         guard !words.isEmpty else { return [] }
+        let strict: [JSON] = find(words, limit: limit, slips: false)
+        // few spelt exactly: the ones a slip away too, after them (15 Dec)
+        if strict.count >= Fuzzy.few { return strict }
+        let have: Set<String> = Set(strict.map { str($0["name"]) })
+        return Array((strict + find(words, limit: limit, slips: true).filter { !have.contains(str($0["name"])) }).prefix(limit))
+    }
+
+    private static func find(_ words: [String], limit: Int, slips: Bool) -> [JSON] {
         var scored: [(Int, [Any])] = []
         for row in rows {
             let name = str(row.first).lowercased()
@@ -41,6 +49,7 @@ enum FoodsDB {
                     else if name.contains(" " + w) || name.contains("," + w) { best = max(best, 2) }
                     else if hay.contains(w) { best = max(best, 1) }
                 }
+                if best == 0 && slips && Fuzzy.matches([raw], in: name) { best = 1 }
                 if best == 0 { ok = false; break }
                 score += best
             }
@@ -112,7 +121,19 @@ extension Store {
     private func buildSearch(_ query: String) -> (mine: [QuickEntry], foods: [JSON]) {
         let words = query.lowercased().split(separator: " ").map(String.init)
         guard !words.isEmpty else { return ([], []) }
-        let hit: (JSON) -> Bool = { b in let t = (str(b["name"]) + " " + str(b["brand"])).lowercased(); return words.allSatisfy { t.contains($0) } }
+        let exact: (JSON) -> Bool = { b in let t = (str(b["name"]) + " " + str(b["brand"])).lowercased(); return words.allSatisfy { t.contains($0) } }
+        var mine = collect(exact)
+        // few spelt exactly: the ones a slip away too, after them (15 Dec)
+        if mine.count < Fuzzy.few {
+            let have: Set<String> = Set(mine.map { $0.key })
+            let near: [QuickEntry] = collect { b in Fuzzy.matches(words, in: str(b["name"]) + " " + str(b["brand"])) }.filter { !have.contains($0.key) }
+            mine += near
+        }
+        return (Array(mine.prefix(40)), FoodsDB.search(query))
+    }
+
+    /// Everything ever logged that `hit` takes, favourites and the most used first.
+    private func collect(_ hit: (JSON) -> Bool) -> [QuickEntry] {
         var mine = quickEntries.filter { hit($0.basis) }
         var seen = Set(mine.map { ($0.name + "|" + str($0.basis["brand"])).lowercased() })
         let days: [(String, [JSON])] = [(str(day["date"]), list(day["items"]))] + list(doc["history"]).map { (str($0["date"]), list($0["items"])) }
@@ -126,7 +147,7 @@ extension Store {
             }
         }
         mine.sort { (isFavourite($0.key) ? 1 : 0, $0.uses) > (isFavourite($1.key) ? 1 : 0, $1.uses) }
-        return (Array(mine.prefix(40)), FoodsDB.search(query))
+        return mine
     }
 
     static func when(_ date: String) -> String {

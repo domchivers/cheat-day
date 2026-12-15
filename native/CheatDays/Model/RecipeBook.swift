@@ -69,6 +69,14 @@ final class RecipeBook {
                 out.append(i)
                 if out.count == limit { break }
             }
+            // few spelt exactly: the ones a slip away too, after them (15 Dec)
+            if out.count < Fuzzy.few {
+                let have: Set<Int> = Set(out)
+                for (i, k) in keys.enumerated() where !have.contains(i) && Fuzzy.matches(words, in: k) {
+                    out.append(i)
+                    if out.count == limit { break }
+                }
+            }
             return out
         }.value
         return hits.compactMap { recipes.indices.contains($0) ? recipes[$0] : nil }

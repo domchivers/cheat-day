@@ -140,6 +140,7 @@ struct ChatView: View {
     private var timesOut: CGFloat { slide.dx < 0 ? max(-64, slide.dx * 0.6) : 0 }
     private func replyPull(_ id: String) -> CGFloat { slide.id == id && slide.dx > 0 ? min(70, slide.dx * 0.6) : 0 }
     @State private var opened: PostBox?
+    @State private var viewing: PostBox?   // a photo or video post sent in the chat, opened as the post itself (15 Dec: it opened a 0 kcal recipe sheet)
     @State private var held: JSON?          // the message being held, with its emoji and options up
     @State private var watching: PostBox?   // a story sent in the chat, opened: its owner's stories
     @State private var adding: PostBox?     // a story you were mentioned in, being added to your own
@@ -269,6 +270,7 @@ struct ChatView: View {
         .onDisappear { messages.closeChat(); KeyboardDone.quiet = false }
         .onAppear { KeyboardDone.quiet = true }
         .sheet(item: $opened, onDismiss: { KeyboardDone.quiet = true }) { b in PostRecipeSheet(post: b.post) }
+        .fullScreenCover(item: $viewing, onDismiss: { KeyboardDone.quiet = true }) { b in ReelsView(posts: [b.post], startAt: b.id) }
         .fullScreenCover(item: $watching, onDismiss: { KeyboardDone.quiet = true }) { b in StoryView(people: [b.id], at: 0) }
         .fullScreenCover(item: $adding, onDismiss: { KeyboardDone.quiet = true }) { b in StoryReshare(story: b.post) }
         .reportDialog($reportOf)
@@ -327,7 +329,7 @@ struct ChatView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).accessibilityLabel("GIF")
         case "post":
             // a tap, not a button: a button opened the post when a swipe across the chat happened to start on it
-            postCard(p).contentShape(Rectangle()).onTapGesture { if held == nil { opened = PostBox(post: dict(p["post"]).isEmpty ? p : dict(p["post"])) } }
+            postCard(p).contentShape(Rectangle()).onTapGesture { if held == nil { openPost(dict(p["post"]).isEmpty ? p : dict(p["post"])) } }
                 .accessibilityAddTraits(.isButton)
         case "story":
             // shown only while it's still up and it's one they can see; after that, just that it was sent
@@ -500,13 +502,25 @@ struct ChatView: View {
         return ["reply": ["id": str(r["id"]), "from": str(r["from_user"]), "text": line(of: r)] as JSON]
     }
 
+    /// A post with no food, meal or workout in it (a photo or a video) is just looked at.
+    private static func plainPost(_ post: JSON) -> Bool { !str(post["id"]).isEmpty && (str(post["kind"]) == "photo" || Feed.video(post) != nil) }
+    private func openPost(_ post: JSON) {
+        if Self.plainPost(post) { viewing = PostBox(post: post) } else { opened = PostBox(post: post) }
+    }
+    private func postLine(_ p: JSON) -> String {
+        let post: JSON = dict(p["post"])
+        if Self.plainPost(post) { return "\(Feed.shared.name(str(post["owner"]))) · tap to see it" }
+        let protein: String = num(dict(p["macros"])["p"]).map { " · \(Int($0)) g protein" } ?? ""
+        return "\(Fmt.int(num(p["kcal"]) ?? 0)) kcal\(protein) · tap to see it"
+    }
+
     private func postCard(_ p: JSON) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if Feed.hasPhoto(p) { FeedPhoto(src: str(p["photo"]), fill: true).frame(width: 220, height: 130).clipped() }
             else { ZStack { LinearGradient(colors: [Theme.hero, Theme.accent.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing); FoodDot(name: str(p["name"]), size: 56) }.frame(width: 220, height: 110) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(str(p["name"])).font(.subheadline.weight(.bold)).lineLimit(1)
-                Text("\(Fmt.int(num(p["kcal"]) ?? 0)) kcal\(num(dict(p["macros"])["p"]).map { " · \(Int($0)) g protein" } ?? "") · tap to see it").font(.caption).foregroundStyle(.secondary)
+                Text(postLine(p)).font(.caption).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 11).padding(.vertical, 8)
         }

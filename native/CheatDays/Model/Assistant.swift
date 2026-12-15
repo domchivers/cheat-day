@@ -1219,6 +1219,8 @@ enum Assistant {
               let j = (try? JSONSerialization.jsonObject(with: res.0)) as? JSON else { return nil }
         return j["results"] as? [Any]
     }
+    /// A plain food looked up online, to settle a check that landed far from the estimate (never from a unit test).
+    @MainActor static var findFood: (String) async -> JSON? = { NSClassFromString("XCTestCase") != nil ? nil : await Gemini.lookUpFood($0) }
     @MainActor static var ownFoods = true
 
     /// Checks switched off, by name, so the replay tests can measure what each one does to the cards (ChecksOffTests).
@@ -1349,6 +1351,7 @@ enum Assistant {
             return x
         }
         guard !parts.isEmpty else { return e }
+        let first: [JSON] = parts   // the AI's own numbers for each part, for `tooFar`
         var ask: [Int] = []
         for i in parts.indices {
             let x = parts[i], g = num(x["grams"]) ?? 0
@@ -1366,7 +1369,7 @@ enum Assistant {
             // cornflour slurry was matched to tonic water, 14 kcal (9 Dec)
             if ["kcal", "protein_g", "carbs_g", "fat_g"].allSatisfy({ (num(x[$0]) ?? 0) == 0 }) { continue }
             // a food they logged from its own label: theirs, not the table's (Kenny's ice cream was counted as plain ice cream, 195 for 106)
-            if ownFoods, let y = await yours(str(x["name"])), plausible(y.kcal100, aiKcal: believable(x) ? num(x["kcal"]) ?? 0 : 0, grams: g, name: str(x["name"])) { parts[i] = checked(x, kcal100: y.kcal100, p100: y.p100, c100: y.c100, f100: y.f100, source: "label", match: y.food); continue }
+            if ownFoods, let y = await yours(str(x["name"])), nearOwn(y.kcal100, x), plausible(y.kcal100, aiKcal: believable(x) ? num(x["kcal"]) ?? 0 : 0, grams: g, name: str(x["name"])) { parts[i] = checked(x, kcal100: y.kcal100, p100: y.p100, c100: y.c100, f100: y.f100, source: "label", match: y.food); continue }
             // a branded product: its own label from the web, or the AI's guess (44 kcal for a Monarc mango stick, label 43;
             // generic frozen yogurt made it 57)
             if str(x["numbers_from"]) == "brand" {
@@ -1408,7 +1411,57 @@ enum Assistant {
                 }
             }
         }
-        return guarded(sane(totals(e, parts: parts)))
+        // the last look at every check: one that moved a part a long way from the estimate is looked up online, and
+        // whichever of the two that agrees with stands (see `settle`)
+        var notes: [String] = []
+        for i in parts.indices where i < first.count && tooFar(parts[i], from: first[i]) {
+            let r = settle(first[i], parts[i], online: await findFood(str(first[i]["name"])))
+            parts[i] = r.part
+            if !r.note.isEmpty { notes.append(r.note) }
+        }
+        var out: JSON = guarded(sane(totals(e, parts: parts)))
+        if !notes.isEmpty { out["flags"] = (out["flags"] as? [String] ?? []) + notes }
+        return out
+    }
+
+    /// The estimate and the entry it was checked against are far apart (`tooFar`): what the food usually has, found
+    /// online, decides. Near the entry (within 1.6 times, or 8 kcal): the entry was right. Near the estimate: the
+    /// estimate stands. Near neither: the online numbers are used. Nothing found: the estimate stands, flagged.
+    static func settle(_ first: JSON, _ matched: JSON, online: JSON?) -> (part: JSON, note: String) {
+        let name: String = str(first["name"]), m: String = str(matched["match"]), entry: String = m.isEmpty ? "" : " (\(m))"
+        var est: JSON = first
+        guard let o = online, let per = pos(o["serving_g"]), let kcal = pos(o["kcal"]), let g = pos(first["grams"]) else {
+            est["flagged"] = true
+            return (est, "\(name): the entry it matched\(entry) was far from the estimate, so the estimate stands.")
+        }
+        func per100(_ k: String) -> Double? { num(o[k]).map { $0 / per * 100 } }
+        var web: JSON = checked(first, kcal100: kcal / per * 100, p100: per100("protein_g"), c100: per100("carbs_g"), f100: per100("fat_g"), source: "web")
+        web["source"] = o["source"] ?? ""
+        guard physical(web) else {
+            est["flagged"] = true
+            return (est, "\(name): the entry it matched\(entry) was far from the estimate, so the estimate stands.")
+        }
+        let k: Double = num(web["kcal"]) ?? 0
+        func near(_ other: JSON) -> Bool {
+            let v: Double = (num(other["kcal"]) ?? 0) * g / (pos(other["grams"]) ?? g)
+            return abs(v - k) <= 8 || (min(v, k) > 0 && max(v, k) / min(v, k) <= 1.6)
+        }
+        if near(matched) { return (matched, "") }
+        if near(first) { return (est, "\(name): the entry it matched\(entry) was another food. Checked online, the estimate stands.") }
+        return (web, "\(name): neither the estimate nor the entry it matched\(entry) fitted what was found online, so those numbers are used.")
+    }
+
+    /// A check found by a name (a table, the database, one of their own foods) that put a part at over three times or
+    /// under a third of the AI's calories for its weight, and by 15 kcal or more: far more likely another food than a
+    /// better number (15 Dec: 10 g of rice vinegar, 2 kcal, took a rice cake's label, 40 kcal; a diet lemon drink took
+    /// cola's, 8 to 184). Never for numbers they gave, a label they showed, or a product's own label; nor when the AI's
+    /// numbers couldn't be true or were nothing, which say nothing about the food.
+    static func tooFar(_ now: JSON, from first: JSON) -> Bool {
+        guard on("tooFar"), !["ai", "them", "web"].contains(str(now["src"])), !["them", "label", "brand"].contains(str(now["numbers_from"])),
+              believable(first), let g0 = pos(first["grams"]), let k0 = pos(first["kcal"]), let g1 = pos(now["grams"]) else { return false }
+        let a: Double = k0 / g0, b: Double = (num(now["kcal"]) ?? 0) / g1
+        guard abs(b - a) * g1 >= 15 else { return false }
+        return b > a * 3 || b < a / 3
     }
 
     /// A part checked against the food tables on the phone, best first: a species or cut we've checked, their country's
@@ -1545,6 +1598,15 @@ enum Assistant {
         // (218 kcal and 3 g fat for 75 g, where the AI's 290 and 13 g fit), 28 Nov
         let lean = oven || has(e, #"no added fat|lean flesh|\b(baked|boiled|steamed|poached|raw|toasted|grilled|roasted)\b"#)
         return !lean || noFatSaid
+    }
+
+    /// One of their own foods is found by the words in its name, so it must also be about as dense as the part: within
+    /// 0.4 to 2.5 times the AI's kcal per 100 g. 10 g of rice vinegar (2 kcal) took their "Sea Salt & Balsamic Vinegar
+    /// Flavoured Rice Cakes" label, 40 kcal (15 Dec); their light mayo (29 for 47) and Kenny's ice cream (106 for 195) still fit.
+    static func nearOwn(_ kcal100: Double, _ part: JSON) -> Bool {
+        guard believable(part), let g = pos(part["grams"]), let k = pos(part["kcal"]) else { return true }
+        let ai: Double = k / g * 100
+        return kcal100 >= ai * 0.4 && kcal100 <= ai * 2.5
     }
 
     /// A food they've logged from its label or barcode, or scanned in, that this part is: every long word of the part's

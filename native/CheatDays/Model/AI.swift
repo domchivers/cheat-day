@@ -120,6 +120,19 @@ enum Gemini {
         return answer
     }
 
+    /// A plain food's usual numbers per 100 g, looked up on the web by Claude (the same lookup as a label's: about 2 cents,
+    /// a few seconds), for when the estimate and the entry it was checked against are far apart (15 Dec). Once per session.
+    @MainActor
+    static func lookUpFood(_ food: String) async -> JSON? {
+        let key = "food: " + food.lowercased().trimmingCharacters(in: .whitespaces)
+        guard key.count > 6 else { return nil }
+        if let known = labels[key] { return hasNumbers(known) ? known : nil }
+        let ask = "Find the usual energy and macros per 100 g of this plain food or ingredient: \"\(food)\". Use an official food composition table (AFCD, USDA FoodData Central, CoFID) or another reliable nutrition source, for the food as it is named (raw or cooked as the name says), not one brand's product and not a different food with a similar name. Answer with serving_g 100 and the numbers per 100 g, kcal from kJ ÷ 4.184 if only kJ is given. found false if you can't find it."
+        guard let answer = await claude("lookup", schema: labelSchema, parts: [["text": ask]], extra: ["country": Region.current.code]) else { return nil }
+        labels[key] = answer
+        return hasNumbers(answer) ? answer : nil
+    }
+
     /// What a shop, café, bakery or chain publishes for one of its items (its website, a nutrition PDF, a delivery-app listing),
     /// per item; nil when it doesn't publish any, which most small bakeries don't. Looked up once per session.
     @MainActor

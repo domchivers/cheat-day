@@ -689,8 +689,8 @@ struct SwapPicker: View {
                                     }
                                 } label: {
                                     VStack(spacing: 1) {
-                                        Text(lv.0).font(.caption.weight(.bold))
-                                        Text("\(Fmt.int(lv.1)) kcal · \(Fmt.int(lv.2))g P").font(.caption2).foregroundStyle(.secondary)
+                                        Text(lv.0).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                                        Text("\(Fmt.int(lv.1)) kcal · \(Fmt.int(lv.2))g P").font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                                     }
                                     .frame(maxWidth: .infinity).padding(.vertical, 6)
                                     .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))

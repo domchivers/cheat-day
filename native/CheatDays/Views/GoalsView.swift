@@ -104,7 +104,7 @@ struct GoalsView: View {
             if target > 0 { bar(Double(now) / Double(target), done: done) }
             Text(g.key == "under" ? "Days on budget" : g.name).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
         }
-        .padding(13).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(13).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)   // as tall as the tallest in its row (15 Dec)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .combine)
     }
