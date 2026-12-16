@@ -19,8 +19,11 @@ struct AssistantView: View {
     @State private var speech = Speech()
     @State private var picked: [PhotosPickerItem] = []
     @State private var camera = false
-    @State private var scanning = false   // a barcode, as the Add sheet scans one (21 Nov: "match what we have")
-    @State private var scanChoice = false   // a recipe on screen: swap the scanned pack into it, or log it
+    @State private var scanning = false   // a barcode, with the Add sheet's scanner
+    @State private var packs: [JSON] = []   // scanned, waiting over the box to go with the message (16 Dec; it was logged on its own)
+    @State private var adding = false   // the ＋'s choices, over the box
+    @State private var scanChoice = false   // a recipe on screen: swap the scanned pack into it, or add it to the message
+    @Environment(\.accessibilityReduceMotion) private var stillMotion
     @State private var chatSwap: ChatSwapRef?   // a recipe card's ingredient, being swapped for your own food
     @State private var chatScan: ChatSwapRef?   // or for a pack scanned there and then
     @AppStorage("pantry.scans") private var scansJSON = "[]"
@@ -112,6 +115,7 @@ struct AssistantView: View {
                     guard t, let last = turns.last?.id else { return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { withAnimation { proxy.scrollTo(last, anchor: .bottom) } }
                 }
+                .overlay(alignment: .bottomLeading) { addChoices }
                 // the box floats over the foot of the chat, as in the Claude app (8 Dec): the chat scrolls on behind its
                 // glass and comes to rest above it, where it used to stop at a hard line
                 .safeAreaInset(edge: .bottom, spacing: 0) { composer.chatFoot() }
@@ -144,13 +148,13 @@ struct AssistantView: View {
                 keeping?.cancel()
                 keeping = Task { try? await Task.sleep(for: .seconds(1.5)); guard !Task.isCancelled else { return }; keptKey = k; live.keep(store) }
             }
-            // the Add sheet's own scanner: scan, how much, and it's logged to this meal, as it is from Add. Not found
-            // and they'd rather take a picture of the label: the camera, into the chat
+            // the Add sheet's own scanner, but what it finds joins the message being typed (16 Dec): nothing is logged. Not
+            // found and they'd rather take a picture of the label: the camera, into the chat
             .sheet(isPresented: $scanning) {
                 ScanSheet(meal: meal, onAdded: { scanning = false }, onFlow: { f in
                     scanning = false
                     if f.view == "scan" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { openPhotos(camera: true) } }
-                })
+                }, onFound: { packFound($0) })
             }
             // a recipe card's ⇄: your own food (the same picker as a recipe's), or a pack scanned with the usual scanner and
             // a banner saying what it's swapping
@@ -172,14 +176,14 @@ struct AssistantView: View {
                 }
             }
             .confirmationDialog("Scan a barcode", isPresented: $scanChoice, titleVisibility: .visible) {
-                Button("Log it to \(meal.lowercased())") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { scanning = true } }
+                Button("Add to my message") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { scanning = true } }
                 ForEach(scanTargets, id: \.index) { s in
                     Button("Swap for \(s.name.lowercased())") {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { chatScan = s }
                     }
                 }
                 Button("Cancel", role: .cancel) {}
-            } message: { Text("Log the pack on its own, or put it in the recipe in place of one of its ingredients.") }
+            } message: { Text("Add the pack to what you're typing, or put it in the recipe in place of one of its ingredients.") }
             .fullScreenCover(isPresented: $camera) { CameraPicker { img in camera = false; if let img { Task { pending.append(await Self.shrunk(img)) } } }.ignoresSafeArea() }
             .fullScreenCover(item: $viewing) { PhotoViewer(photos: $0) }
             .alert("Help us make Ask better?", isPresented: $askShare) {
@@ -200,7 +204,7 @@ struct AssistantView: View {
             .sheet(item: $amount) { t in
                 NavigationStack { AmountView(target: t) { amount = nil } }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
             }
-            .photosPicker(isPresented: $library, selection: $picked, maxSelectionCount: 4, matching: .images)
+            .photosPicker(isPresented: $library, selection: $picked, maxSelectionCount: max(1, Assistant.maxPhotos - pending.count), matching: .images)
             .onChange(of: picked) { _, items in if !items.isEmpty { Task { await load(items) } } }
             .onChange(of: showChats) { _, open in KeyboardDone.quiet = !open }   // past chats keep their Done
             .onChange(of: amount == nil) { _, none in KeyboardDone.quiet = none }   // and How much, for its number pad
@@ -212,6 +216,7 @@ struct AssistantView: View {
                 // nor in the tests and screenshots (-uitest…, -demo…), where an alert would sit over the chat
                 let testing = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") || $0.hasPrefix("-demo") }
                 if !shareAsked, !shareChats, !startCamera, !testing, Supabase.shared.userId != nil { askShare = true }
+                if ProcessInfo.processInfo.arguments.contains("-uitest-chatscan"), turns.isEmpty { packs = [Self.samplePack] }
                 if startCamera { text = firstQuestion; camera = true }
                 else if !firstQuestion.isEmpty && turns.isEmpty { text = firstQuestion; send() }
             }
@@ -262,13 +267,21 @@ struct AssistantView: View {
         if t.me {
             VStack(alignment: .trailing, spacing: 6) {
                 if !t.images.isEmpty {
-                    HStack { ForEach(t.images.indices, id: \.self) { i in
-                        Button { viewing = Photos(images: t.images, start: i) } label: {
-                            Image(uiImage: t.images[i]).resizable().scaledToFill().frame(width: 70, height: 70).clipShape(RoundedRectangle(cornerRadius: 12))
+                    // four a row: eight in one line ran off the screen
+                    VStack(alignment: .trailing, spacing: 8) {
+                        ForEach(Array(stride(from: 0, to: t.images.count, by: 4)), id: \.self) { start in
+                            HStack(spacing: 8) {
+                                ForEach(start..<min(start + 4, t.images.count), id: \.self) { i in
+                                    Button { viewing = Photos(images: t.images, start: i) } label: {
+                                        Image(uiImage: t.images[i]).resizable().scaledToFill().frame(width: 70, height: 70).clipShape(RoundedRectangle(cornerRadius: 12))
+                                    }
+                                    .buttonStyle(.plain).accessibilityLabel("Photo \(i + 1), full screen")
+                                }
+                            }
                         }
-                        .buttonStyle(.plain).accessibilityLabel("Photo \(i + 1), full screen")
-                    } }
+                    }
                 }
+                ForEach(t.scans.indices, id: \.self) { i in packRow(t.scans[i]).frame(maxWidth: 290) }
                 Text(t.text).font(.subheadline).padding(12).foregroundStyle(Theme.onAccent)
                     .background(Theme.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -1337,8 +1350,9 @@ struct AssistantView: View {
     /// One rounded box, like the Claude app's: waiting photos on top, the words under them (growing to 5 lines, then
     /// scrolling inside), and a row of buttons along the bottom: ＋ for a photo, the microphone, send.
     private var composer: some View {
-        let empty = text.trimmingCharacters(in: .whitespaces).isEmpty && pending.isEmpty
+        let empty = text.trimmingCharacters(in: .whitespaces).isEmpty && pending.isEmpty && packs.isEmpty
         return VStack(alignment: .leading, spacing: 10) {
+            if !packs.isEmpty { packsWaiting }
             if !pending.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -1378,16 +1392,21 @@ struct AssistantView: View {
                 .padding(.horizontal, 8)
             }
             // return is a new line, shown as the plain return key: it said "send" but only went down a line
-            TextField("Ask, or say what you ate", text: $text, axis: .vertical).lineLimit(1...5).focused($typing)
+            TextField(packs.isEmpty ? "Ask, or say what you ate" : "How much, and what with?", text: $text, axis: .vertical).lineLimit(1...5).focused($typing)
                 .accessibilityIdentifier("chatBox")
                 .padding(.horizontal, 8).padding(.top, 4)
             HStack(spacing: 8) {
-                Menu {
-                    Button { openPhotos(camera: true) } label: { Label("Take a photo", systemImage: "camera") }
-                    Button { openPhotos(camera: false) } label: { Label("Choose photos", systemImage: "photo.on.rectangle") }
-                    Button { if lastRecipe != nil { scanChoice = true } else { scanning = true } } label: { Label("Scan a barcode", systemImage: "barcode.viewfinder") }
-                } label: { roundButton("plus") }
-                .accessibilityLabel("Add a photo or scan a barcode")
+                // our own choices over the box, not a Menu (16 Dec, the owner: "the way you hit the button and the pop up
+                // feels odd"): iOS 26 melted the ＋ into a blob that smeared and covered the words being typed, and it came
+                // back low and drifted up. The ＋ stays where it is and turns into a ✕
+                Button { showChoices(!adding) } label: {
+                    Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).foregroundStyle(.primary)
+                        .rotationEffect(.degrees(adding ? 45 : 0))
+                        .frame(width: 40, height: 40).background(Color.white.opacity(adding ? 0.18 : 0.1), in: Circle())
+                }
+                .buttonStyle(PressDown())
+                .sensoryFeedback(.impact(weight: .light), trigger: adding) { _, now in now }
+                .accessibilityLabel(adding ? "Close the choices" : "Add a photo or scan a barcode")
                 if speech.listening {
                     SpeechBars(level: speech.level).frame(maxWidth: .infinity)
                     Button { speech.stop() } label: {
@@ -1419,8 +1438,119 @@ struct AssistantView: View {
         }
         .padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 8)
         .composerBar()
+        .onChange(of: typing) { _, t in if t { showChoices(false) } }
         .onDisappear { speech.cancel() }
     }
+
+    private func showChoices(_ on: Bool) {
+        guard on != adding else { return }
+        withAnimation(stillMotion ? .easeOut(duration: 0.12) : .snappy(duration: 0.22)) { adding = on }
+    }
+
+    /// What the ＋ offers, just above the box so nothing typed is covered. It grows from the ＋'s corner; a tap anywhere
+    /// on the chat closes it, and the keyboard stays as it was.
+    @ViewBuilder private var addChoices: some View {
+        ZStack(alignment: .bottomLeading) {
+            if adding {
+                Color.clear.contentShape(Rectangle()).onTapGesture { showChoices(false) }.accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    choice("Take a photo", "camera", off: pending.count >= Assistant.maxPhotos) { openPhotos(camera: true) }
+                    choice(pending.count >= Assistant.maxPhotos ? "\(Assistant.maxPhotos) photos is the most" : "Choose photos", "photo.on.rectangle", off: pending.count >= Assistant.maxPhotos) { openPhotos(camera: false) }
+                    choice("Scan a barcode", "barcode.viewfinder") { if lastRecipe != nil { scanChoice = true } else { scanning = true } }
+                }
+                .padding(.vertical, 6).frame(width: 236)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1) }
+                .shadow(color: .black.opacity(0.25), radius: 18, y: 6)
+                .padding(.leading, 10).padding(.bottom, 4)
+                .transition(choicesIn)
+            }
+        }
+    }
+
+    private var choicesIn: AnyTransition {
+        if stillMotion { return AnyTransition.opacity }
+        return AnyTransition.scale(scale: 0.9, anchor: .bottomLeading).combined(with: AnyTransition.opacity)
+    }
+
+    private func choice(_ title: String, _ symbol: String, off: Bool = false, _ go: @escaping () -> Void) -> some View {
+        Button { showChoices(false); go() } label: {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.accent).frame(width: 26)
+                Text(title).font(.body).foregroundStyle(.primary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16).frame(height: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(RowPress()).disabled(off).opacity(off ? 0.45 : 1)
+    }
+
+    /// The ＋ under a finger: a touch smaller at once, so it's felt before anything opens.
+    private struct PressDown: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.scaleEffect(configuration.isPressed ? 0.9 : 1).animation(.snappy(duration: 0.15), value: configuration.isPressed)
+        }
+    }
+    private struct RowPress: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.background(Color.primary.opacity(configuration.isPressed ? 0.1 : 0))
+        }
+    }
+
+    // MARK: scanned packs
+
+    /// The packs waiting over the words: one the width of the box, more side by side.
+    @ViewBuilder private var packsWaiting: some View {
+        if packs.count == 1 { packRow(packs[0]) { removePack(0) } }
+        else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { ForEach(packs.indices, id: \.self) { i in packRow(packs[i]) { removePack(i) }.frame(width: 250) } }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Scanned: over the box, and straight back to their words.
+    private func packFound(_ food: JSON) {
+        scanning = false
+        let known: Bool = packs.contains { (b: JSON) -> Bool in ChatScan.name(b) == ChatScan.name(food) && ChatScan.line(b) == ChatScan.line(food) }
+        if !known { withAnimation(.snappy) { packs.append(food) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { typing = true }
+    }
+
+    private func removePack(_ i: Int) {
+        guard packs.indices.contains(i) else { return }   // a quick double tap
+        withAnimation(.snappy) { _ = packs.remove(at: i) }
+    }
+
+    /// A scanned pack: its name and the numbers on it, with ✕ while it's waiting.
+    private func packRow(_ b: JSON, remove: (() -> Void)? = nil) -> some View {
+        let warning: String? = remove == nil ? nil : Sanity.barcodeWarning(b)
+        return HStack(spacing: 10) {
+            FoodDot(name: ChatScan.name(b), size: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ChatScan.name(b)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(ChatScan.line(b)).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                if warning != nil {
+                    Text("Check the pack: these numbers don't add up").font(.caption2).foregroundStyle(Theme.warn).lineLimit(2)
+                }
+            }
+            Spacer(minLength: 0)
+            if let remove {
+                Button(action: remove) {
+                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).frame(width: 32, height: 32).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel("Remove \(ChatScan.name(b))")
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .contain)
+    }
+
+    /// For the UI test and its screenshot only.
+    private static let samplePack: JSON = ["source": "barcode", "name": "Greek Yogurt Plain", "brand": "Chobani", "unit": "g", "kcalPer100": 56,
+                                           "p100": 10, "c100": 3.9, "f100": 0.2, "servingSize": 170]
 
     /// The camera or the photo library, once the keyboard's down: opened while it was still sliding away, the first
     /// tap or two did nothing.
@@ -1467,20 +1597,29 @@ struct AssistantView: View {
     }
 
     private func load(_ items: [PhotosPickerItem]) async {
-        for i in items { if let d = try? await i.loadTransferable(type: Data.self), let img = UIImage(data: d) { pending.append(await Self.shrunk(img)) } }
+        for i in items where pending.count < Assistant.maxPhotos { if let d = try? await i.loadTransferable(type: Data.self), let img = UIImage(data: d) { pending.append(await Self.shrunk(img)) } }
         picked = []
     }
 
     private func send() {
         speech.cancel()   // (what's in the box is what's sent: no words after it)
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !busy, !t.isEmpty || !pending.isEmpty else { return }
+        guard !busy, !t.isEmpty || !pending.isEmpty || !packs.isEmpty else { return }
+        showChoices(false)
+        // packs on their own, nothing said: a serving of each, from their labels, worked out here
+        if t.isEmpty, pending.isEmpty, let r = ChatScan.card(packs) {
+            turns.append(Assistant.Turn(me: true, text: packs.count == 1 ? "A serving of this" : "A serving of each", scans: packs))
+            withAnimation(.snappy) { turns.append(Assistant.Turn(me: false, text: str(r["reply"]), result: r)) }
+            packs = []; problem = nil
+            live.keep(store); keptKey = cardsKey
+            return
+        }
         // foods with their numbers typed in: read here, no waiting for the AI, and shown with Add (nothing goes on Today
         // until they tap it). Not in the middle of a conversation: after asking about 918 g of chicken, "Want around
         // 60g protein from it" means a portion of that chicken, so it goes to the AI with the chat. After one of these
         // cards it still reads the next one, so several can be typed in a row
         let talking = turns.last.map { !$0.me && $0.result != nil && str($0.result?["kind"]) != "quick" } ?? false
-        if pending.isEmpty, !talking, let lines = QuickLog.instant(t) {
+        if pending.isEmpty, packs.isEmpty, !talking, let lines = QuickLog.instant(t) {
             turns.append(Assistant.Turn(me: true, text: t))
             let foods: [JSON] = lines.map { ["name": $0.name, "kcal": $0.kcal, "p": $0.p ?? NSNull(), "c": $0.c ?? NSNull(), "f": $0.f ?? NSNull()] }
             let reply = lines.count == 1 ? "Here's what I read. Add it, or tell me if it's not right." : "Here's what I read. Add them, or tell me if they're not right."
@@ -1489,21 +1628,21 @@ struct AssistantView: View {
             live.keep(store); keptKey = cardsKey
             return
         }
-        let photos = pending.count
+        let photos = pending.count, scanned = packs.count
         // the scale's weight goes with the words, so the AI and every follow-up see it
         let plate = Fmt.typed(plateGrams).flatMap { photos > 0 && $0 >= 10 ? " · weighed \(Int($0.rounded())) g in total" : nil } ?? ""
-        turns.append(Assistant.Turn(me: true, text: (t.isEmpty ? "What's this?" : t) + plate, images: pending))
-        text = ""; pending = []; plateGrams = ""; problem = nil; busy = true
+        turns.append(Assistant.Turn(me: true, text: (t.isEmpty ? (photos == 0 ? "A serving of this" : "What's this?") : t) + plate, images: pending, scans: packs))
+        text = ""; pending = []; packs = []; plateGrams = ""; problem = nil; busy = true
         // what it's doing, ticked off as it goes. The careful model's own work is one request, so its two steps are paced
         // by time (sizing first, then the parts); reading, spotting and the checks are real
-        stepsDone = [photos > 0 ? "Read your message and \(photos) photo\(photos == 1 ? "" : "s")" : "Read your message"]
+        stepsDone = [photos == 0 && scanned > 0 ? "Read your message and \(scanned) pack\(scanned == 1 ? "" : "s")" : photos > 0 ? "Read your message and \(photos) photo\(photos == 1 ? "" : "s")" : "Read your message"]
         stepNow = photos > 0 ? "Looking at what's in the photos…" : "Working it out…"
         let store = self.store, live = self.live
         Task {
             defer { live.busy = false; live.used = Date() }
             do {
                 // the phone first (2 Dec): a typed change to the recipe on screen, or a recipe the book has. No AI, no wait
-                if photos == 0, let local = await bookAnswer(t) {
+                if photos == 0, scanned == 0, let local = await bookAnswer(t) {
                     withAnimation(.snappy) { turns.append(local) }
                     busy = false
                     live.keep(store); keptKey = cardsKey

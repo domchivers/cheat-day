@@ -57,17 +57,20 @@ enum MealChat {
         let said: String = earlier(turns)
         let day: String = Assistant.context(store, skip: turns.first { $0.me }?.text ?? "", asking: last.text, leaving: leaving)
         let about: String = last.images.isEmpty && !pics.isEmpty ? " (about the photos from earlier)" : ""
-        parts.append(["text": "\(day)\(said.isEmpty ? "" : "Recent conversation:\n\(said)\n")They now say: \"\(last.text)\"\(about)\n"])
+        let scans: [JSON] = ChatScan.all(turns)
+        parts.append(["text": "\(day)\(said.isEmpty ? "" : "Recent conversation:\n\(said)\n")They now say: \"\(last.text)\"\(about)\n\(ChatScan.prompt(last.scans))"])
         let answer = try await Gemini.ask(schema: Assistant.mealFormat, parts: parts, quick: false, job: pics.isEmpty ? "chat" : "photos", backup: false)
-        var out = shaped(answer, before: before, said: last.text, photos: !last.images.isEmpty, base: base(turns, store: store, leaving: leaving))
+        var out = shaped(ChatScan.counted(answer: answer, scans, said: turns.filter { $0.me }.map { $0.text }), before: before, said: last.text, photos: !last.images.isEmpty, base: base(turns, store: store, leaving: leaving))
         if let m = Meals.named(in: last.text) { out["meal"] = m } else if let m = before?["meal"] as? String, !m.isEmpty { out["meal"] = m }
         return out
     }
 
     /// The photos the meal goes with: every photo in the chat, the newest first, up to four (the receipt stays in view
-    /// when the plates come).
+    /// when the plates come). More when the newest message with photos has more: none of those is left out.
     static func photos(_ turns: [Assistant.Turn]) -> [UIImage] {
-        Array(turns.reversed().flatMap { (t: Assistant.Turn) -> [UIImage] in t.me ? t.images : [] }.prefix(4))
+        let newest: Int = turns.last { (t: Assistant.Turn) -> Bool in t.me && !t.images.isEmpty }?.images.count ?? 0
+        let most: Int = min(Assistant.maxPhotos, max(4, newest))
+        return Array(turns.reversed().flatMap { (t: Assistant.Turn) -> [UIImage] in t.me ? t.images : [] }.prefix(most))
     }
 
     /// The whole chat before their latest message. The tally goes on the last card that had one, and the price list and
@@ -78,7 +81,7 @@ enum MealChat {
         let lastBot: Int? = before.lastIndex { (t: Assistant.Turn) -> Bool in !t.me }
         var lines: [String] = []
         for (k, t) in before.enumerated() {
-            if t.me { lines.append("They: \(t.text)"); continue }
+            if t.me { lines.append("They: \(ChatScan.said(t))"); continue }
             var line = "You: \(t.text)"
             if str(t.result?["kind"]) == "meal" {
                 if k == lastTally {

@@ -60,7 +60,11 @@ enum Assistant {
         let text: String
         var result: JSON?
         var images: [UIImage] = []
+        var scans: [JSON] = []   // packs scanned into it (ChatScan)
     }
+
+    /// The most photos one message can have (16 Dec, the owner: 8, it was 4). The server takes them since the same day.
+    static let maxPhotos = 8
 
     private static func obj(_ props: JSON, desc: String = "") -> JSON {
         var o: JSON = ["type": "object", "properties": props, "required": Array(props.keys)]
@@ -458,7 +462,7 @@ enum Assistant {
         // the whole chat (eight turns and a card a message ended the 22 Nov dinner at 442 kcal and 4 foods of 1,155 and 10)
         if MealChat.wanted(turns) { return try await MealChat.ask(turns, store: store) }
         // "half of each" after an estimate: worked out here, exactly, with no waiting
-        if last.images.isEmpty, let p = portion(last.text), let r = turns.dropLast().last(where: { !$0.me })?.result, let out = scaled(r, share: p.share, label: p.label) { return out }
+        if last.images.isEmpty, last.scans.isEmpty, let p = portion(last.text), let r = turns.dropLast().last(where: { !$0.me })?.result, let out = scaled(r, share: p.share, label: p.label) { return out }
         // "what should I get from Gami?": the restaurant's menu with food from home, worked out by the app. Asked of every
         // typed message; the careful answer below waits for its decision (a couple of seconds), quick logs don't
         let decision = Takeaway.Decision()
@@ -478,7 +482,8 @@ enum Assistant {
             if t["named"] as? Bool == true { return t }
             return oldPhotos.isEmpty && !toldMissing ? t : nil
         }
-        let takeaway: Task<JSON?, Never>? = last.images.isEmpty ? Task {
+        // (a pack scanned into the message: it's about that food, never a restaurant's menu)
+        let takeaway: Task<JSON?, Never>? = last.images.isEmpty && last.scans.isEmpty ? Task {
             let r = await Takeaway.answer(turns, store: store, step: step, decided: decision, read: reading)
             decision.set(r != nil)
             return r
@@ -501,7 +506,7 @@ enum Assistant {
             if let t = planned(await Takeaway.answer(turns, store: store, step: step, photo: page)) { return t }
         }
         let earlier = turns.dropLast().suffix(8).map { t -> String in
-            if t.me { return "They: \(t.text)" }
+            if t.me { return "They: \(ChatScan.said(t))" }
             var line = "You: \(t.text)"
             // its parts too: told only the total, "didn't have the dips" was worked out afresh and came back higher (816 from 797)
             if let r = t.result, let e = r["estimate"] as? JSON {
@@ -545,8 +550,8 @@ enum Assistant {
         // the rules first, the same for everyone and marked to be cached (later requests read them at a tenth of the
         // price); then the photos, then this person and this message
         var parts: [JSON] = [["text": "You are the assistant inside a cheat-day food diary app called Cheat Days.\n\(rules)", "cache": true]]
-        parts += pics.prefix(4).compactMap { Gemini.imagePart($0) }
-        parts.append(["text": "\(context(store, skip: turns.first { $0.me }?.text ?? "", asking: turns.last { $0.me }?.text ?? "", back: back))\(earlier.isEmpty ? "" : "Recent conversation:\n\(earlier)\n")They now say: \"\(last.text)\"\(last.images.isEmpty && !pics.isEmpty ? " (about the photos from earlier)" : "")\n\(foodData(([last.text] + (seen?.foods ?? [])).joined(separator: ", ")))\(loggedBefore(store, text: ([last.text] + (seen?.foods ?? [])).joined(separator: " ")))\(corrections(CheatDays.list(store.doc["corrections"]), text: ([last.text] + (seen?.foods ?? [])).joined(separator: " ")))"])
+        parts += pics.prefix(maxPhotos).compactMap { Gemini.imagePart($0) }
+        parts.append(["text": "\(context(store, skip: turns.first { $0.me }?.text ?? "", asking: turns.last { $0.me }?.text ?? "", back: back))\(earlier.isEmpty ? "" : "Recent conversation:\n\(earlier)\n")They now say: \"\(last.text)\"\(last.images.isEmpty && !pics.isEmpty ? " (about the photos from earlier)" : "")\n\(ChatScan.prompt(last.scans))\(foodData(([last.text] + (seen?.foods ?? [])).joined(separator: ", ")))\(loggedBefore(store, text: ([last.text] + (seen?.foods ?? [])).joined(separator: " ")))\(corrections(CheatDays.list(store.doc["corrections"]), text: ([last.text] + (seen?.foods ?? [])).joined(separator: " ")))"])
         let cooking: Bool = turns.dropLast().last { !$0.me }.map { str($0.result?["kind"]) == "recipe" } ?? false
         let shape = format(photos: !pics.isEmpty, text: last.text, cooking: cooking)
         // a takeaway or places question isn't also sent to the careful model, which was charged even when the planner's
@@ -606,6 +611,13 @@ enum Assistant {
             answer["reply"] = str(answer["reply"]).replacingOccurrences(of: "Tap Make these changes to add it.", with: "Tap Add to put it on.")
                 .replacingOccurrences(of: "Make these changes", with: "Add")
         }
+        // "actually it was 220 g" of a card not added yet: the card changes, not today's list, where it isn't
+        if let card = turns.dropLast().last(where: { (t: Turn) -> Bool in !t.me }), str(card.result?["kind"]) == "estimate" {
+            let added: Bool = !(AssistantLive.shared.done[card.id] ?? "").isEmpty
+            answer = onCard(answer, card: card.result?["estimate"] as? JSON, added: added, today: store.todayItems.map { str($0["name"]) })
+        }
+        // every pack scanned in this chat at its own numbers, whatever the answer made of them
+        answer = ChatScan.counted(answer: answer, ChatScan.all(turns), said: turns.filter { $0.me }.map { $0.text })
         // a card's button is Add: "Tap Make these changes once it's on your list" came with a cup of juice (6 Dec)
         if str(answer["kind"]) == "estimate", str(answer["reply"]).contains("Make these changes") { answer["reply"] = withoutButtons(str(answer["reply"])) }
         if var e = answer["estimate"] as? JSON {
@@ -636,11 +648,48 @@ enum Assistant {
             // it, and mustn't be what a new one copies
             let known = turns.reversed().flatMap { CheatDays.list(($0.result?["estimate"] as? JSON)?["parts"]) }
                 + turns.reversed().flatMap { CheatDays.list(($0.result?["recipe"] as? JSON)?["ingredients"]) }
-            rc["ingredients"] = steadyRecipe(FoodReference.checked(asked).items, asked: asked, earlier: known)
+            rc["ingredients"] = ChatScan.recipe(steadyRecipe(FoodReference.checked(asked).items, asked: asked, earlier: known), ChatScan.all(turns))
             answer["recipe"] = rc
         }
         if groundNow, let target = calorieTarget(last.text) { answer = fitToCalories(answer, target: target) }
         return saneEdit(await groundEdit(answer))
+    }
+
+    /// Changes to today's list that are really for the card just above, not added yet: "actually it was 220 g of the
+    /// yogurt" came back as an update of a yogurt that isn't on the list, and Make these changes couldn't find it (16 Dec,
+    /// 10 of 10 from the quick model). The card again with those parts changed or taken off, the rest as they were.
+    /// Left alone when anything named is on today's list, isn't on the card, or the card's been added.
+    static func onCard(_ answer: JSON, card: JSON?, added: Bool, today: [String]) -> JSON {
+        guard !added, let card, str(answer["kind"]) == "edit" else { return answer }
+        let acts = CheatDays.list(dict(answer["edit"])["actions"])
+        var parts = CheatDays.list(card["parts"])
+        guard !acts.isEmpty, !parts.isEmpty else { return answer }
+        let listed: [String] = today.map { $0.lowercased() }.filter { !$0.isEmpty }
+        for a in acts {
+            let what = str(a["action"]), target = str(a["target"]).lowercased()
+            guard ["update", "remove"].contains(what), !target.isEmpty,
+                  !listed.contains(where: { $0.contains(target) || target.contains($0) }) else { return answer }
+            let same = parts.firstIndex { str($0["name"]).lowercased() == target } ?? parts.firstIndex { sameNamed(str($0["name"]), target) }
+            guard let i = same else { return answer }
+            if what == "remove" { parts.remove(at: i); continue }
+            guard let g = pos(a["grams"]), let k = num(a["kcal"]) else { return answer }
+            var x: JSON = ["name": parts[i]["name"] ?? "", "usda_name": parts[i]["usda_name"] ?? "", "tags": parts[i]["tags"] ?? "", "grams": g, "kcal": k]
+            for m in ["protein_g", "carbs_g", "fat_g"] { x[m] = num(a[m]) ?? 0 }
+            let source: String = str(a["numbers_from"]).isEmpty ? str(parts[i]["numbers_from"]) : str(a["numbers_from"])
+            x["numbers_from"] = source.isEmpty ? "estimate" : source
+            parts[i] = x
+        }
+        guard !parts.isEmpty else { return answer }
+        var e = card
+        e["parts"] = parts
+        let grams: Double = parts.reduce(0) { $0 + (num($1["grams"]) ?? 0) }
+        e["portion_g"] = grams.rounded()
+        for k in ["pctBase", "aiPortion", "aiPortionKcal", "aiKcal", "flags", "trace", "weighedTotal", "weighedFrom"] { e[k] = nil }
+        var out = answer
+        let said = withoutButtons(str(answer["reply"]))
+        out["kind"] = "estimate"; out["estimate"] = e; out["edit"] = nil
+        out["reply"] = (said.contains("Make these changes") ? "I've changed it on the card." : said) + " Tap Add to put it on."
+        return out
     }
 
     /// A food's name shares two words with what they said or what the photos showed, or it's a short name ("Croissant",
@@ -903,7 +952,7 @@ enum Assistant {
     /// The quick model names what's in the photos (a second or two), before the careful one sizes it all.
     @MainActor
     static func spot(_ images: [UIImage], said: String) async -> Spotted? {
-        var parts: [JSON] = images.prefix(4).compactMap { Gemini.imagePart($0) }
+        var parts: [JSON] = images.prefix(maxPhotos).compactMap { Gemini.imagePart($0) }
         parts.append(["text": "Someone logging food in a diary sent these photos and said: \"\(said)\". List the foods and drinks you can see, and the shop if they named one or a logo shows. If a photo is a menu or a delivery-app page, list its dishes with the energy shown for each. Say what their message is asking for."])
         guard let j = try? await Gemini.ask(schema: spotSchema, parts: parts, quick: true, job: "quick") else { return nil }
         let foods = (j["foods"] as? [Any] ?? []).map { str($0) }.filter { !$0.isEmpty }
@@ -997,7 +1046,9 @@ enum Assistant {
             var x = p
             // (a label typed out with its figures and no photo is still a label)
             let named = !earlierOwn.isDisjoint(with: FoodTable.words(str(p["name"])))
-            if str(p["numbers_from"]) == "them" && !gaveNumbers && !named || str(p["numbers_from"]) == "label" && !label && !figures && !named { x["numbers_from"] = "estimate" }
+            // (a pack they scanned is from its label whatever the message says)
+            let scanned: Bool = p["scanned"] as? Bool == true
+            if !scanned, str(p["numbers_from"]) == "them" && !gaveNumbers && !named || str(p["numbers_from"]) == "label" && !label && !figures && !named { x["numbers_from"] = "estimate" }
             if splitTheirs && str(x["numbers_from"]) != "label" { x["numbers_from"] = "them" }
             // worked out from the raw and cooked weights they gave, whatever it was marked
             if ["", "estimate"].contains(str(x["numbers_from"])), batchShare(x, weights: weights) { x["numbers_from"] = "them" }
@@ -1380,6 +1431,7 @@ enum Assistant {
         var out = ["Cheat Days \(v), assistant chat"]
         for t in turns {
             out.append((t.me ? "Me: " : "Assistant: ") + t.text + (t.images.isEmpty ? "" : " (\(t.images.count) photo\(t.images.count == 1 ? "" : "s"))"))
+            for b in t.scans { out.append("  [scanned: \(ChatScan.name(b)), \(ChatScan.line(b))]") }
             if let ta = t.result?["takeaway"] as? JSON {
                 out.append("  [planned from \(str(ta["restaurant"])) for \(Int(num(ta["kcal"]) ?? 0)) kcal, \(Int(num(ta["aim"]) ?? 0)) g protein · \(str(ta["source"]))]")
                 for c in CheatDays.list(ta["combos"]) { out.append("    \(str(c["title"])) · \(Int(num(c["kcal"]) ?? 0)) kcal · P\(Int(num(c["p"]) ?? 0))") }
@@ -2080,6 +2132,7 @@ enum Assistant {
         return ["id": id, "title": String(first.prefix(60)), "when": ISO.now(),
                 "turns": turns.suffix(40).map { t -> JSON in
                     var j: JSON = ["role": t.me ? "me" : "bot", "text": t.text + (t.images.isEmpty ? "" : " (\(t.images.count) photo\(t.images.count == 1 ? "" : "s"))")]
+                    if !t.scans.isEmpty { j["scans"] = t.scans }
                     if let r = t.result { j["result"] = r; j["kind"] = r["kind"] ?? "answer" }
                     // the cards' ticks name the turn, which gets a new id when the chat's opened again
                     if let d = done[t.id], !d.isEmpty { j["done"] = d.replacingOccurrences(of: t.id.uuidString, with: "{turn}") }
@@ -2090,7 +2143,7 @@ enum Assistant {
     }
 
     static func turns(from chat: JSON) -> [Turn] {
-        CheatDays.list(chat["turns"]).map { Turn(me: str($0["role"]) == "me", text: str($0["text"]), result: $0["result"] as? JSON) }
+        CheatDays.list(chat["turns"]).map { Turn(me: str($0["role"]) == "me", text: str($0["text"]), result: $0["result"] as? JSON, scans: CheatDays.list($0["scans"])) }
     }
 
     static func applyChatOp(_ op: JSON, to d: inout JSON) {

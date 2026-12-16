@@ -53,8 +53,9 @@ async function askClaude(req: Request, user: { id: string; email?: string }, job
   if (!key) return json({ error: "ANTHROPIC_API_KEY secret not set" }, 503);
   let model = chosenModel(job);
   if (!model) return json({ error: "Unknown job" }, 400);
+  // up to 8 photos a message since 16 Dec (it was 4), with the rules and the question
   const { parts, schema, maxTokens, country, search } = await req.json();
-  if (!Array.isArray(parts) || !parts.length || parts.length > 6) return json({ error: "Bad request" }, 400);
+  if (!Array.isArray(parts) || !parts.length || parts.length > 12) return json({ error: "Bad request" }, 400);
 
   // nobody can run up the bill: a limit per person per day, counted in the service-only table
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);

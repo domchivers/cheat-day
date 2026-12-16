@@ -8,6 +8,8 @@ struct ScanSheet: View {
     let meal: String
     let onAdded: () -> Void
     let onFlow: (WebFlow) -> Void
+    /// The chat's scans (16 Dec): the food is handed back as it's found, with no How much and nothing logged.
+    var onFound: ((JSON) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var phase: Phase = .scanning
     @State private var typed = ""
@@ -26,7 +28,7 @@ struct ScanSheet: View {
                 case .found(let t):
                     AmountView(target: t, onLabelPhoto: { onFlow(WebFlow(view: "scan", opts: ["scan": "label", "meal": meal], title: "Photo")) }) { onAdded() }
                 case .notFound(let code):
-                    problem("Not on Open Food Facts yet", "Barcode \(code) isn't in the database. Take a photo of the pack or its nutrition table instead, or type the numbers in.")
+                    problem("Not on Open Food Facts yet", "Barcode \(code) isn't in the database. Take a photo of the pack or its nutrition table instead\(onFound == nil ? ", or type the numbers in" : "").")
                 case .failed(let code, let why):
                     problem("Couldn't look it up", "\(why) Try barcode \(code) again in a moment, or use a photo.", retry: code)
                 }
@@ -64,7 +66,9 @@ struct ScanSheet: View {
             Section {
                 if let retry { Button { look(retry) } label: { Label("Try again", systemImage: "arrow.clockwise") } }
                 Button { onFlow(WebFlow(view: "scan", opts: ["scan": "label", "meal": meal], title: "Photo")) } label: { Label("Take a photo instead", systemImage: "camera.fill") }
-                NavigationLink { ManualEntry(meal: meal) { onAdded() } } label: { Label("Type the numbers in", systemImage: "square.and.pencil") }
+                if onFound == nil {
+                    NavigationLink { ManualEntry(meal: meal) { onAdded() } } label: { Label("Type the numbers in", systemImage: "square.and.pencil") }
+                }
                 Button { phase = .scanning } label: { Label("Scan another", systemImage: "barcode.viewfinder") }
             }
         }
@@ -78,6 +82,7 @@ struct ScanSheet: View {
             case .found(let item):
                 if pos(item["kcalPer100"]) == nil && pos(item["kcalPerServing"]) == nil { phase = .notFound(code); return }
                 found += 1
+                if let onFound { onFound(item); return }
                 phase = .found(EditTarget(basis: item, kcal: nil, editId: nil, meal: meal))
             case .notFound: phase = .notFound(code)
             case .failed(let why): phase = .failed(code, why)
