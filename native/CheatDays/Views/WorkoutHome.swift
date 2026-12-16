@@ -293,16 +293,22 @@ struct TodayCard: View {
         let today: String = store.today
         let items: [PlanItem] = p.items(on: today, today: today)
         if p.inOrder && p.since > today, let last = p.upNext(-1) {
-            done(p, p.label(of: last))
+            done(p, p.item(id: last).map { doneName($0, p) } ?? p.label(of: last))
         } else if items.isEmpty && p.changes[today] != nil && !p.planned(on: today, today: today).isEmpty && !broughtForward(p) {
             skippedCard(p)
         } else if let first = items.first {
-            if store.planDone(first, on: today) { done(p, store.planLabel(first)) } else { itemCard(first, p) }
+            if store.planDone(first, on: today) { done(p, doneName(first, p)) } else { itemCard(first, p) }
             ForEach(items.dropFirst()) { (x: PlanItem) in also(x) }
         } else {
             rest(p)
         }
         healthAsk(p)
+    }
+
+    /// A weights day is named for the workout really done (15 Dec: Chest, with Legs planned, read "Legs done").
+    private func doneName(_ x: PlanItem, _ p: WorkoutPlan) -> String {
+        if case .session(let s) = x { return store.doneLabel(s, on: store.today, in: p) }
+        return store.planLabel(x)
     }
 
     private func header(_ left: String, _ right: String) -> some View {

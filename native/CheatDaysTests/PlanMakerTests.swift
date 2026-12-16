@@ -140,4 +140,27 @@ final class PlanMakerTests: XCTestCase {
         XCTAssertEqual(TodayCard.mapKind("Cycle"), .ride)
         XCTAssertNil(TodayCard.mapKind("Yoga / stretch"))
     }
+
+    /// 15 Dec: Chest done with Legs up read "Legs done". The one really done takes the place, and Legs is still next.
+    func testAnotherOfTheCycleDoneComesUpInItsPlace() {
+        let p: WorkoutPlan = PlanMaker.inOrder([routine("r1", "Legs"), routine("r2", "Chest"), routine("r3", "Back")], start: "2026-12-01")
+        let legs: String = p.order[0], chest: String = p.order[1]
+        let lifted: (String) -> (lifted: Bool, types: Set<String>) = { (d: String) in (d == "2026-12-01", []) }
+        let a: WorkoutPlan = p.advanced(today: "2026-12-01", done: lifted, named: { (d: String) -> Set<String> in d == "2026-12-01" ? [chest] : [] })
+        XCTAssertEqual(a.label(of: a.upNext(-1) ?? ""), "Chest", "what was done")
+        XCTAssertEqual(a.current, legs, "Legs is still up next")
+        XCTAssertEqual(a.since, "2026-12-02")
+        XCTAssertEqual(a.label(of: a.upNext(1) ?? ""), "Back")
+        // the one up, or a workout that is none of the plan's, moves on as before
+        let b: WorkoutPlan = p.advanced(today: "2026-12-01", done: lifted, named: { _ in [legs] })
+        XCTAssertEqual(b.current, chest)
+        XCTAssertEqual(b.order, p.order)
+        let c: WorkoutPlan = p.advanced(today: "2026-12-01", done: lifted)
+        XCTAssertEqual(c.current, chest)
+        // one behind in the cycle comes up too
+        var q: WorkoutPlan = p; q.at = 2
+        q.bringUp([legs])
+        XCTAssertEqual(q.current, legs)
+        XCTAssertEqual(q.order.count, 3)
+    }
 }

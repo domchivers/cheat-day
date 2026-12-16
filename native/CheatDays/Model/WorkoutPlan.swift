@@ -125,6 +125,7 @@ struct WorkoutPlan: Equatable {
     /// The one after the current, or after that.
     func upNext(_ ahead: Int = 1) -> String? { order.isEmpty ? nil : order[(((at + ahead) % order.count) + order.count) % order.count] }
     func sessionNamed(_ id: String) -> PlanSession? { sessions.first { $0.id == id } }
+    static func plainName(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
     func activityNamed(_ id: String) -> PlanActivity? { activities.first { $0.id == id } }
     /// What an id in the order is called: "Push", "Run", "Rest day".
     func label(of id: String) -> String { id == "rest" ? "Rest day" : sessionNamed(id)?.name ?? activityNamed(id)?.label ?? "" }
@@ -132,7 +133,10 @@ struct WorkoutPlan: Equatable {
     /// The cycle moved on past what's been done since the current one came up: each done one moves it on to the next,
     /// from the day after; a rest day moves on once its day has passed. `done` says what was done on a date: a weights
     /// session, and the kinds of activity logged.
-    func advanced(today: String, done: (String) -> (lifted: Bool, types: Set<String>)) -> WorkoutPlan {
+    /// `named` says which of the plan's sessions a date's weights workouts were, by name: one that was another of the
+    /// cycle's than the one up comes up in its place first, so that one is what's done and the one up is still next
+    /// (15 Dec: Chest done with Legs up read "Legs done").
+    func advanced(today: String, done: (String) -> (lifted: Bool, types: Set<String>), named: (String) -> Set<String> = { _ in [] }) -> WorkoutPlan {
         guard !order.isEmpty else { return self }
         var p: WorkoutPlan = self
         if p.since.isEmpty { p.since = today }
@@ -157,9 +161,23 @@ struct WorkoutPlan: Equatable {
                 d = DayKey.shift(d, days: 1); n += 1
             }
             guard let f = found else { break }
+            if p.sessionNamed(cur) != nil { p.bringUp(named(f)) }
             p.at = (p.at + 1) % order.count; p.since = DayKey.shift(f, days: 1)
         }
         return p
+    }
+
+    /// One of these sessions comes up now, if the one up isn't among them: the nearest ahead in the cycle moves into
+    /// the current place and the rest keep their order.
+    mutating func bringUp(_ ids: Set<String>) {
+        let n: Int = order.count
+        guard n > 1, !ids.isEmpty, let cur = current, !ids.contains(cur) else { return }
+        let here: Int = ((at % n) + n) % n
+        guard let j = (1..<n).map({ (here + $0) % n }).first(where: { ids.contains(order[$0]) }) else { return }
+        let id: String = order.remove(at: j)
+        let to: Int = j < here ? here - 1 : here
+        order.insert(id, at: to)
+        at = to
     }
 
     /// The activities planned on a date's weekday.
@@ -540,11 +558,29 @@ extension Store {
         return (ws.contains { !list($0["lifts"]).isEmpty }, Set(ws.map { str($0["type"]) }))
     }
 
+    /// The plan's sessions a date's weights workouts were, by name: the session's own, or its routine's.
+    func sessionsDone(on date: String, in p: WorkoutPlan) -> Set<String> {
+        let did: Set<String> = Set(workouts(on: date).filter { !list($0["lifts"]).isEmpty }.map { WorkoutPlan.plainName(str($0["name"])) }).subtracting([""])
+        guard !did.isEmpty else { return [] }
+        return Set(p.sessions.filter { (s: PlanSession) -> Bool in
+            did.contains(WorkoutPlan.plainName(s.name)) || did.contains(WorkoutPlan.plainName(str(self.routine(for: s)?["name"])))
+        }.map(\.id))
+    }
+
+    /// What to call the weights session done on a date: the planned one if that's what it was (or it had no name),
+    /// else the workout's own name.
+    func doneLabel(_ planned: PlanSession, on date: String, in p: WorkoutPlan) -> String {
+        if sessionsDone(on: date, in: p).contains(planned.id) { return planned.name }
+        let names: [String] = workouts(on: date).filter { !list($0["lifts"]).isEmpty }.map { str($0["name"]).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return names.last ?? planned.name
+    }
+
     /// An in-order plan moved on past what's been done; saved only when it moved.
     func moveCycleOn() {
         guard let p = workoutPlan, p.inOrder else { return }
-        let n: WorkoutPlan = p.advanced(today: today) { (d: String) -> (lifted: Bool, types: Set<String>) in self.doneOn(d) }
-        if n.at != p.at || n.since != p.since { saveWorkoutPlan(n) }
+        let n: WorkoutPlan = p.advanced(today: today, done: { (d: String) -> (lifted: Bool, types: Set<String>) in self.doneOn(d) },
+                                        named: { (d: String) -> Set<String> in self.sessionsDone(on: d, in: p) })
+        if n.at != p.at || n.since != p.since || n.order != p.order { saveWorkoutPlan(n) }
     }
 
     /// Changing this week's days (a swap, a day off, a workout moved), saved with the plan; past weeks' dropped.
