@@ -291,6 +291,64 @@ final class ReplayTests: XCTestCase {
         XCTAssertEqual(grams(out), 358, accuracy: 1)
     }
 
+    /// "Had 121g cooked", the third share of 654 g raw that cooked to 499 g: marked an estimate and tagged raw, so the
+    /// table made 155 kcal 191 and it was warned about as raw chicken (16 Dec).
+    func testAThirdShareOfTheirBatchIsStillTheirs() async {
+        offline()
+        let was: [JSON] = [["parts": [part("Chicken breast, pan fried, no oil", 135, 173, 40, 0, 1.3, from: "them")] as [Any]],
+                           ["parts": [part("Chicken breast, pan fried, no oil", 99, 127, 29.2, 0, 0.9, from: "them")] as [Any]]]
+        var p = part("Chicken breast, pan fried, no oil, from the 654 g batch", 121, 155, 36, 0, 1.4)
+        p["tags"] = "raw"
+        let out = await replay(["name": "Chicken breast", "kcal_total": 155, "parts": [p] as [Any]], said: "Had 121g  cooked",
+                               before: was[1], earlier: was, chat: ["Yea think it was 654g then", "Had 135g cooked", "And another 99g cooked"])
+        XCTAssertEqual(kcal(out), 155, accuracy: 2)
+        XCTAssertEqual(str(list(out["parts"])[0]["src"]), "them")
+        XCTAssertTrue((out["flags"] as? [String] ?? []).isEmpty, "no warning on their own cooked chicken")
+
+        // other chicken, at other numbers, is still the table's to check
+        let other: JSON = ["parts": [part("Chicken breast, grilled", 120, 198, 37, 0, 4)] as [Any]]
+        XCTAssertEqual(str(list(Assistant.stillTheirs(other, earlier: was)["parts"])[0]["numbers_from"]), "estimate")
+    }
+
+    /// The first share of a batch weighed raw and cooked, marked an estimate: known by its numbers, so it stays theirs.
+    func testAFirstShareOfAWeighedBatchIsTheirs() {
+        var p = part("Chicken breast, pan fried, no oil", 135, 173, 40, 0, 1.4)
+        p["tags"] = "cooked, fried, plain"
+        XCTAssertEqual(Assistant.gramsGiven("654 g raw, now 499g. Had 135 grams"), [654, 499, 135])
+        XCTAssertTrue(Assistant.batchShare(p, weights: [499, 654, 135], region: .au))
+        XCTAssertFalse(Assistant.batchShare(p, weights: [499, 135], region: .au), "no raw weight given")
+        // worked out from the cooked table instead: an estimate, still checked
+        var table = part("Chicken breast, pan fried, no oil", 135, 213, 46.6, 0.9, 2.4)
+        table["tags"] = "cooked, fried"
+        XCTAssertFalse(Assistant.batchShare(table, weights: [499, 654, 135], region: .au))
+        // all of it, as the thigh boiled down to 158 g
+        var thigh = part("Chicken thigh, boiled", 158, 229, 42, 0, 6.6)
+        thigh["tags"] = "boiled, skin off"
+        XCTAssertTrue(Assistant.batchShare(thigh, weights: [220, 158], region: .au))
+    }
+
+    /// Every raw meat the assistant is given is in its country's table, raw, with numbers raw meat can have.
+    func testRawMeatsAreInEachTable() {
+        for region in [Region.au, .uk, .us] {
+            let line = FoodTable.rawMeatLine(region), want = FoodTable.rawMeats[region] ?? []
+            XCTAssertFalse(want.isEmpty)
+            XCTAssertEqual(line.components(separatedBy: "; ").count, want.count, "an entry is missing from the table: \(line)")
+            for m in want { XCTAssertTrue(m.entry.lowercased().contains("raw"), m.entry) }
+        }
+        XCTAssertTrue(FoodTable.rawMeatLine(.au).hasPrefix("chicken breast 98 kcal P22.5 F0.8"), FoodTable.rawMeatLine(.au))
+        XCTAssertTrue(FoodTable.rawMeatLine(.us).hasPrefix("chicken breast 120 kcal P22.5 F2.6"), FoodTable.rawMeatLine(.us))
+    }
+
+    /// Fried chicken tagged raw is held to cooked chicken, and the table's own 34.5 g protein isn't warned about.
+    func testFriedChickenIsntHeldToRaw() {
+        var p = part("Chicken breast, pan fried, no oil", 121, 191, 41.7, 0.8, 2.2)
+        p["tags"] = "raw"
+        XCTAssertEqual(Assistant.cooking(p), true)
+        XCTAssertFalse(Assistant.wrongFor(p))
+        p["name"] = "Chicken breast, cooked, from 189 g raw"
+        XCTAssertEqual(Assistant.cooking(p), false, "named from its raw weight: the tag stands")
+    }
+
     /// "Pos 527g" with the pack's label in the photo: 527 g stays 527 g. The shop step made it the 500 g pack (859 kcal
     /// made 815).
     func testAWeightOffTheirLabelIsntThePack() async {

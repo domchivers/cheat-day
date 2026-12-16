@@ -68,7 +68,8 @@ enum Sanity {
         if has(["chicken", "turkey"]) && !mentions(["nugget", "schnitzel", "kiev", "burger", "wrap", "sandwich", "curry", "soup", "broth", "stock", "pie", "skin",
                                                "stir fry", "stir-fry", "stirfry", "salad", "risotto", "pasta", "noodle", "rice", "broccoli", "veg"]) {
             if raw { return Range(label: "raw chicken", lo: 90, hi: 225, proteinMax: 24.5) }
-            return Range(label: "cooked chicken", lo: 140, hi: 270, proteinMax: 32)
+            // (33: the Australian table's own breast fried with no fat is 34.5 g, inside the 5% leeway, and was warned about)
+            return Range(label: "cooked chicken", lo: 140, hi: 270, proteinMax: 33)
         }
         // pho's and hotpot's thin raw slices are lean cuts (round, topside: 100 to 140), never mince's 170
         if has(["beef"]) && full.range(of: #"\brare\b"#, options: .regularExpression) != nil && !mentions(["mince", "burger", "steak"]) {

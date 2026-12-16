@@ -255,6 +255,7 @@ enum Assistant {
         if !chats.isEmpty { c += "Their other chats with you in the last week (when they mention food from before, it may be here):\n\(chats)\n" }
         c += "Things they often have: \(store.quickEntries.prefix(8).map(\.name).joined(separator: ", ")). Their saved meals: \(meals.isEmpty ? "none" : meals).\n"
         if !loves.isEmpty || !avoid.isEmpty { c += "Foods they love: \(loves.isEmpty ? "not said" : loves). Never suggest: \(avoid.isEmpty ? "nothing" : avoid).\n" }
+        c += "Raw meat and fish per 100 g raw, skinless, from their country's food table: \(FoodTable.rawMeatLine()).\n"
         c += store.habitsContext
         c += training(store)
         c += bodyHistory(store)
@@ -277,6 +278,8 @@ enum Assistant {
     - A change to an estimate you just gave ("didn't use the dips", "less rice", "no dressing", "having half of each"): start from your parts and grams in Recent conversation, take out or change only what they said, and keep every other part exactly as it was (same name and grams), so the total moves only by what changed. Half of it is every part at half its grams, toppings too, never a fresh estimate. Naming the brand or kind of one part ("Ice cream Kenny's", "it was Lurpak") renames just that part, with the same grams.
     - When the photo could be two things that would change the calories a lot (a biscuit base or the cake's own baked crust, fried or grilled, cream or yoghurt, a full-sugar or diet drink) and they haven't said, work it out as the likelier one, say which you took it for, and end the reply with one short line for changing it ("Say if it was Zero and I'll swap it"), said once: never a question about it as well (6 Dec: "taken as classic Coke… tell me if it was Zero. Was it the classic?"). Only for a real difference, never for small things, and never about what's usual for the food (a baked cheesecake has a biscuit base: count it, don't ask). The same goes for messages without a photo. In reply say what came off and how much ("took off the soy and the miso dressing, about 45 kcal"). Never size the plate again.
     - Food they cooked in a batch and weighed raw and then cooked ("918 g chicken breast, boiled, now 553 g"), in this chat or another: work per 100 g cooked from the raw batch's totals divided by the cooked weight (918 g raw at 22.5 g protein per 100 g is 206.6 g protein; over 553 g cooked that's 37.4 g per 100 g cooked), and use that for any amount of it, set numbers_from to them, and say it's from that batch. Never put raw per-100 g numbers on cooked food. If they gave the raw weight and the cooked one is still to come ("220 g chicken thigh, boiling it, will tell you the weight after"): kind=answer, never an estimate and nothing to add yet. Say you've noted the raw weight and what the whole lot comes to from the raw numbers; that if they're having all of it that's the number whatever it weighs cooked, and they can just say so; and that for part of it you need the cooked weight and how much they're having. Never ask them to wait and offer something to add in the same reply. When the cooked weight then comes, the whole cooked lot is still the raw lot's totals (220 g raw thigh at 104 kcal per 100 g is 229 kcal, whether it weighs 158 g or 170 g cooked): all of it is those totals, part of it is that share by cooked weight, with grams the cooked weight they're having. Never the cooked food table's numbers on a batch whose raw weight they gave. A list of ingredients with their weights, with nothing said about part of it or a weight to come, is the whole batch as it stands: kind=estimate straight away, every part at the grams they gave, never a question about raw or cooked or how much of it they had. If they say how much they had of a batch they gave only raw weights for ("had 117 g of the mince mix", that day or days later) and never the cooked weight: you can't tell whether they weighed what they had raw or cooked, so ask before working anything out. Not when their message already says which: "117 g of the raw mix" or "before cooking" is raw, so no question, straight to the raw share; "117 g cooked" is cooked, so ask only for the batch's cooked weight. kind=answer, nothing to add yet, one short question: was that weighed raw or after cooking, and if cooked, what did the whole batch weigh cooked (they can say if they didn't weigh it). If it was raw (they say so, now or in the message: "117 g of the raw mix", "before cooking"): it's that share of the raw weights added up (117 of 348 g), every part at that share, no question about cooking. If it was cooked, never take it as a share of the raw weights added up, since the batch weighs less cooked and that counts too little: with the batch's cooked weight, their share is by that. Cooked, and they don't know or didn't weigh the batch ("no idea", "didn't weigh it", "just guess"): take the cooked batch as about three quarters of the raw weights added up (meat cooked in a pan with its sauces), work out their share of it (117 of 261 g is 45%), and give every part of the batch at that share under its own raw name: its raw grams times the share and its numbers times the share (300 g raw mince at 45% is 135 g raw), so each part keeps its raw numbers per gram, and say in one short line the cooked weight you assumed and the share. When they do give the cooked weight of a batch of several parts (mince with its sauces, 255 g cooked, 117 g had), it's the same card with the real share (117 of 255 g is 46%): every part under its raw name at that share of its raw grams and numbers, never the cooked weight split across the parts.
+    - The raw numbers for such a batch are the ones on the "Raw meat and fish per 100 g raw" line in what you're told about them, times the raw weight, never your own figure from memory: calories, protein and fat all from that line. A pack's label or a brand's numbers they gave beat it, and a cut that isn't on it is your usual figure.
+    - All of that is for a raw weight they know (weighed, or off the pack or receipt). One they're guessing at or can't remember ("can't remember how much it was raw, maybe 500 to 600", "not sure, could have been 550 or 650"), when they have the cooked weight, isn't used at all: the cooked weight is the one that was measured, so work from that with the cooked food's own numbers for how it was cooked (pan fried breast, no oil, is about 158 kcal and 34 g protein per 100 g), numbers_from estimate, for this and every later amount of it. Never work a raw weight back from the cooked one, offer one, or say which guess is likelier, even when asked: say in one short line that the cooked weight is all you need and more reliable than a guess, and ask how much of it they had if they haven't said. Their settling on a guess after that ("yeah think it was 654 g then") is still a guess at the raw weight: thank them, say you'll go by the cooked weight, and never argue that it's more than the cooked weight (raw always is). If they then find the real one (the pack, a receipt, "I weighed it"), use that as above.
     - A dish they cooked as a batch and have weighed cooked (its recipe or parts are in this chat, with the cooked weight of the whole pan, and perhaps of its meat): when they ask how much of it to have, to reach a protein or calorie figure or as a share, answer for what they asked about, in cooked grams they can weigh out. Asked about the dish ("from this", "of it", its name), it's the whole dish: the share of the pan that gets there, counting every part's protein, as cooked grams of the pan (80 g protein from a batch with 123.5 g is 65% of it, about 560 g of the 867 g cooked), and the card has every part at that share. Asked about one part by name ("how much of the pork"), it's that part alone, in its own cooked grams, and the card has just that part. Raw grams are only the working, in brackets: never tell them an amount to take raw off the pack for food that's already cooked.
     - A nutrition label in the photos or chat beats any food table: work from its per 100 g figures (a raw label eaten cooked: divide by the cooked weight left, about 0.75 for roasted meat) and set numbers_from to label. Keep using it for later amounts of the same food.
     - More of a food they've logged before or you worked out in another chat ("that chicken from dinner yesterday", "same breakfast as Tuesday", "the pasta from last week"): find it in Recent days, their other chats, or the things they've logged before, scale it from those numbers (per gram), set numbers_from to them, and say which day it's from. If you can't find it, say so and ask rather than guessing.
@@ -859,7 +862,12 @@ enum Assistant {
     static func cooking(_ part: JSON) -> Bool? {
         guard on("cookedTags") else { return nil }
         let t = tags(part)
-        if t.contains("raw") { return false }
+        // a part named as cooked is cooked, whatever it was tagged: 121 g of "Chicken breast, pan fried, no oil, from the
+        // 654 g batch" was tagged raw (the batch was weighed raw) and warned about as raw chicken (16 Dec)
+        let name = str(part["name"])
+        let saysCooked = name.range(of: #"\b(cooked|fried|boiled|grilled|roasted|baked|steamed|poached|braised|stewed|simmered|seared)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+            && name.range(of: #"\b(raw|uncooked)\b"#, options: [.regularExpression, .caseInsensitive]) == nil
+        if t.contains("raw") { return saysCooked }
         return t.contains { ["cooked", "fried", "baked", "grilled", "boiled", "steamed"].contains($0) } ? true : nil
     }
 
@@ -921,6 +929,37 @@ enum Assistant {
         }
     }
 
+    /// Every weight in a message, in grams ("1.2 kg raw, now 499g": 1200 and 499).
+    static func gramsGiven(_ s: String) -> [Double] {
+        let all = NSRange(s.startIndex..., in: s)
+        guard let re = try? NSRegularExpression(pattern: #"(\d+(?:\.\d+)?)\s*(kg|kilos?|g|gr|grams?)\b"#, options: .caseInsensitive) else { return [] }
+        return re.matches(in: s, range: all).compactMap { m -> Double? in
+            guard let r = Swift.Range(m.range(at: 1), in: s), let u = Swift.Range(m.range(at: 2), in: s), let v = Double(s[r]) else { return nil }
+            return s[u].lowercased().hasPrefix("k") ? v * 1000 : v
+        }
+    }
+
+    /// A part whose calories and protein per gram are the raw food's times one weight they gave over a smaller one (654 g
+    /// raw now 499 g) was worked out from their batch. Marked an estimate, the food table's cooked numbers replaced it:
+    /// 135 g of that batch is 173 kcal, and became 213 (16 Dec, the quick model marks about one in six that way).
+    static func batchShare(_ p: JSON, weights: [Double], region: Region = Region.current) -> Bool {
+        guard weights.count >= 2, cooking(p) != false, let g = pos(p["grams"]), let k = pos(p["kcal"]), let pr = pos(p["protein_g"]) else { return false }
+        let name = Set(FoodTable.words(str(p["name"])))
+        let raws = FoodTable.rawMeatFoods(region).filter { (r: (name: String, food: FoodTable.Food)) -> Bool in
+            Set(FoodTable.words(r.name)).isSubset(of: name)
+        }
+        for r in raws {
+            let byKcal: Double = k / g * 100 / r.food.kcal, byProtein: Double = pr / g * 100 / r.food.p
+            for raw in weights {
+                for cooked in weights where cooked < raw && cooked > raw * 0.4 {
+                    let ratio: Double = raw / cooked
+                    if abs(byKcal - ratio) <= 0.02 * ratio && abs(byProtein - ratio) <= 0.02 * ratio { return true }
+                }
+            }
+        }
+        return false
+    }
+
     static func tidied(_ e: JSON, said: String, photos: Bool, chat: [String] = []) -> JSON {
         let shop = str(e["shop"]).trimmingCharacters(in: .whitespaces)
         // "#1000 Bread" isn't a number they gave
@@ -952,6 +991,7 @@ enum Assistant {
         let partsKcal: Double = CheatDays.list(e["parts"]).reduce(0) { $0 + (num($1["kcal"]) ?? 0) }
         let splitTheirs: Bool = partsKcal > 0 && CheatDays.list(e["parts"]).count >= 2 && stated.contains { abs($0 - partsKcal) <= max(15, $0 * 0.02) }
         let shopPattern = NSRegularExpression.escapedPattern(for: shop) + #"(['’]s)?"#
+        let weights: [Double] = (chat + [said]).flatMap { gramsGiven($0) }
         var out = e
         out["parts"] = CheatDays.list(e["parts"]).map { p -> JSON in
             var x = p
@@ -959,6 +999,8 @@ enum Assistant {
             let named = !earlierOwn.isDisjoint(with: FoodTable.words(str(p["name"])))
             if str(p["numbers_from"]) == "them" && !gaveNumbers && !named || str(p["numbers_from"]) == "label" && !label && !figures && !named { x["numbers_from"] = "estimate" }
             if splitTheirs && str(x["numbers_from"]) != "label" { x["numbers_from"] = "them" }
+            // worked out from the raw and cooked weights they gave, whatever it was marked
+            if ["", "estimate"].contains(str(x["numbers_from"])), batchShare(x, weights: weights) { x["numbers_from"] = "them" }
             let keys = habit(said, part: str(p["name"]))
             if !keys.isEmpty { x["usual_keys"] = keys }
             if !shop.isEmpty {
@@ -1255,9 +1297,40 @@ enum Assistant {
     @MainActor
     static func checkedCard(_ e: JSON, before: JSON?, earlier: [JSON]) async -> JSON {
         var cur = on("unfolded") ? carried(e, unfolded(e, earlier: earlier), "parts put back from an earlier card") : e
+        if on("steady") { cur = carried(cur, stillTheirs(cur, earlier: earlier), "the same numbers as their own on an earlier card") }
         if on("ground") { cur = carried(cur, await ground(cur), "checked against the food tables") }
         if on("keepingEarlier") { cur = carried(cur, keepingEarlier(cur, before), "kept the last card's numbers") }
         return stillByHand(on("steady") ? carried(cur, steady(cur, earlier: earlier), "kept steady with earlier cards") : cur, before)
+    }
+
+    /// More of a food whose numbers were their own on an earlier card in this chat, at the same calories and protein per
+    /// gram, is still theirs even when the AI marks it an estimate: after 135 g and 99 g of their 654 g raw batch, the
+    /// next 121 g (155 kcal, the batch's own rate) was marked an estimate and the food table made it 191 (16 Dec).
+    static func stillTheirs(_ e: JSON, earlier: [JSON]) -> JSON {
+        let theirs = earlier.flatMap { CheatDays.list($0["parts"]) }.filter { o in
+            str(o["numbers_from"]) == "them" && pos(o["grams"]) != nil && pos(o["kcal"]) != nil && pos(o["protein_g"]) != nil
+        }
+        guard !theirs.isEmpty else { return e }
+        var changed = false
+        let parts = CheatDays.list(e["parts"]).map { p -> JSON in
+            guard ["", "estimate"].contains(str(p["numbers_from"])), let g = pos(p["grams"]), let k = pos(p["kcal"]), let pr = pos(p["protein_g"]) else { return p }
+            let name = str(p["name"]), words = Set(FoodTable.words(name)), mine = figures(name)
+            let same = theirs.contains { o in
+                guard let og = pos(o["grams"]), let ok = pos(o["kcal"]), let op = pos(o["protein_g"]) else { return false }
+                let other = figures(str(o["name"]))
+                if !mine.isEmpty, !other.isEmpty, mine.isDisjoint(with: other) { return false }   // another batch
+                let kcalPer: Double = ok / og, proteinPer: Double = op / og
+                return abs(k / g - kcalPer) <= 0.03 * kcalPer && abs(pr / g - proteinPer) <= 0.03 * proteinPer
+                    && proteins(str(o["name"])) == proteins(name) && soundsLike(str(o["name"]), words)
+            }
+            guard same else { return p }
+            var x = p; x["numbers_from"] = "them"; changed = true
+            return x
+        }
+        guard changed else { return e }
+        var out = e
+        out["parts"] = parts
+        return out
     }
 
     /// A part they set by hand on the last card, still at that amount on this one, is still theirs: the mark carries on,

@@ -127,6 +127,49 @@ final class FoodTable {
         return best?.food
     }
 
+    /// Raw meat and fish for the assistant to work a batch from, each the exact entry in that country's table ("chicken
+    /// breast" is a cooked entry in the UK and US ones). Left to its own memory, 135 g of the same 654 g raw batch came
+    /// out anywhere from 173 to 201 kcal (16 Dec).
+    static let rawMeats: [Region: [(name: String, entry: String)]] = [
+        .au: [("chicken breast", "Chicken, breast, lean flesh, raw"), ("chicken thigh", "Chicken, thigh, lean flesh, raw"),
+              ("chicken mince", "Chicken, mince, raw"), ("turkey breast", "Turkey, breast, lean flesh, raw"),
+              ("turkey mince", "Turkey, mince, raw"), ("lean beef mince", "Beef, mince, lower fat, raw"),
+              ("regular beef mince", "Beef, mince, regular fat, raw"), ("beef rump steak, lean", "Beef, rump steak, lean, raw"),
+              ("pork mince", "Pork, mince, untrimmed, raw"), ("pork loin steak, lean", "Pork, medallion or loin steak, lean, raw"),
+              ("lamb mince", "Lamb, mince, raw"), ("salmon", "Salmon, Atlantic, fillet, raw"), ("prawns, peeled", "Prawn, flesh, raw (green)")],
+        .uk: [("chicken breast", "Chicken, light meat, raw"), ("chicken thigh", "Chicken, dark meat, raw"),
+              ("turkey breast", "Turkey, light meat, raw"), ("lean beef mince", "Beef, mince, raw, extra lean"),
+              ("regular beef mince", "Beef, mince, raw"), ("beef rump steak, lean", "Beef, rump steak, raw, lean"),
+              ("pork mince", "Pork, mince, raw"), ("pork loin steak, lean", "Pork, loin steaks, raw, lean"),
+              ("lamb mince", "Lamb, mince, raw"), ("salmon", "Salmon, farmed, flesh only, raw"),
+              ("cod", "Cod, flesh only, raw"), ("prawns, peeled", "Prawns, king, raw")],
+        .us: [("chicken breast", "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw"),
+              ("chicken thigh", "Chicken, broilers or fryers, dark meat, thigh, meat only, raw"), ("ground chicken", "Chicken, ground, raw"),
+              ("turkey breast", "Turkey, whole, breast, meat only, raw"), ("ground turkey", "Turkey, Ground, raw"),
+              ("ground beef 93% lean", "Beef, ground, 93% lean meat / 7% fat, raw"), ("ground beef 80% lean", "Beef, ground, 80% lean meat / 20% fat, raw"),
+              ("ground pork", "Pork, fresh, ground, raw"), ("pork tenderloin", "Pork, fresh, loin, tenderloin, separable lean only, raw"),
+              ("ground lamb", "Lamb, ground, raw"), ("salmon", "Fish, salmon, Atlantic, farmed, raw"),
+              ("cod", "Fish, cod, Atlantic, raw"), ("shrimp, peeled", "Crustaceans, shrimp, raw")],
+    ]
+
+    /// Those as one line for the assistant; an entry the table doesn't have is left out.
+    static func rawMeatLine(_ region: Region = Region.current) -> String {
+        let items: [String] = rawMeatFoods(region).map { (m: (name: String, food: Food)) -> String in
+            "\(m.name) \(Fmt.int(m.food.kcal)) kcal P\(Fmt.one(m.food.p)) F\(Fmt.one(m.food.f))"
+        }
+        return items.joined(separator: "; ")
+    }
+
+    static func rawMeatFoods(_ region: Region) -> [(name: String, food: Food)] {
+        let want: [(name: String, entry: String)] = rawMeats[region] ?? []
+        let names: Set<String> = Set(want.map { $0.entry })
+        var found: [String: Food] = [:]
+        for r in table(for: region).rows where names.contains(r.food.name) && found[r.food.name] == nil { found[r.food.name] = r.food }
+        return want.compactMap { (m: (name: String, entry: String)) -> (name: String, food: Food)? in
+            found[m.entry].map { (name: m.name, food: $0) }
+        }
+    }
+
     /// The tags the AI puts on a part, and the words in a table name that agree or disagree with each.
     static let tagWords: [String: (yes: [String], no: [String])] = {
         let cookedWords = ["cooked", "baked", "grilled", "fried", "roasted", "roast", "boiled", "steamed", "casseroled", "bbq", "microwaved"]
