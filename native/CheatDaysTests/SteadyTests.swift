@@ -267,4 +267,70 @@ final class SteadyTests: XCTestCase {
         let told = Assistant.held(["parts": [moved, cabbage]], before: before, said: "the pork was 300 g")
         XCTAssertEqual(num(list(told.estimate["parts"])[0]["grams"]), 300)
     }
+
+    // MARK: 17 Dec, a noodle salad typed out in grams that makes 3 servings, then "1 of the servings"
+
+    private func salad(_ share: Double, locked: Bool = false) -> JSON {
+        let all: [(String, Double, Double)] = [("Rice vermicelli, boiled", 492, 626), ("Cucumber, raw", 313, 34), ("Onion, raw", 84, 28), ("Mint, fresh", 4, 2),
+                                               ("Coriander, fresh", 14, 4), ("Sesame oil", 5, 44), ("Garlic, raw", 15, 19), ("Lemon juice", 31, 8), ("Fish sauce", 30, 15)]
+        let parts: [JSON] = all.map { a in
+            let g: Double = (a.1 * share * 10).rounded() / 10
+            var p: JSON = ["name": a.0, "grams": g, "kcal": (a.2 * share).rounded(), "protein_g": 1.0, "carbs_g": 1.0, "fat_g": 0.0, "numbers_from": "estimate"]
+            // the noodles were never locked: "noodle" isn't in "Rice vermicelli"
+            if locked, a.0 != "Rice vermicelli, boiled" { p["locked"] = true; p["low"] = (g * 0.9).rounded(); p["high"] = (g * 1.1).rounded() }
+            return p
+        }
+        return ["name": "Bihoon salad", "parts": parts]
+    }
+    private func weights(_ e: JSON) -> [Double] { list(e["parts"]).map { num($0["grams"]) ?? 0 } }
+
+    func testOneOfTheServingsCutsEveryPart() {
+        for said in ["1 of the servings", "one serve", "just my portion"] {
+            let out = Assistant.held(salad(1 / 3.0), before: salad(1, locked: true), said: said)
+            XCTAssertEqual(weights(out.estimate), [164, 104.3, 28, 1.3, 4.7, 1.7, 5, 10.3, 10], said)
+            XCTAssertTrue(out.notes.isEmpty, said)
+            XCTAssertEqual(list(out.estimate["parts"])[1]["locked"] as? Bool, true, "a third of their weight is still theirs")
+        }
+        // and the card after that one stays at the third
+        let third = Assistant.held(salad(1 / 3.0), before: salad(1, locked: true), said: "1 of the servings").estimate
+        let back = Assistant.held(salad(1), before: third, said: "it was the thin noodles")
+        XCTAssertEqual(weights(back.estimate)[0], 164, "the noodles too")
+        XCTAssertEqual(weights(back.estimate)[1], 104.3, accuracy: 0.5, "the whole batch coming back by itself is a slip")
+        XCTAssertEqual(weights(Assistant.held(salad(2 / 3.0), before: third, said: "make it two serves", share: true).estimate)[1], 208.7, "unless they said so")
+    }
+
+    /// A food's name in the message doesn't keep the share from the rest, when the whole card came down.
+    func testAShareOfADishNamedAfterOnePart() {
+        let out = Assistant.held(salad(1 / 3.0), before: salad(1, locked: true), said: "a third of the cucumber noodle salad")
+        XCTAssertEqual(weights(out.estimate)[2], 28, "the onion too")
+        XCTAssertTrue(out.notes.isEmpty)
+    }
+
+    /// One part is a share only when the message was read as one; a new look still can't move their weight.
+    func testAShareOfOnePart() {
+        var pan = part("Chicken curry", 900, kcal: 1080, p: 90, c: 60, f: 50); pan["locked"] = true; pan["low"] = 810; pan["high"] = 990
+        let quarter = part("Chicken curry", 225, kcal: 270, p: 22.5, c: 15, f: 12.5)
+        XCTAssertEqual(grams(Assistant.held(card([quarter]), before: card([pan]), said: "1 of the servings", share: true).estimate, "Chicken curry"), 225)
+        let held = Assistant.held(card([quarter]), before: card([pan]), said: "use the spoon to size it")
+        XCTAssertEqual(grams(held.estimate, "Chicken curry"), 900)
+        XCTAssertEqual(held.notes.count, 1)
+    }
+
+    func testOnlyPartsMovedAlikeAreAShare() {
+        XCTAssertEqual(Assistant.inStep([(492, 164), (313, 104.3), (84, 28), (4, 1.3)])?.share ?? 0, 1 / 3.0, accuracy: 0.01)
+        XCTAssertEqual(Assistant.inStep([(250, 125), (80, 80), (750, 375)])?.all, false, "the tofu stayed whole")
+        XCTAssertNil(Assistant.inStep([(170, 75), (180, 180)]), "one part sized again")
+        XCTAssertNil(Assistant.inStep([(200, 130), (180, 150), (80, 60)]), "each its own way")
+        XCTAssertNil(Assistant.inStep([(150, 145), (200, 194)]), "as good as the same")
+        XCTAssertNil(Assistant.inStep([(7.5, 3.7), (2.5, 1.2)]), "too small to tell")
+    }
+
+    /// Weights put back are one sentence, not one each.
+    func testWeightsKeptAreOneSentence() {
+        var moved = salad(1)
+        moved["parts"] = list(moved["parts"]).enumerated().map { i, p -> JSON in var x = p; x["grams"] = (num(p["grams"]) ?? 0) * (0.7 + 0.07 * Double(i)); return x }
+        let out = Assistant.held(moved, before: salad(1, locked: true), said: "it was the thin noodles")
+        XCTAssertEqual(out.notes.filter { $0.contains("the weights you gave") }.count, 1)
+        XCTAssertEqual(weights(out.estimate)[1], 313)
+    }
 }

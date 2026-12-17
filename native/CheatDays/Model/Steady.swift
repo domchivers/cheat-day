@@ -183,14 +183,48 @@ extension Assistant {
         return x
     }
 
+    /// Whether a message says how much of the last card was theirs, read by the quick model: no list of words covers the
+    /// ways people say it. Only asked when the card is about to be put back to their earlier amounts, so it's rare. Its
+    /// own question, not one more for the router: there it turned "I'd like the burger from Gami" from choose into log,
+    /// 12 times of 12 (tools/ai-test/share-check.js has the cases for this one).
+    @MainActor
+    static func theirShare(_ said: String, card: JSON) async -> Bool {
+        let schema: JSON = ["type": "object", "required": ["share"], "properties": ["share": ["type": "boolean"] as JSON] as JSON]
+        let names: [String] = CheatDays.list(card["parts"]).map { str($0["name"]) }
+        let ask: String = shareAsk(said, card: str(card["name"]), parts: names.joined(separator: ", "))
+        return await Gemini.askClaude("quick", schema: schema, parts: [["text": ask]])?["share"] as? Bool == true
+    }
+    static func shareAsk(_ said: String, card: String, parts: String) -> String {
+        """
+        In a food diary app, the last card worked out this food: \(card) (\(parts)). Their next message: "\(said)"
+        share: true when the message says how much of that food was theirs or is to be counted, however they put it ("1 of the servings", "just my portion", "only ate one of the three", "we split it 4 ways", "make it two serves", "I finished the lot after all"), or how many people or meals it was shared between, or how much was left, kept or someone else's. A bare amount of servings is true. false when it does anything else: names a new food, gives one part's weight, says what kind it was or what's in it, says how to size or check it, or asks a question.
+        """
+    }
+
+    /// Every part smaller (or bigger) by the same amount: a share of the card, worked out, not the AI sizing it afresh,
+    /// which never moves them all alike. How much of the old card the new one is, or nil. Parts under 10 g are left out of
+    /// the sum (4 g of mint at a third is 1.3 g, or 1); more than half of the rest, two at least, must agree within 3%.
+    /// `all`: every one of them did.
+    static func inStep(_ pairs: [(was: Double, now: Double)]) -> (share: Double, all: Bool)? {
+        let big = pairs.filter { $0.was >= 10 && $0.now > 0 }
+        guard big.count >= 2 else { return nil }
+        let ratios: [Double] = big.map { $0.now / $0.was }.sorted()
+        let f: Double = ratios[ratios.count / 2]
+        guard f < 0.9 || f > 1.1 else { return nil }
+        let agree = big.filter { abs($0.now - $0.was * f) <= max(0.6, $0.was * f * 0.03) }.count
+        return agree >= 2 && agree * 2 > big.count ? (f, agree == big.count) : nil
+    }
+
     /// The estimate held to what came before: each part's range kept (narrowed when the new one fits inside it), a
     /// locked part left where their numbers put it, a part that's moved outside its range with nothing new from them put
     /// back at the nearest end, and nothing moved at all when they only asked again. What was held, in words for the reply.
-    static func held(_ e: JSON, before: JSON?, said: String) -> (estimate: JSON, notes: [String]) {
+    /// `share`: their message was read as how much of it was theirs ("1 of the servings"), however they put it (theirShare).
+    static func held(_ e: JSON, before: JSON?, said: String, share: Bool = false) -> (estimate: JSON, notes: [String]) {
         let old = CheatDays.list(before?["parts"])
         let saysAmount = givesAmount(said), again = asksAgainOnly(said)
         let saidWords = Set(FoodTable.words(said).filter { $0.count >= 4 })
         var notes: [String] = [], changed = false
+        var kept: [(label: String, grams: Double)] = []   // weights they gave, put back
         // a card they'd set to a percentage: how much bigger the full one is
         let fullF: Double? = {
             guard let b = pos(before?["pctBase"]), let n = pos(before?["portion_g"]), abs(b - n) > max(1, b * 0.01) else { return nil }
@@ -214,7 +248,7 @@ extension Assistant {
         let anyGiven = saysAmount && news.contains(where: given)
         // "everything else around half": their share, so under the range the full order had. It's every part's when they
         // say everything or name none, else the parts they name ("half the noodles").
-        let sharing: Bool = saysShare(said) && !again
+        let sharing: Bool = (share || saysShare(said)) && !again
         func inWords(_ p: JSON) -> Bool {
             let w: [String] = FoodTable.words(str(p["name"])).filter { (x: String) -> Bool in x.count >= 4 }
             return saidWords.contains { (a: String) -> Bool in w.contains { (x: String) -> Bool in x.hasPrefix(a) || a.hasPrefix(x) } }
@@ -230,6 +264,20 @@ extension Assistant {
             let meats = proteins(str(p["name"]))
             if let j = old.indices.first(where: { !taken.contains($0) && soundsLike(str(old[$0]["name"]), words) && proteins(str(old[$0]["name"])) == meats }) { taken.insert(j); match[i] = old[j] }
         }
+        // "1 of the servings" (17 Dec): the AI cut all nine parts to a third, and eight went back to the full batch because
+        // the message wasn't one of the share words. All in step is a share, whatever they said. Bigger in step only counts
+        // when they said so: after a third, the whole batch coming back by itself is a slip.
+        let step: (share: Double, all: Bool)? = {
+            guard !again else { return nil }
+            let pairs: [(was: Double, now: Double)] = news.indices.compactMap { (i: Int) -> (was: Double, now: Double)? in
+                guard let w = match[i].flatMap({ pos($0["grams"]) }), let g = pos(news[i]["grams"]) else { return nil }
+                return (w, g)
+            }
+            guard let s = inStep(pairs), s.share < 1 || sharing else { return nil }
+            // back to the full card from one they'd set to a percentage: dealt with below
+            if !sharing, let k = fullF, abs(s.share - k) <= k * 0.03 { return nil }
+            return s
+        }()
         let parts = news.enumerated().map { i, p0 -> JSON in
             var p = p0
             let g = pos(p["grams"]) ?? 0
@@ -259,7 +307,18 @@ extension Assistant {
                 if let fresh { keep(fresh, locked: false) }
                 return p
             }
-            if sharing && !amount && abs(wasG - g) >= 1 && g > 0 && (shareOfAll || inWords(p0)) {
+            // the same share as the rest of the card: its range comes down with it, and a weight of theirs is still theirs
+            // ("half the noodles" is the noodles', unless the whole card came down: "a third of the noodle salad")
+            if let f = step?.share, g > 0, abs(g - wasG * f) <= max(1, wasG * f * 0.05), step?.all == true || !sharing || shareOfAll || inWords(p0) {
+                if locked { keep((g * (1 - lockedSlack), g * (1 + lockedSlack)), locked: true) }
+                else if let r = wasRange { keep((r.low * f, r.high * f), locked: false) }
+                else if let fresh { keep(fresh, locked: false) }
+                else { keep((g * (1 - lockedSlack), g * (1 + lockedSlack)), locked: true) }   // or it alone went back to the full batch next time
+                if let w = was?["weighed"] { p["weighed"] = w }
+                return p
+            }
+            if sharing && !amount && abs(wasG - g) >= 0.1 && g > 0 && (shareOfAll || inWords(p0)) {
+                if locked { keep((g * (1 - lockedSlack), g * (1 + lockedSlack)), locked: true); return p }
                 var about: (low: Double, high: Double) = (g * 0.8, g * 1.2)
                 if let f = fresh, f.low <= g, f.high >= g { about = f }
                 keep(about, locked: false)
@@ -279,9 +338,11 @@ extension Assistant {
                 let moved: Double = abs(wasG - g)
                 if moved >= max(0.1, min(1, wasG * 0.02)) {
                     p = regrammed(p, to: wasG); changed = true
-                    if moved >= 1 { notes.append(setByThem ? "I've kept the \(label) at the \(Fmt.int(wasG)) g you set."
-                                 : locked ? "I've kept the \(label) at \(Fmt.int(wasG)) g from the numbers you gave: they're more reliable than anything I can judge from the photo."
-                                        : "Nothing new came in, so the \(label) stays at \(Fmt.int(wasG)) g.") }
+                    if moved >= 1 {
+                        if setByThem { notes.append("I've kept the \(label) at the \(Fmt.int(wasG)) g you set.") }
+                        else if locked { kept.append((label, wasG)) }
+                        else { notes.append("Nothing new came in, so the \(label) stays at \(Fmt.int(wasG)) g.") }
+                    }
                 }
                 if let w = was { for k in ["low", "high", "locked", "size", "weighed"] { p[k] = w[k] } }
                 if setByThem { keep((wasG * (1 - lockedSlack), wasG * (1 + lockedSlack)), locked: true) }
@@ -301,8 +362,19 @@ extension Assistant {
             } else if let fresh { keep(fresh, locked: false) }
             return p
         }
+        // one line for them all: eight parts were eight sentences saying the same thing
+        if kept.count == 1, let k = kept.first {
+            notes.append("I've kept the \(k.label) at \(Fmt.int(k.grams)) g, the weight you gave.")
+        } else if let last = kept.last {
+            let names: [String] = kept.map { "\($0.label) (\(Fmt.int($0.grams)) g)" }
+            notes.append("I've kept the weights you gave: \(names.dropLast().joined(separator: ", ")) and \(last.label) (\(Fmt.int(last.grams)) g).")
+        }
         var out = e
         out["parts"] = parts
+        // a plate off their scale: the total it was weighed at comes down with it
+        if let s = step, s.all, let w = pos(before?["weighedTotal"]) {
+            out["weighedTotal"] = (w * s.share).rounded(); out["weighedFrom"] = before?["weighedFrom"]
+        }
         if changed {
             func sum(_ k: String) -> Double { parts.reduce(0) { $0 + (num($1[k]) ?? 0) } }
             out["kcal_total"] = sum("kcal").rounded(); out["protein_g"] = sum("protein_g"); out["carbs_g"] = sum("carbs_g"); out["fat_g"] = sum("fat_g")

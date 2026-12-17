@@ -629,8 +629,12 @@ enum Assistant {
             let lastTurn: Turn? = turns.dropLast().last { (t: Turn) -> Bool in !t.me && (t.result?["estimate"] != nil || Takeaway.isPlanned(t.result)) }
             let holds: Bool = last.images.isEmpty && !roughCard(lastTurn?.result)
             let before: JSON? = holds ? lastTurn?.result?["estimate"] as? JSON : nil
-            let h = shown(e, said: last.text, photos: !pics.isEmpty, before: before, via: str(answer["via"]), reply: str(answer["reply"]),
-                          chat: turns.dropLast().filter { $0.me }.map { $0.text })
+            let chat: [String] = turns.dropLast().filter { $0.me }.map { $0.text }
+            var h = shown(e, said: last.text, photos: !pics.isEmpty, before: before, via: str(answer["via"]), reply: str(answer["reply"]), chat: chat)
+            // about to put amounts back: first, was the message how much of it they had? (17 Dec, "1 of the servings")
+            if !h.notes.isEmpty, let before, !asksAgainOnly(last.text), await theirShare(last.text, card: before) {
+                h = shown(e, said: last.text, photos: !pics.isEmpty, before: before, via: str(answer["via"]), reply: str(answer["reply"]), chat: chat, share: true)
+            }
             answer["estimate"] = h.estimate
             if !h.notes.isEmpty { answer["reply"] = ([str(answer["reply"])] + h.notes).joined(separator: " ") }
             if !pics.isEmpty && roughCard(answer) {
@@ -1325,12 +1329,12 @@ enum Assistant {
 
     /// The card as it first shows: the AI's estimate tidied, then held to the last card. Each step's result is kept
     /// on the card's trace, with which AI answered.
-    static func shown(_ e: JSON, said: String, photos: Bool, before: JSON?, via: String = "", reply: String = "", chat: [String] = []) -> (estimate: JSON, notes: [String]) {
+    static func shown(_ e: JSON, said: String, photos: Bool, before: JSON?, via: String = "", reply: String = "", chat: [String] = [], share: Bool = false) -> (estimate: JSON, notes: [String]) {
         var cur = traced(via.isEmpty ? "AI" : "AI (\(via))", e)
         if on("tidied") { cur = carried(cur, tidied(cur, said: said, photos: photos, chat: chat), "tidied") }
         var notes: [String] = []
         if on("held") {
-            let h = held(cur, before: before, said: said)
+            let h = held(cur, before: before, said: said, share: share)
             cur = carried(cur, h.estimate, "held to the last card"); notes = h.notes
         }
         // the plate's weight from their scale, typed with the photo or read off a scale in it: the parts add up to it
