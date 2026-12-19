@@ -270,7 +270,7 @@ enum Assistant {
 
     static let rules = """
     Decide what they want and fill exactly one of estimate / plan / edit / recipe / lighter (leave the others empty), or kind=answer for a plain question:
-    - estimate: a food or plate to log, as one portion with honest kcal and macros, broken into parts (each component with its cooked grams; oil, butter and the sauces in or on it as separate parts). Each thing is counted once: a part that's a whole dish or bake is only what isn't a part of its own (takeaway fried rice whose chicken, egg and oil are their own parts is just the rice; a cookie whose chocolate is its own part is just the plain cookie, named as baked: "Cookie, plain, baked", never "dough", which is the raw food). Café, bakery, pub and takeaway servings run large: size them as they're served where they live, not as a home or packet serving (in Australia a café slice of banana bread is 120 to 150 g, a pub schnitzel 250 to 350 g with about 200 g of chips, a kebab 450 to 550 g whole; American servings run bigger still), and fried chips as fried, never as boiled potato. Restaurant and takeaway cooking uses more fat than a home kitchen: count it at their amounts, as its own part (a stir-fried noodle or fried rice dish about 20 to 30 g of oil a serve; a curry house's butter, korma or tikka sauce about 150 to 200 kcal a 100 g), and where unsure lean to the higher end, since food eaten out is most often under-counted. The oil is counted once: with it as its own part, the stir-fried base is named plain cooked ("Rice, white, boiled", "Rice noodles, boiled"), never fried; deep-fried, battered or crumbed food (chips, schnitzel, battered fish, tempura) is named fried and carries its own oil, with no oil part for it. A meal named only by its base, which people nearly always eat with more ("pasta", "a curry", "a salad"), is the usual everyday dish with its sauce or dressing (pasta with a tomato and mince sauce and some cheese), never the plain base: say in a few words what you took it as.
+    - estimate: a food or plate to log, as one portion with honest kcal and macros, broken into parts (each component with its cooked grams; oil, butter and the sauces in or on it as separate parts). Each thing is counted once: a part that's a whole dish or bake is only what isn't a part of its own (takeaway fried rice whose chicken, egg and oil are their own parts is just the rice; a cookie whose chocolate is its own part is just the plain cookie, named as baked: "Cookie, plain, baked", never "dough", which is the raw food). With no photo, a café, bakery, pub or takeaway serving is sized as it's served where they live, not as a home or packet serving (in Australia a café slice of banana bread is 120 to 150 g, a pub schnitzel 250 to 350 g with about 200 g of chips, a kebab 450 to 550 g whole, a takeaway fried rice, noodle or curry main 450 to 550 g and a tub of takeaway rice 320 to 360 g; American servings run bigger still), and fried chips as fried, never as boiled potato. With a photo, the size is what the photo shows. Cooking fat is its own part only when the food shows it or the dish is made with it (fried, stir-fried, roasted in oil, glossy, sauced or dressed), at measured amounts for the weight of the finished dish: about 5 g of oil per 100 g of fried rice or stir-fried vegetables, 6 to 8 g per 100 g of a noodle stir-fry or a stir-fried meat dish (a 500 g takeaway pad thai about 30 to 40 g); a curry house's butter, korma or tikka sauce about 150 to 200 kcal a 100 g. Plain, steamed, boiled, grilled, raw or dry-looking food gets no oil or butter part unless they say it had some. Never lean high, in grams or in fat: food eaten out has more calories because the serving is bigger, which its size already counts, not because it is richer for its weight, so give the amount that is most likely. The oil is counted once: with it as its own part, the stir-fried base is named plain cooked ("Rice, white, boiled", "Rice noodles, boiled"), never fried; deep-fried, battered or crumbed food (chips, schnitzel, battered fish, tempura) is named fried and carries its own oil, with no oil part for it. A meal named only by its base, which people nearly always eat with more ("pasta", "a curry", "a salad"), is the usual everyday dish with its sauce or dressing (pasta with a tomato and mince sauce and some cheese), never the plain base: say in a few words what you took it as.
     - plan: 3 to 5 things for the rest of today that fit the calories left, close the protein gap as far as sensible, and leave room for one treat.
     - edit: they're correcting today's list ("I only had 2 eggs", "remove the toast", "add a banana"), or naming several separate foods at once ("110g cabbage, 170g cucumber": one add each): target is the name of the item on today's list to change or remove, and for add the meal it goes in (Breakfast, Lunch, Dinner or Snacks) when they've said or clearly meant one, else empty ("put the croissant in breakfast and the rest as a snack" on a card not yet added: one add for the croissant with target Breakfast and one for the rest with target Snacks, nothing removed); for add and update give the plain food name, its grams and the new kcal and macros. Or logging exercise: action workout with activity (Walk, Run, Cycle, Swim, Gym weights, HIIT, Yoga / stretch, Football, Tennis / padel, Hike, Rowing, Elliptical, Dance, Boxing, Climbing), minutes and effort (easy, moderate, hard).
     - recipe: a dish to cook with realistic ingredient amounts, kcal and macros per ingredient (standard reference values, so they add up), and short method steps. Respect any calorie limit they give. A dish named for protein (a protein pizza, protein pancakes) is still the real dish: get the protein from ingredients that keep it that (vital wheat gluten or a high-protein flour in a proper yeast dough, more or leaner meat, lower-fat cured meats, higher-protein cheese), never a diet stand-in (no protein powder in a savoury dish, no yoghurt, cauliflower or chicken base instead of a dough, no egg whites in place of whole eggs, no courgette for pasta).
@@ -296,6 +296,7 @@ enum Assistant {
     - Calories must fit the macros: kcal ≈ 4 × protein + 4 × carbs + 9 × fat (a little over for fibre or alcohol). Check every part before answering.
     - \(Sanity.amounts) Meat and fish by weight, not "1 thigh": say the grams you assumed.
     - Photos: before giving grams, look over the whole scene for anything whose real size you know (cutlery, plates, cups, cans, bottles, sauce tubs, takeaway boxes and containers, chopsticks, a phone, a hand, a card, packaging, standard pieces like a chip or an egg) and size each food against it. Use more than one when you can and check they agree. A box or bowl of unknown size can be judged from the known things in it, and a tub's fill tells how much is in it. Never assume a standard portion: bakery and café items vary a lot, and a small croissant isn't a big one. With several photos, size from the one that shows the most around the food (the whole table, the plate, the mug) and use close-ups only to see what it is: close up, food looks bigger than it is. Put that in each part's size ("about 10 cm long, against the side plate"), and in reply say it in a few words. With nothing to size against, or when you can't tell how big or how dense it is, set size_unsure, say you assumed a regular size, and the app asks them small, regular or large.
+    - Something in the photo is the size it looks, never rounded up: a bun, a slice, a piece of meat or a scoop, with grams in the middle of its range, not the top. Check single items against what one usually weighs, and look again when yours is well outside it: a folded bao bun 35 to 45 g, a slider bun 40 to 50 g, a small taco tortilla 25 to 30 g, a slice of sourdough 50 to 70 g, a thick café slice of brioche French toast 120 to 160 g cooked, a scoop or quenelle of cream, mascarpone or ice cream 40 to 60 g. A sauce the menu names that you can't see in the photo is a thin spread (about 5 g on a bao or slider), not a spoonful. A dish they had part of: size the whole dish as served first and say it, then take their share.
     - Leftovers: with several photos of one meal, one showing it finished or part eaten is the after photo. Grams are what they ate: the full amount less what's left, part by part (broth, noodles and meat each), and say it in that part's size ("about 150 g broth left, taken off"). Only a finished or part-eaten plate and no before photo: give the full serving's parts, set eaten_unsure, and the app asks how much they had.
     - A packet noodle soup or hotpot kit (noodles with soup base, oil and seasoning packets): when its noodles and solids are gone, they were eaten. Leaving the broth takes off only the soup's share (the soup base, the seasoning and most of the oil), never the noodles. Unless its label splits it, count the noodles and solids as about half of the packet's calories and the soup, oil and seasoning as the other half, so a broth left nearly full takes off most of that half and no more. Say so in the reply ("the noodles count in full; most of the oil and base stayed in the broth").
     - Photo estimates are a range, narrowed as they tell you more. In each sized part's size, start with the range of grams it could really be and then what it's based on, in this form: "range 60–120 g; 10 × ~8 g pieces, against the saucer". grams is the most likely amount, inside that range. In reply say the range and the likely amount in a few words ("half the box is about 60–120 g, most likely 80 g").
@@ -784,7 +785,7 @@ enum Assistant {
         let lines = found.map { x in
             "- \"\(x.said)\": \(x.food.name): \(Fmt.one(x.food.kcal)) kcal, protein \(Fmt.one(x.food.p)) g, carbs \(Fmt.one(x.food.c)) g, fat \(Fmt.one(x.food.f)) g"
         }.joined(separator: "\n")
-        return "Food data for what they named, per 100 g, from the official food tables for \(Plan.country):\n\(lines)\nWhen one of these is the food they mean, use its numbers exactly (in answers too) and work amounts out from them; never a remembered value. Ignore any that's a different food from what they mean (raw versus cooked, a different dish).\n"
+        return "Food data for what they named, per 100 g, from the official food tables for \(Plan.country):\n\(lines)\nWhen one of these is the food they mean, use its numbers exactly (in answers too) and work amounts out from them; never a remembered value. These were found by matching words in their message, so some are there by accident (a sore shoulder is not pork shoulder, a bench is not a food). When their message isn't about food, or one of these is a different food from what they mean (raw versus cooked, a different dish), leave it out entirely: never mention it or its numbers, not even as an aside.\n"
     }
 
     /// The answer's kind names a card (estimate, plan, edit, recipe, lighter) that isn't there, or has nothing in it.
@@ -1324,7 +1325,7 @@ enum Assistant {
     /// Always empty in the app.
     static var off: Set<String> = []
     static let switchable = ["tidied", "held", "unfolded", "ground", "reference", "rematched", "rawWeight", "plausible", "sameCooking", "sameFood",
-                             "sane", "guarded", "keepingEarlier", "steady", "cookedTags", "totalled"]
+                             "sane", "guarded", "keepingEarlier", "steady", "cookedTags", "totalled", "judged"]
     static func on(_ check: String) -> Bool { !off.contains(check) }
 
     /// The card as it first shows: the AI's estimate tidied, then held to the last card. Each step's result is kept
@@ -1548,8 +1549,58 @@ enum Assistant {
             parts[i] = r.part
             if !r.note.isEmpty { notes.append(r.note) }
         }
+        // which food an entry is, by what the names mean (see `judged`)
+        if on("judged") { parts = await judged(parts, first: first) }
         var out: JSON = guarded(sane(totals(e, parts: parts)))
         if !notes.isEmpty { out["flags"] = (out["flags"] as? [String] ?? []) + notes }
+        return out
+    }
+
+    /// (19 Dec) Whether each table entry is the food the part is, judged by the quick model from the two names and their
+    /// numbers, in one call a card: a part whose entry is another food goes back to the estimate. The word checks and
+    /// `tooFar` (three times out) let these through on one card: a steamed bao bun counted as a chicken-filled one,
+    /// brioche French toast as plain (202 kcal for 295), mascarpone as cream cheese, hazelnut praline as hazelnuts.
+    /// Never for their own numbers or labels. No answer: the entries stand, as before.
+    static let judgeAsk = "Each numbered line has a food someone ate, then the food-table entry its numbers were taken from, each with kcal, protein, carbs and fat per 100 g (the food's own are an estimate). For each line say whether the entry is the same food, so that its numbers are right for what was eaten. same: the same food under the table's own name, or one so near that its numbers fit (a garlic mayonnaise and mayonnaise, the same cut cooked much the same way, another variety of the same plain food such as one white rice for another, steamed for boiled, a mixture and the ingredient that is nearly all of it). other: a different food with a similar name; a filled food for a plain one or the reverse (a pork dumpling for a dumpling wrapper); a plainer or richer version (sponge cake for cheesecake, single cream for clotted cream); a made thing counted as one of its ingredients (peanuts for peanut brittle); cooked without fat when the food was fried. An estimate is often a little out, so a gap in the numbers alone is no reason for other; a gap that fits a difference in the names is. When it could be either, same. Answer for every line."
+    // one string a line, what differs before the word: the model settles on the difference first (asked for the word alone it
+    // turned away good entries, almond milk for almond beverage, 5 runs in 8), and a dictionary's keys reach the server in any order
+    static let judgeVerdict = "what differs between the food and the entry, a few words (none when nothing does), then a semicolon and one word: same or other"
+    private static let judgeSchema: JSON = ["type": "object", "required": ["verdicts"], "properties": [
+        "verdicts": ["type": "array", "items": ["type": "object", "required": ["n", "verdict"], "properties": [
+            "n": ["type": "integer", "description": "the line's number"] as JSON, "verdict": ["type": "string", "description": judgeVerdict] as JSON] as JSON] as JSON] as JSON]
+    /// The numbers of the lines whose entry is another food (never from a unit test); nil when there's no answer.
+    @MainActor static var judge: ([String]) async -> [Int]? = { lines in
+        guard NSClassFromString("XCTestCase") == nil else { return nil }
+        let ask: String = judgeAsk + "\n" + lines.joined(separator: "\n")
+        guard let a = await Gemini.askClaude("quick", schema: judgeSchema, parts: [["text": ask]]) else { return nil }
+        return CheatDays.list(a["verdicts"]).filter { judgedOther(str($0["verdict"])) }.compactMap { num($0["n"]).map { Int($0) } }
+    }
+    static func judgedOther(_ verdict: String) -> Bool {
+        let last: String = verdict.lowercased().split(separator: ";").last.map(String.init) ?? ""
+        return last.trimmingCharacters(in: CharacterSet(charactersIn: " .")) == "other"
+    }
+
+    static func judgeLine(_ n: Int, _ first: JSON, _ now: JSON) -> String? {
+        guard let g0 = pos(first["grams"]), let g1 = pos(now["grams"]) else { return nil }
+        func per(_ x: JSON, _ g: Double) -> String {
+            func v(_ k: String) -> String { Fmt.int((num(x[k]) ?? 0) / g * 100) }
+            return v("kcal") + " kcal, P" + v("protein_g") + " C" + v("carbs_g") + " F" + v("fat_g")
+        }
+        return String(n) + ". " + str(first["name"]) + " (" + per(first, g0) + ") <- " + str(now["match"]) + " (" + per(now, g1) + ")"
+    }
+
+    @MainActor static func judged(_ parts: [JSON], first: [JSON]) async -> [JSON] {
+        var lines: [String] = [], at: [Int] = []
+        for i in parts.indices where i < first.count {
+            let x: JSON = parts[i], src: String = str(x["src"]), m: String = str(x["match"])
+            guard !["ai", "them", "label", "brand", "web"].contains(src), !["them", "label", "brand"].contains(str(x["numbers_from"])),
+                  !m.isEmpty, m.lowercased() != str(x["name"]).lowercased(), believable(first[i]),
+                  let line = judgeLine(at.count + 1, first[i], x) else { continue }
+            lines.append(line); at.append(i)
+        }
+        guard !lines.isEmpty, let other = await judge(lines) else { return parts }
+        var out: [JSON] = parts
+        for n in other where n >= 1 && n <= at.count { out[at[n - 1]] = first[at[n - 1]] }
         return out
     }
 

@@ -1426,10 +1426,13 @@ struct FeedVideo: View {
     @State private var showing = false
     @State private var mostly = false   // most of it on the screen (for the volume buttons)
     var body: some View {
-        LoopingVideo(url: url, paused: !showing, muted: songKey.map { SongPlayer.shared.playing != $0 } ?? muted, volume: clipVolume)
+        // It plays once most of it is on the screen, and stops when it isn't (18 Dec, the owner: "should only start when you
+        // swipe to them"). It used to play from the moment its post was built, which in a lazy list is before it's scrolled
+        // to, so two or three ran at once, each holding a decoder. Built ahead it still is, paused on its first frame.
+        LoopingVideo(url: url, paused: !(showing && mostly), muted: songKey.map { SongPlayer.shared.playing != $0 } ?? muted, volume: clipVolume)
             .allowsHitTesting(false)
             .onAppear { showing = true }
-            .onDisappear { showing = false; if !muted { muted = true; loud(false) } }
+            .onDisappear { showing = false; mostly = false; if !muted { muted = true; loud(false) } }
             // one without a song, mostly on the screen: the volume buttons turn its sound on
             .modifier(MostlyShowing { mostly = $0 })
             .onReceive(NotificationCenter.default.publisher(for: .soundOn)) { _ in if songKey == nil, mostly, muted { muted = false; loud(true) } }

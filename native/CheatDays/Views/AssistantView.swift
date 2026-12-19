@@ -1347,6 +1347,14 @@ struct AssistantView: View {
 
     // MARK: composer
 
+    /// The grey words in the empty box. With photos waiting it asks for the menu or a few words (19 Dec): what they tell it
+    /// is the biggest help a photo estimate gets (ingredients said with the photo took calorie error from 30% to 14% in a
+    /// 195-dish test), and testers won't know to.
+    private var boxHint: String {
+        if !packs.isEmpty { return "How much, and what with?" }
+        return pending.isEmpty ? "Ask, or say what you ate" : "What is it? Add the menu or a few words"
+    }
+
     /// One rounded box, like the Claude app's: waiting photos on top, the words under them (growing to 5 lines, then
     /// scrolling inside), and a row of buttons along the bottom: ＋ for a photo, the microphone, send.
     private var composer: some View {
@@ -1392,7 +1400,7 @@ struct AssistantView: View {
                 .padding(.horizontal, 8)
             }
             // return is a new line, shown as the plain return key: it said "send" but only went down a line
-            TextField(packs.isEmpty ? "Ask, or say what you ate" : "How much, and what with?", text: $text, axis: .vertical).lineLimit(1...5).focused($typing)
+            TextField(boxHint, text: $text, axis: .vertical).lineLimit(1...5).focused($typing)
                 .accessibilityIdentifier("chatBox")
                 .padding(.horizontal, 8).padding(.top, 4)
             HStack(spacing: 8) {
@@ -1433,6 +1441,7 @@ struct AssistantView: View {
         // so its own cursor and Paste menu still work
         .background { Color.clear.contentShape(Rectangle()).onTapGesture { typing = true } }
         .composerGlass(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(alignment: .topLeading) { addMenu }
         .overlay(alignment: .top) {
             if let p = speech.problem { Text(p).font(.caption).foregroundStyle(Theme.warn).padding(8).offset(y: -34) }
         }
@@ -1447,12 +1456,17 @@ struct AssistantView: View {
         withAnimation(stillMotion ? .easeOut(duration: 0.12) : .snappy(duration: 0.22)) { adding = on }
     }
 
-    /// What the ＋ offers, just above the box so nothing typed is covered. It grows from the ＋'s corner; a tap anywhere
-    /// on the chat closes it, and the keyboard stays as it was.
+    /// A tap anywhere on the chat closes what the ＋ offers; the keyboard stays as it was.
     @ViewBuilder private var addChoices: some View {
+        if adding { Color.clear.contentShape(Rectangle()).onTapGesture { showChoices(false) }.accessibilityHidden(true) }
+    }
+
+    /// What the ＋ offers, sitting on the box itself: its foot 8 points above the box's top edge, on every phone. Over the
+    /// chat it was placed by the safe area, which the box drops below, so it hung some 37 points clear (1.5.55, 18 Dec).
+    /// It grows from the ＋'s corner.
+    private var addMenu: some View {
         ZStack(alignment: .bottomLeading) {
             if adding {
-                Color.clear.contentShape(Rectangle()).onTapGesture { showChoices(false) }.accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     choice("Take a photo", "camera", off: pending.count >= Assistant.maxPhotos) { openPhotos(camera: true) }
                     choice(pending.count >= Assistant.maxPhotos ? "\(Assistant.maxPhotos) photos is the most" : "Choose photos", "photo.on.rectangle", off: pending.count >= Assistant.maxPhotos) { openPhotos(camera: false) }
@@ -1462,10 +1476,11 @@ struct AssistantView: View {
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1) }
                 .shadow(color: .black.opacity(0.25), radius: 18, y: 6)
-                .padding(.leading, 10).padding(.bottom, 4)
+                .padding(.bottom, 8)
                 .transition(choicesIn)
             }
         }
+        .alignmentGuide(.top) { d in d[.bottom] }
     }
 
     private var choicesIn: AnyTransition {

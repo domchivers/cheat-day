@@ -479,7 +479,11 @@ struct ReelsView: View {
                 .frame(width: UIScreen.main.bounds.width / 3)
                 .padding(.vertical, 110)   // not the back button at the top, nor the line and comment bar at the bottom
                 .onTapGesture { tapped(p, rx: rx) }
-                .gesture(LongPressGesture(minimumDuration: 0.25, maximumDistance: 24)
+                // alongside the pages' own swipe, not instead of it: as a plain gesture this took every touch that began
+                // on the left or right third, so a swipe up or down only moved the reels from the middle or the very top
+                // (the owner, 1.5.55, 18 Dec). A finger that moves before the quarter second is the pages' swipe; one
+                // that holds still gets 2x, and the pages are then held (scrollDisabled) while it slides down to lock.
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.25, maximumDistance: 24)
                     .sequenced(before: DragGesture(minimumDistance: 0))
                     .onChanged { v in
                         guard case .second(true, let drag) = v else { return }

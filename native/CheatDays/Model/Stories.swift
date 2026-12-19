@@ -459,6 +459,8 @@ struct LoopingVideo: UIViewRepresentable {
         var ender: NSObjectProtocol?   // a clip with a look goes round by being sent back to its start: this hears its end
         var playing = true
         var tries = 0                // times this clip's player has been built again because it showed nothing
+        var wasPlaying = false       // told to play at the last redraw: going from waiting to playing is looked at again (wake)
+        var wakes = 0                // which of those looks is the newest; an older one stands down
         var tick: ((Double, Double) -> Void)?
         // Its sound on and off at once, as Instagram's is (a fade was tried on 19 Nov and read as lag beside theirs),
         // set only when it changes: told again on every redraw, it can hitch
@@ -541,6 +543,38 @@ struct LoopingVideo: UIViewRepresentable {
         // (not while the phone's locked or the app's behind: a redraw then mustn't start it again)
         if paused || UIApplication.shared.applicationState == .background { v.playerLayer.player?.pause() }
         else if let p = v.playerLayer.player, p.rate == 0 || p.rate != rate { p.rate = rate }
+        let going: Bool = !paused && UIApplication.shared.applicationState != .background
+        if going && !v.wasPlaying { wake(v) }
+        v.wasPlaying = going
+    }
+
+    /// A clip that waited paused and is now told to play (the reel either side of the one showing, made ready and then
+    /// swiped to): looked at a second on. The check in attach only covers a player that was playing from the moment it
+    /// was made, so one that never got going after waiting sat on its picture until a tap paused and played it
+    /// (the owner, 1.5.55, 18 Dec: "not loaded unless you click on it"). Still where it was: paused and played again,
+    /// as that tap did; no better a second after that, or nothing drawn at all, and its player is built afresh.
+    private func wake(_ v: PlayerView, again: Bool = false) {
+        guard let player = v.playerLayer.player else { return }
+        v.wakes += 1
+        let mine: Int = v.wakes, made: String = key, from: Double = player.currentTime().seconds, speed: Float = rate
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak v, weak player] in
+            guard let v, let player, v.wakes == mine, v.playerLayer.player === player, v.key == made, v.playing, v.held == nil else { return }
+            let at: Double = player.currentTime().seconds
+            let moved: Bool = at.isFinite && from.isFinite && abs(at - from) > 0.05
+            if moved && v.playerLayer.isReadyForDisplay { v.tries = 0; return }
+            let failed: Bool = player.currentItem?.status == .failed
+            if !again && !failed && v.playerLayer.isReadyForDisplay {
+                print("LoopingVideo: woken, at \(at), waiting \(player.reasonForWaitingToPlay?.rawValue ?? "-")")
+                player.pause()
+                player.playImmediately(atRate: speed)
+                wake(v, again: true)
+                return
+            }
+            guard v.tries < 3 else { return }
+            v.tries += 1
+            print("LoopingVideo: built again after waiting (\(v.tries)), ready \(v.playerLayer.isReadyForDisplay), at \(at), item \(player.currentItem?.status.rawValue ?? -1)")
+            setUp(v, fresh: true)
+        }
     }
 
     // whether there's a look at all, not which: going from none to one is the only change that needs a new player
@@ -650,6 +684,7 @@ struct LoopingVideo: UIViewRepresentable {
             }
         }
         if !paused { player.play() }
+        v.wasPlaying = !paused   // its own look a moment on is below; wake is for one that waited first
         // A player that never gets going is built again. Coming out of Trim (which means a new player) the clip sat on
         // its first frame and stayed there, on some videos and not others: the owner's recording of 13 Nov shows the
         // picture dead still for as long as the tools were up, and moving again inside Trim. A moment on, a player that
