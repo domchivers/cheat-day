@@ -4,7 +4,7 @@ import SwiftUI
 /// numbers with an example that changes every few seconds, cooking time as one button, and the assistant's chat box.
 /// Before a meal, what's typed goes to Plan a meal for ideas; after one, to the assistant. Turned off in Settings.
 struct MealPopSheet: View {
-    enum Route { case plan(meal: String, text: String, cooking: String), ask(meal: String, text: String, camera: Bool) }
+    enum Route { case plan(meal: String, text: String, cooking: String), ask(meal: String, text: String, camera: Bool), cheat, checkIn }
     let pop: MealPop
     var go: (Route) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -19,6 +19,8 @@ struct MealPopSheet: View {
 
     private static let cookChoices = ["No cooking", "Quick, 15 min", "Happy to cook"]
     private var planning: Bool { pop.kind != .after }
+    /// The morning of a cheat day: its card plans the day, so there's no breakfast to size up.
+    private var cheatMorning: Bool { pop.kind == .morning && store.isCheatDay(store.today) }
     /// After lunch the chat's about dinner; after dinner, the evening.
     private var nextMeal: String { pop.kind != .after ? pop.meal : pop.meal == "Lunch" ? "Dinner" : "Snacks" }
 
@@ -30,8 +32,9 @@ struct MealPopSheet: View {
                         Text(pop.title).font(.largeTitle.bold())
                         if let meta = pop.meta { Text(meta).font(.subheadline).foregroundStyle(.secondary).padding(.top, -6) }
                         if !pop.stats.isEmpty { stats.padding(.top, 2) }
+                        if pop.kind == .morning { MorningCards(plan: { go(.cheat) }, review: { go(.checkIn) }) }
                         ForEach(pop.parts.indices, id: \.self) { i in part(pop.parts[i]) }
-                        if planning {
+                        if planning && !cheatMorning {
                             Eyebrow(text: pop.meal, color: Theme.heroLabel).padding(.top, 4)
                             intro
                         }

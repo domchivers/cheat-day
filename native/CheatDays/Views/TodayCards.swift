@@ -4,6 +4,8 @@ import SwiftUI
 /// and how much more that is than a normal day, saved meals that fit it, and a button to plan it; once planned, the
 /// plan. ✕ hides it for the day.
 struct CheatDayCard: View {
+    /// False inside the morning pop-up, which has its own Close.
+    var closable = true
     var open: () -> Void
     var hide: () -> Void
     private var store: Store { Store.shared }
@@ -28,8 +30,10 @@ struct CheatDayCard: View {
                 Text("CHEAT DAY · \(DayKey.date(store.today).formatted(.dateTime.weekday(.wide)).uppercased())")
                     .font(.caption.weight(.heavy)).tracking(1).foregroundStyle(.white.opacity(0.8))
                 Spacer()
-                Button(action: hide) { Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(.white.opacity(0.75)) }
-                    .buttonStyle(.borderless).accessibilityLabel("Hide for today")
+                if closable {
+                    Button(action: hide) { Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(.white.opacity(0.75)) }
+                        .buttonStyle(.borderless).accessibilityLabel("Hide for today")
+                }
             }
             if plan == nil {
                 (Text(Fmt.int(left)).font(.system(size: 30, weight: .black, design: .rounded))
@@ -56,6 +60,11 @@ struct CheatDayCard: View {
                             }
                         }
                     }
+                    // (19 Dec) the ideas ran out in a straight cut short of the card's edge: they now slide to the card's
+                    // own edge and fade there, both sides (design/cheat-card-chips-mockup.html, A). 20 is the row's inset
+                    .contentMargins(.horizontal, 20, for: .scrollContent)
+                    .mask(Self.sideFade)
+                    .padding(.horizontal, -20)
                     .padding(.top, 10)
                 }
             } else {
@@ -74,6 +83,11 @@ struct CheatDayCard: View {
         .padding(.vertical, 6)
     }
 
+    /// Clear at the card's two edges, solid between: what the row of ideas fades through.
+    static let sideFade = LinearGradient(stops: [Gradient.Stop(color: .clear, location: 0), Gradient.Stop(color: .black, location: 0.05),
+                                                 Gradient.Stop(color: .black, location: 0.9), Gradient.Stop(color: .clear, location: 1)],
+                                         startPoint: .leading, endPoint: .trailing)
+
     /// The card's own colours, the app's cheat-day gradient deepened so white reads on it.
     static let background = LinearGradient(colors: [Color(red: 0.23, green: 0.18, blue: 0.56), Color(red: 0.42, green: 0.25, blue: 0.66),
                                                     Color(red: 0.66, green: 0.34, blue: 0.61)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -84,6 +98,7 @@ struct CheatDayCard: View {
 /// budget), body fat and lean mass when the scale sent them, and the way to the goal weight. Shown on the day of the
 /// weigh-in; ✕ hides it.
 struct WeighInCard: View {
+    var closable = true
     var hide: () -> Void
     /// The weekly check-in opened, to use its new budget now.
     var review: () -> Void = {}
@@ -112,8 +127,10 @@ struct WeighInCard: View {
                         .foregroundStyle(Theme.walk).padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Theme.walk.opacity(0.14), in: Capsule())
                 }
-                Button(action: hide) { Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(.secondary) }
-                    .buttonStyle(.borderless).accessibilityLabel("Hide for today")
+                if closable {
+                    Button(action: hide) { Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(.secondary) }
+                        .buttonStyle(.borderless).accessibilityLabel("Hide for today")
+                }
             }
             (Text(Fmt.kg(kg)).font(.system(size: 32, weight: .black, design: .rounded))
              + Text("  kg").font(.subheadline.weight(.bold)).foregroundColor(.secondary)).monospacedDigit()

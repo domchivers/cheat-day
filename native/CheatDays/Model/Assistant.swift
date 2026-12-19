@@ -500,7 +500,9 @@ enum Assistant {
         // order: the planner made combos, or nothing, and the answer guessed. That goes to the careful answer, which
         // searches the chain's own nutrition page for each dish (lookUp, below). The quick look at the photo says which
         // they're asking, however it's put: no list of words (the owner: "people ask them in all different ways")
-        if let s = seen, !s.listing.isEmpty || (s.menu && !s.shop.isEmpty && s.asking != "numbers"), let t = planned(await Takeaway.answer(turns, store: store, step: step, photo: s)) { return t }
+        // (19 Dec, 1.5.56) never when they are logging what they ate: "had half the French toast and two of the pork belly bao - check the
+        // menu for the ingredients" with the café menu beside the plates was planned as an order, the menu prices read as kJ
+        if let s = seen, s.asking != "log", !s.listing.isEmpty || (s.menu && !s.shop.isEmpty && s.asking != "numbers"), let t = planned(await Takeaway.answer(turns, store: store, step: step, photo: s)) { return t }
         // "No wings on DoorDash", with or without the page's kJ showing: the card planned again without them
         if !last.images.isEmpty, seen?.listing.isEmpty ?? true, Takeaway.correctedCard(turns) != nil {
             let page: Spotted = seen ?? Spotted(foods: [], shop: "")
@@ -945,13 +947,13 @@ enum Assistant {
 
     private static let spotSchema: JSON = ["type": "object", "required": ["foods", "shop", "listing", "plate", "menu", "asking", "lookup"], "properties": [
         "lookup": ["type": "boolean", "description": "true when their message wants something found, checked or confirmed from a real source (the maker's or restaurant's own numbers, a website, the web), however they put it; else false"] as JSON,
-        "asking": ["type": "string", "enum": ["numbers", "choose", "log", "other"], "description": "what their message wants, however they put it: numbers = what the food or dishes have in them (calories, protein, macros, of each or all); choose = help picking or planning what to have or order; log = putting what they had in the diary; other = anything else"] as JSON,
+        "asking": ["type": "string", "enum": ["numbers", "choose", "log", "other"], "description": "what their message wants, however they put it: numbers = what the food or dishes have in them (calories, protein, macros, of each or all); choose = help picking or planning what to have or order; log = putting what they had, ate or are eating in the diary, also when they ask you to read a menu for what was in it; other = anything else"] as JSON,
         "menu": ["type": "boolean", "description": "true when a photo is a menu, a menu board, or a page of a restaurant's or delivery app showing dishes to order, with or without energy shown"] as JSON,
         "plate": ["type": "boolean", "description": "true only when every photo shows ready-to-eat food served on a plate, in a bowl or on a table, whole and not eaten yet; false for a pack, label, bag, raw ingredients, a receipt, a menu or app page, a screenshot, or food that is part eaten or left over"] as JSON,
         "foods": ["type": "array", "items": ["type": "string"], "description": "each food or drink you can see, by its everyday name (\"croissant\", \"kabana\", \"cream cake\")"] as JSON,
         "shop": ["type": "string", "description": "the shop, café, bakery or chain if they said it, a logo or bag shows it, or the dishes' own names belong to one chain (Zinger, Big Mac, Whopper, Baconator); else empty"] as JSON,
         // tested on a DoorDash page in tools/ai-test/spot-check.js: Chicken Burger 2280, Gami Chips 3042, Cheese Snowy Chips 2550
-        "listing": ["type": "array", "description": "when a photo is a menu or a delivery-app page: each dish on it with the energy it shows, kJ as printed (kcal × 4.184 if it shows kcal); else empty",
+        "listing": ["type": "array", "description": "when a photo is a menu or a delivery-app page: each dish on it with the energy it shows, kJ as printed (kcal × 4.184 if it shows kcal); a price is not energy, so a menu that shows only prices lists nothing; else empty",
                     "items": ["type": "object", "required": ["name", "kj"], "properties": ["name": ["type": "string"] as JSON, "kj": ["type": "number"] as JSON] as JSON] as JSON] as JSON] as JSON]
 
     /// The quick model names what's in the photos (a second or two), before the careful one sizes it all.

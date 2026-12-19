@@ -42,8 +42,11 @@ extension Store {
 
     // MARK: the morning
 
+    /// (19 Dec, design/today-popups-all-mockup.html) It carries the day's cheat day card and weigh-in too, so it comes on
+    /// a cheat day (no breakfast to plan: the card plans the day) and whenever there's a weigh-in to show.
     func morningPop() -> MealPop? {
-        guard !isCheatDay(today) else { return nil }
+        let cheat = isCheatDay(today)
+        let weighed = weighInToConfirm != nil || bodyRows.contains { pos($0["weight"]) != nil && str($0["day"]) == today }
         let h = Calendar.current.component(.hour, from: Date())
         var p = MealPop(kind: .morning, meal: "Breakfast", title: h < 12 ? "Good morning" : "Good afternoon")
         let r = dailyReview
@@ -54,7 +57,8 @@ extension Store {
         if let f = r?.focus { lines.append(("🥗", "This week: \(f)")) }
         if !lines.isEmpty { p.parts.append(.init(title: "Yesterday", lines: lines)) }
         // breakfast already in: nothing to plan, so it's only worth coming up for yesterday
-        if todayItems.contains(where: { Meals.of($0) == "Breakfast" }) && lines.isEmpty { return nil }
+        if todayItems.contains(where: { Meals.of($0) == "Breakfast" }) && lines.isEmpty && !cheat && !weighed { return nil }
+        if cheat { return p }
         p.ideas = Array((r?.ideas ?? ideasForToday).filter { str($0["meal"]) == "Breakfast" }.prefix(1))
         return p
     }

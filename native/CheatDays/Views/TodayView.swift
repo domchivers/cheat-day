@@ -52,6 +52,8 @@ struct TodayView: View {
     @AppStorage("weighCard.hidden") private var weighCardHidden = ""   // the day the weigh-in card was closed   // the cheat day its card was closed on
     @AppStorage("dailyTips") private var dailyTipsOn = true
     @State private var pop: MealPop?
+    @State private var cardPop: TodayPop?
+    @AppStorage("weighConfirm.popped") private var confirmPopped = ""   // the day the was-it-the-usual-way question came up
     /// How long after the last food added to a meal before it's looked at: time to add the rest of it.
     static let mealSettles: Double = 15 * 60
     @Environment(\.scenePhase) private var phase
@@ -155,24 +157,16 @@ struct TodayView: View {
                         }
                     }
                 }
-                if offset == 0, !clean, cheatToday, cheatCardHidden != store.today {
-                    // (21 Nov, design/today-cards-mockup.html, 1: a card worth tapping, not a thin banner)
-                    Section { CheatDayCard(open: { showCheat = true }, hide: { withAnimation { cheatCardHidden = store.today } }) }
-                        .listRowBackground(CheatDayCard.background)
-                }
+                // (19 Dec) the cheat day and weigh-in cards come up as a pop-up now, once on their day (TodayPopSheet)
                 Section { hero }
                     .listRowBackground(Color.clear)   // the panel draws its own card, so the trim and badge can sit on its top edge
                     .listRowInsets(EdgeInsets())
-                if offset == 0, !clean, let w = store.weighInToConfirm { Section { WeighInConfirmCard(day: w.day, kg: w.kg, at: w.at) } }
-                // after a weigh-in: what it means (design/today-cards-mockup.html, 3); not while the scale's reading is being confirmed
-                else if offset == 0, !clean, weighCardHidden != store.today, WeighInCard.today != nil {
-                    Section { WeighInCard(hide: { withAnimation { weighCardHidden = store.today } }, review: { showCheckIn = true }) }
-                }
                 // the week card (2 Dec, design/week-card-mockup.png): with the check-in, or mid-week when a goal slips,
                 // in place of the review that showed every day and the separate check-in row
                 let week = offset == 0 && !clean ? store.weekCard : nil
                 if let w = week, reviewHidden != store.weekCardKey(w) { weekCard(w) }
-                if offset == 0, !clean, let n = store.nudge, nudgeHidden != store.today + "|" + n.meal { nudgeCard(n) }
+                // (19 Dec) with the daily pop-ups on, they bring the meal ideas: the card in the page was the same thing twice
+                if offset == 0, !clean, !dailyTipsOn, let n = store.nudge, nudgeHidden != store.today + "|" + n.meal { nudgeCard(n) }
                 if offset == 0 && !clean && store.checkInDue && week?.kind != .monday {
                     let c = store.checkIn
                     Section {
@@ -251,28 +245,36 @@ struct TodayView: View {
                         switch route {
                         case let .plan(meal, text, cooking): plannerMeal = meal; plannerAsk = (text, cooking); showPlanner = true
                         case let .ask(meal, text, camera): flow = WebFlow(view: "ask", opts: ["meal": meal, "q": text, "camera": camera ? "1" : ""], title: "Assistant")
+                        case .cheat: showCheat = true
+                        case .checkIn: showCheckIn = true
                         }
                     }
                 }
                 .presentationDragIndicator(.visible)
             }
-            .task(id: "\(store.todayItems.count)|\(addChoice == nil)|\(editing == nil)|\(flow == nil)|\(pop == nil)|\(openIdea == nil)|\(showPlanner)|\(phase == .active)|\(clock)|\(store.lastSynced != nil)|\(rankUp == nil && rankWaiting == nil)") {
+            .task(id: "\(store.todayItems.count)|\(addChoice == nil)|\(editing == nil)|\(flow == nil)|\(pop == nil && cardPop == nil)|\(openIdea == nil)|\(showPlanner)|\(phase == .active)|\(clock)|\(store.lastSynced != nil)|\(rankUp == nil && rankWaiting == nil)") {
                 // the meal pop-ups, once every other sheet's closed: the morning one, before lunch and dinner, after them
                 // (and after a new rank's celebration: lunch came up over it, and closing lunch brought it back to fall away)
-                guard dailyTipsOn, phase == .active, offset == 0, addChoice == nil, editing == nil, flow == nil, pop == nil, openIdea == nil,
+                guard phase == .active, offset == 0, addChoice == nil, editing == nil, flow == nil, pop == nil, cardPop == nil, openIdea == nil,
                       rankUp == nil, rankWaiting == nil, momentAsk == nil, savingMeal == nil,
                       !showPlanner, !showCheat, !showCheckIn, store.lastSynced != nil, !store.needsOnboarding, !store.needsHabits,
                       !Tour.shared.pending, !Tour.shared.active else { return }
                 try? await Task.sleep(for: .seconds(1))
+                if Tour.shared.active { return }
+                // the day's own cards first, each once (with the daily tips off too: they aren't tips)
+                // (in the morning they ride at the top of the morning pop-up: one pop-up, not three in a row)
+                if !morningCarries, let c = dueCard() { cardPop = c; return }
+                guard dailyTipsOn else { return }
                 while !Task.isCancelled {
                     if Tour.shared.active { return }   // it can start during the wait, and the pop-up would cover it
                     let due = duePop()
-                    if let p = due.pop { markSeen(p.key); pop = p; return }
+                    if let p = due.pop { markSeen(p.key); if p.kind == .morning { carried() }; pop = p; return }
                     guard let w = due.wait else { return }
                     try? await Task.sleep(for: .seconds(w + 1))   // anything added meanwhile starts this over
                 }
             }
             .sheet(isPresented: $showCheat) { CheatDayView().presentationDragIndicator(.visible) }
+            .sheet(item: $cardPop) { c in todayPop(c) }
             .sheet(isPresented: $showPlanner, onDismiss: { plannerMeal = nil; plannerAsk = nil }) {
                 MealPlannerView(meal: plannerMeal, ask: plannerAsk?.text, cooking: plannerAsk?.cooking).presentationDragIndicator(.visible)
             }
@@ -388,6 +390,32 @@ struct TodayView: View {
             }
             Spacer(minLength: 0)
             if let meal { hideButton(meal) }
+        }
+    }
+
+    /// The cheat day card, a scale reading to confirm, then the weigh-in card (not while the scale's reading is being confirmed): whichever hasn't
+    /// come up today, marked as shown as it's handed over.
+    private func dueCard() -> TodayPop? {
+        guard !clean else { return nil }
+        if cheatToday, cheatCardHidden != store.today { cheatCardHidden = store.today; return .cheat }
+        if store.weighInToConfirm != nil, confirmPopped != store.today { confirmPopped = store.today; return .confirm }
+        if store.weighInToConfirm == nil, weighCardHidden != store.today, WeighInCard.today != nil { weighCardHidden = store.today; return .weigh }
+        return nil
+    }
+
+    /// The morning pop-up is due, and brings the day's cards with it.
+    private var morningCarries: Bool { dailyTipsOn && duePop().pop?.kind == .morning }
+    /// The cards the morning pop-up showed don't come up again on their own.
+    private func carried() {
+        if cheatToday { cheatCardHidden = store.today }
+        if store.weighInToConfirm != nil { confirmPopped = store.today }
+        if WeighInCard.today != nil { weighCardHidden = store.today }
+    }
+
+    private func todayPop(_ c: TodayPop) -> TodayPopSheet {
+        TodayPopSheet(pop: c) {
+            cardPop = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if c == .cheat { showCheat = true } else if c == .weigh { showCheckIn = true } }
         }
     }
 
@@ -713,7 +741,7 @@ struct TodayView: View {
     /// Nothing open on Today, so a new rank's celebration can have the screen to itself.
     private var screenClear: Bool {
         addChoice == nil && editing == nil && flow == nil && pop == nil && openIdea == nil && !showPlanner && !showCheat
-            && !showCheckIn && momentAsk == nil && savingMeal == nil && sendingItem == nil
+            && !showCheckIn && cardPop == nil && momentAsk == nil && savingMeal == nil && sendingItem == nil
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
