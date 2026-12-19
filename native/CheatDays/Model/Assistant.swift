@@ -1567,7 +1567,7 @@ enum Assistant {
     static let judgeVerdict = "what differs between the food and the entry, a few words (none when nothing does), then a semicolon and one word: same or other"
     private static let judgeSchema: JSON = ["type": "object", "required": ["verdicts"], "properties": [
         "verdicts": ["type": "array", "items": ["type": "object", "required": ["n", "verdict"], "properties": [
-            "n": ["type": "integer", "description": "the line's number"] as JSON, "verdict": ["type": "string", "description": judgeVerdict] as JSON] as JSON] as JSON] as JSON]
+            "n": ["type": "integer", "description": "the line's number"] as JSON, "verdict": ["type": "string", "description": judgeVerdict] as JSON] as JSON] as JSON] as JSON]]
     /// The numbers of the lines whose entry is another food (never from a unit test); nil when there's no answer.
     @MainActor static var judge: ([String]) async -> [Int]? = { lines in
         guard NSClassFromString("XCTestCase") == nil else { return nil }
