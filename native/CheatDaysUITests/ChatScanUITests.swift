@@ -12,7 +12,14 @@ final class ChatScanUITests: XCTestCase {
         app.launchArguments = ["-uitest-assistant", "-uitest-chatscan"]
         app.launch()
         let open = app.buttons["openAssistant"]
-        XCTAssertTrue(open.waitForExistence(timeout: 8)); open.tap()
+        // The first launch after the test app is put on, now and then, comes up on sign-in, as if without its
+        // arguments (as FeedScrollUITests; here 4 runs in 6 since 1.5.56). Once, then: launched again, and said in the log.
+        if !open.waitForExistence(timeout: 10), app.buttons["Sign in"].exists {
+            print("ChatScanUITests: came up on sign-in without -uitest-assistant; launching again")
+            app.terminate()
+            app.launch()
+        }
+        XCTAssertTrue(open.waitForExistence(timeout: 15)); open.tap()
         let box = app.descendants(matching: .any).matching(identifier: "chatBox").firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 5))
 
