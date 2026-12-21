@@ -1,5 +1,10 @@
 import UIKit
 
+/// Their daily calories as they are and as a chat's change would make them, Sunday first, and the new everyday number.
+struct CaloriesChange: Equatable {
+    let was: [Int], now: [Int], base: Int
+}
+
 /// The assistant's brain: what it knows about the day, the answer shapes it can give, and turning answers into changes.
 /// Same jobs as the website's assistant: log a plate, plan the rest of the day, fix today's list, a recipe, a lighter version, or just answer.
 /// The conversation on screen, kept outside the view: leave the assistant (or the app) while it's thinking and the
@@ -263,6 +268,7 @@ enum Assistant {
         c += store.habitsContext
         c += training(store)
         c += bodyHistory(store)
+        c += intakeWeeks(store)
         c += trainingWeeks(store)
         if let next = store.nextCheat { c += "Their next cheat day is \(next.date == store.today ? "today" : next.date), with \(Int(next.kcal)) kcal.\n" }
         return c
@@ -310,7 +316,7 @@ enum Assistant {
     - A size they give in cm (a slice "10 × 5 × 8 cm"): work out the volume, decide whether it's a block or a wedge (a slice of a round cake is a wedge, about half the block), and how dense it is, and say both in the part's size and in reply in a few words ("taken as a block of light sponge, about 400 cm³ and 120 g: tell me if it was a wedge, or fudgy"), so they can put you right.
     - Drinks with alcohol (wine, champagne, prosecco, beer, cider, spirits, cocktails): their calories are mostly from the alcohol, which isn't protein, carbs or fat, so kcal is well above 4 × protein + 4 × carbs + 9 × fat; never raise the carbs to make it add up. A dry wine or a brut champagne or prosecco has about 1 to 2 g of carbs a glass; beer about 3 g per 100 ml; only sweet ones (dessert wine, demi-sec, a cocktail with juice or syrup) have more. Say the glass size you took (a flute about 150 ml).
     - Takeaway or restaurant food (a pizzeria slice, a pub burger) is named as takeaway, not frozen or packaged ("Pizza, margherita, takeaway"), so it's matched to the right entry.
-    - When you can search the web (when they ask you to find or check something, or send a menu or app page with no numbers on it): search before answering, the brand's or chain's own nutrition page first, and never send them to look it up themselves, and say in reply where each number came from. Call a number official only if it came from them; anything else (a calorie site, a database) say which, and that it may not match the current recipe.
+    - When you can search the web (when they ask you to find or check something, ask what something from a named cinema, restaurant, chain or brand has in it, or send a menu or app page with no numbers on it): search before answering, never from memory or typical figures while a search is still unused, for the item as that place sells it ("popcorn salt at Hoyts" is their salted popcorn, each size), the brand's or chain's own nutrition page first, and never send them to look it up themselves, and say in reply where each number came from. Call a number official only if it came from them; anything else (a calorie site, a database) say which, and that it may not match the current recipe.
     - Food in pieces (a box of bites, dumplings, nuggets, sushi, cookies): count the pieces in the photo, take how many they had (half the box of 20 is 10), size one piece, and give grams as the count times one piece, written in size as "10 × ~7.5 g". When they correct the count or a piece's size, change only that.
     - A size in a unit that can't be right for food ("pieces about 1.5 m"): work from the likely one (1.5 cm) and ask in reply "Did you mean 1.5 cm?", never take it silently.
     - For a recipe, never put calories or macros in reply (per portion, for the batch, or what a change adds or takes off): the card adds up the checked ingredients and shows them (a reply said "roughly 453 kcal" a portion over a card showing 551). Say what changed in words. A change to a recipe you just gave (take out, swap, add, less of something, the salad on its own) is kind=recipe again with every ingredient, never only a list in reply. Asked to take out or swap something by a name your recipe doesn't use (peanut oil when it has vegetable oil, spring onion when it has shallot), change the nearest match and say which you took it for; never stop to ask.
@@ -331,6 +337,7 @@ enum Assistant {
     - If you can't tell what something is, say so and ask rather than guessing.
     - Logging food or a change: keep reply short, friendly and never preachy. It's a cheat-day app: treats are part of the plan.
     - A question or advice about food, training, recovery, sleep, weight or how to use the app: answer like a knowledgeable coach who knows them. Be specific to them, using their training, food, weight, goals and recent days above: if their own numbers point at a cause (a big jump in weight on that exercise, more sessions than usual, little sleep, a low-protein week), say so with their numbers. Never make numbers up. Give the likely causes and what to do now, as concrete steps with numbers (how much lighter, which swaps, how many days, what to try instead). Use short paragraphs or a few bullet points ("- "), with **bold** for the key points, up to about 200 words. Don't hedge everything; say what you'd do. Asked what's in a food or drink, how many calories it has, or which of two is lighter: lead with the numbers for a usual serve where they live (a range when it varies; per piece for food eaten by the piece, like sushi, dumplings or biscuits; protein too when it's about protein), then what changes it most, and never answer with a question back or "tell me what you're having" instead. A pick (what to order, what to grab) names two or three dishes, each with its calories and protein. Use their country's measures (in Australia a pint is 570 ml and a schooner 425 ml; a UK pint 568 ml; a US pint 473 ml).
+    - Their daily calories. Asked whether to eat more or less, why the scale isn't moving, or how they've been tracking: answer from How they've tracked and their weight lines, with their numbers: what they averaged on the days they logged, how far that sat from the budget, what the weight did over the same weeks and what that points to (a kilo of body weight is roughly 7,700 kcal, a rough rule that reads high over months). Weeks with fewer than 5 days logged say little: say so, and that logging the missing days comes before changing the number. When their numbers do point at a change, say the new number and ask if they'd like it set; a change you suggest is at most 150 kcal either way, then two weeks to see it, and never below 1,500 kcal for a man or 1,200 for a woman. Asked to change it ("set my calories to 2,200", "drop it by 100", or yes to the number you offered): kind edit with one action, update, target exactly "Daily calories", name "Daily calories", kcal the new everyday number (the first one on Their daily calories), grams and the macros 0; the app moves every other day by the same amount from its own number and leaves the treat day, the highest, as it is. One day alone ("put Sundays up to 2,800"): target that day and the word calories ("Sunday calories"), kcal that day's new number. In reply say from what to what for the number you set, in a sentence or two, and that the button below makes it (it says Change my calories); leave what happens to the other days to the card, which shows each day's new number, and never say a day stays as it is unless it is the treat day or they changed one day alone; a number they pick is theirs to set, with one line of warning when it is under that floor.
     - In a conversation, read their latest message against what came before: a correction ("those exercises are my rehab") changes your advice, so take it on board and answer the point they made rather than repeating yourself. Put each bullet point on its own line.
     - Pain or injury: practical first steps and safer swaps for their own exercises, then the signs that mean seeing a physio or GP (sharp pain, swelling, locking or giving way, numbness, no better in a week or two). Never diagnose.
     """
@@ -417,6 +424,98 @@ enum Assistant {
             let e = weeks[k]!; return "week of \(k): \(e.n) workout\(e.n == 1 ? "" : "s"), \(e.min) min (\(e.kinds.filter { !$0.isEmpty }.sorted().prefix(4).joined(separator: ", ")))"
         }
         return "How often they've trained, the last 8 weeks, newest first:\n\(lines.joined(separator: "\n"))\n"
+    }
+
+    /// How they've tracked, the last 8 weeks, a line a week (the days logged, what they averaged on those days against
+    /// the budget, and protein), then how their calories are set and each time they changed. With the weight lines, the
+    /// assistant can say what their own numbers show and change the budget when asked (21 Dec, today-chat-check.js).
+    @MainActor
+    static func intakeWeeks(_ store: Store) -> String {
+        let since = DayKey.shift(store.today, days: -56)
+        var weeks: [String: (n: Int, kcal: Double, budget: Double, p: Double)] = [:]
+        for h in CheatDays.list(store.doc["history"]) where str(h["date"]) >= since && str(h["date"]) < store.today {
+            let items = CheatDays.list(h["items"]), date = str(h["date"])
+            guard !items.isEmpty else { continue }
+            let k = Store.weekOf(date)
+            var e = weeks[k] ?? (0, 0, 0, 0)
+            e.n += 1; e.kcal += num(h["kcal"]) ?? 0; e.budget += num(h["budget"]) ?? store.baseBudget(date); e.p += store.macros(items).p
+            weeks[k] = e
+        }
+        var s = ""
+        if !weeks.isEmpty {
+            let lines = weeks.keys.sorted(by: >).map { k -> String in
+                let e = weeks[k]!, n = Double(e.n)
+                return "week of \(k): \(e.n) day\(e.n == 1 ? "" : "s") logged, \(Int((e.kcal / n).rounded())) kcal a day against \(Int((e.budget / n).rounded())), protein \(Int((e.p / n).rounded())) g"
+            }
+            s += "How they've tracked, the last 8 weeks, newest first (averages over the days they logged):\n\(lines.joined(separator: "\n"))\n"
+        }
+        let names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+        let base = Int(pos(store.doc["budget"]) ?? 1600)
+        let own = dict(store.doc["dayBudgets"]).compactMap { pair -> String? in
+            guard let d = Int(pair.key), names.indices.contains(d), let v = pos(pair.value), Int(v) != base else { return nil }
+            return "\(names[d]) \(Int(v))"
+        }.sorted()
+        s += "Their daily calories: \(base) kcal\(own.isEmpty ? "" : " (but \(own.joined(separator: ", ")))")"
+        let sex: String = str(dict(store.doc["profile"])["sex"])
+        if !sex.isEmpty { s += sex == "m" ? ", a man" : ", a woman" }
+        if let goal = pos(store.doc["goalWeight"]) { s += ", goal weight \(Fmt.one(goal)) kg" }
+        if let pace = store.paceWant { s += ", aiming for \(pace >= 0 ? "+" : "")\(Fmt.one(pace)) kg a week" }
+        if let burn = pos(dict(store.doc["plan"])["learnedBurn"]) { s += ". The app's estimate of what they burn, from their logging and weight: \(Int(burn)) kcal a day" }
+        s += ".\n"
+        let who: [String: String] = ["checkIn": "the weekly check-in", "helper": "their helper"]
+        let log: [String] = CheatDays.list(store.doc["budgetLog"]).suffix(5).map { (e: JSON) -> String in
+            let from: Int = Int(num(e["from"]) ?? 0), to: Int = Int(num(e["to"]) ?? 0)
+            return "\(str(e["day"])) \(from) to \(to) (\(who[str(e["by"])] ?? "them"))"
+        }
+        if !log.isEmpty { s += "Changes to their calories (the week's daily average): \(log.joined(separator: "; ")).\n" }
+        return s
+    }
+
+    private static let dayNames: [String] = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+
+    /// Which day an edit's update is a calorie change for, from its target as the rules have it written: "Daily calories"
+    /// is the whole week (-1), "Sunday calories" that day (0, Sunday first); nil for a food.
+    static func caloriesDay(_ a: JSON) -> Int? {
+        guard str(a["action"]) == "update" else { return nil }
+        let t: String = str(a["target"]).lowercased().trimmingCharacters(in: .whitespaces)
+        guard t.hasSuffix(" calories") else { return nil }
+        let which: String = String(t.dropLast(" calories".count)).trimmingCharacters(in: .whitespaces)
+        if which == "daily" { return -1 }
+        return dayNames.firstIndex { $0 == which || $0 + "s" == which }
+    }
+
+    /// Whether an answer is a change to their daily calories.
+    static func setsCalories(_ answer: JSON) -> Bool {
+        str(answer["kind"]) == "edit" && CheatDays.list(dict(answer["edit"])["actions"]).contains { caloriesDay($0) != nil }
+    }
+
+    /// A change to their daily calories asked for in the chat (21 Dec, design/assistant-calories-mockup): the week as it
+    /// is and as it would be, Sunday first. The whole week moves by the step from the everyday number to the new one,
+    /// each day from its own number and the treat day left alone, as the weekly check-in does it; a named day is set to
+    /// its number alone. Nil when the edit isn't one, or changes nothing.
+    @MainActor
+    static func caloriesChange(_ edit: JSON, store: Store) -> CaloriesChange? {
+        let own: JSON = dict(store.doc["dayBudgets"])
+        var base: Int = Int(pos(store.doc["budget"]) ?? 1600)
+        let was: [Int] = (0...6).map { (d: Int) -> Int in Int(pos(own[String(d)]) ?? Double(base)) }
+        let treat: Int? = store.cheatWeekday
+        var now: [Int] = was
+        for a in CheatDays.list(edit["actions"]) {
+            guard let day = caloriesDay(a), let k = pos(a["kcal"]), k >= 800, k <= 8000 else { continue }
+            if day >= 0 { now[day] = Int(k.rounded()); continue }
+            let step: Int = Int(k.rounded()) - base
+            for d in 0...6 where d != treat { now[d] += step }
+            base += step
+        }
+        return now == was ? nil : CaloriesChange(was: was, now: now, base: base)
+    }
+
+    /// Makes it: the everyday number, and each day that differs from it.
+    @MainActor
+    static func applyCalories(_ c: CaloriesChange, store: Store) {
+        var days = JSON()
+        for d in 0...6 where c.now[d] != c.base { days[String(d)] = c.now[d] }
+        store.perform(["type": "budget", "budget": c.base, "dayBudgets": days, "eatBack": store.doc["eatBack"] as? Bool ?? false], syncAfter: 2)
     }
 
     /// "In the photo", "the pics I sent".
@@ -662,6 +761,8 @@ enum Assistant {
             answer["recipe"] = rc
         }
         if groundNow, let target = calorieTarget(last.text) { answer = fitToCalories(answer, target: target) }
+        // a change to their daily calories is no food: nothing to look up, and no macros to check its number against
+        if setsCalories(answer) { return answer }
         return saneEdit(await groundEdit(answer))
     }
 

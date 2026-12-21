@@ -44,6 +44,7 @@ struct AssistantView: View {
     @State private var openMethod: Set<UUID> = []   // the dish cards whose method is showing
     @State private var cardEdits: [String: CardEdit] = [:]   // what's been changed on each takeaway combo ("turn-combo")
     @FocusState private var typing: Bool
+    @State private var caloriesSet: [UUID: CaloriesChange] = [:]   // calorie changes made from a chat card, by turn
     @AppStorage("share.chats") private var shareChats = false   // ChatShare.onKey
     struct Reporting: Identifiable { let id: UUID }
     @State private var reporting: Reporting?   // the card a "Looks wrong?" is about
@@ -792,8 +793,13 @@ struct AssistantView: View {
 
     @ViewBuilder private func editCard(_ edit: JSON, turn: UUID, meal: String) -> some View {
         let acts = list(edit["actions"])
+        // (21 Dec) a change to the daily calories: the week as it would be. Once made (or already so) it's the week as it is
+        if let c = caloriesSet[turn] ?? Assistant.caloriesChange(edit, store: store) { caloriesCard(c, turn: turn) }
+        else if acts.contains(where: { Assistant.caloriesDay($0) != nil }) {
+            panel { Label("Your calories are already set to this.", systemImage: "checkmark.circle").font(.subheadline).foregroundStyle(.secondary) }
+        }
         // only foods to add, two or more (a dinner's ingredients): each can go on by itself, or the lot as one meal
-        if acts.count >= 2, acts.allSatisfy({ str($0["action"]) == "add" }) { mealCard(acts, flags: edit["flags"] as? [String] ?? [], turn: turn, meal: meal) }
+        else if acts.count >= 2, acts.allSatisfy({ str($0["action"]) == "add" }) { mealCard(acts, flags: edit["flags"] as? [String] ?? [], turn: turn, meal: meal) }
         else { changesCard(edit, acts: acts, turn: turn, meal: meal) }
     }
 
@@ -894,6 +900,53 @@ struct AssistantView: View {
             .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small).foregroundStyle(Theme.onAccent)
             .disabled(done[turn, default: ""].contains("\(turn)-\(key)"))
         }
+    }
+
+    /// A change to the daily calories (design/assistant-calories-mockup, 21 Dec): the week as it would be, Monday first,
+    /// the days that change in the accent with their old number struck through, the others grey; one tap makes it.
+    private func caloriesCard(_ c: CaloriesChange, turn: UUID) -> some View {
+        let order: [Int] = [1, 2, 3, 4, 5, 6, 0]
+        let top: Double = Double(max(c.now.max() ?? 1, 1))
+        let avg: Double = (Double(c.now.reduce(0, +)) / 7).rounded()
+        let made: Bool = done[turn, default: ""].contains("\(turn)-calories")
+        return panel {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Your daily calories").font(.subheadline.weight(.semibold))
+                Spacer(minLength: 6)
+                Text("\(Fmt.int(avg)) a day avg").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
+            HStack(alignment: .bottom, spacing: 5) {
+                ForEach(order, id: \.self) { (d: Int) in caloriesBar(was: c.was[d], now: c.now[d], day: d, top: top) }
+            }
+            Button {
+                Assistant.applyCalories(c, store: store)
+                caloriesSet[turn] = c
+                withAnimation { done[turn, default: ""] += "|\(turn)-calories|" }
+            } label: {
+                Label(made ? "Changed" : "Change my calories", systemImage: made ? "checkmark" : "checkmark.circle.fill").font(.subheadline.weight(.bold))
+            }
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small).foregroundStyle(Theme.onAccent)
+            .disabled(made)
+        }
+    }
+
+    private func caloriesBar(was: Int, now: Int, day: Int, top: Double) -> some View {
+        let changed: Bool = was != now
+        let letter: String = ["S", "M", "T", "W", "T", "F", "S"][day]
+        let name: String = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][day]
+        let height: CGFloat = max(10, 70 * CGFloat(now) / CGFloat(top))
+        return VStack(spacing: 3) {
+            Text(changed ? Fmt.int(Double(was)) : " ").font(.system(size: 9.5)).monospacedDigit().strikethrough(changed).foregroundStyle(.tertiary)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Text(Fmt.int(Double(now))).font(.system(size: 11, weight: changed ? .bold : .semibold)).monospacedDigit()
+                .foregroundStyle(changed ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary)).lineLimit(1).minimumScaleFactor(0.7)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(changed ? Theme.accentFill : AnyShapeStyle(Color(.tertiarySystemFill))).frame(height: height)
+            Text(letter).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(changed ? "\(name): \(now) calories, was \(was)" : "\(name): \(now) calories")
     }
 
     /// What the checks found: numbers fixed from the macros, or values that look wrong for that kind of food.
