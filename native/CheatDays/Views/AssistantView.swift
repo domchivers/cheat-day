@@ -1359,6 +1359,12 @@ struct AssistantView: View {
     /// scrolling inside), and a row of buttons along the bottom: ＋ for a photo, the microphone, send.
     private var composer: some View {
         let empty = text.trimmingCharacters(in: .whitespaces).isEmpty && pending.isEmpty && packs.isEmpty
+        // a short screen (Display Zoom's larger view, an SE): with a photo, the scale row and five lines of words the
+        // box was taller than the room over the keyboard, and its foot, send with it, sat under the keys (21 Dec, the
+        // owner: "can't send messages"). There, while the words are being typed, the scale row steps aside (it's back
+        // when the keyboard goes) and the words grow to three lines
+        let short: Bool = UIScreen.main.bounds.height < 740
+        let tight: Bool = short && typing
         return VStack(alignment: .leading, spacing: 10) {
             if !packs.isEmpty { packsWaiting }
             if !pending.isEmpty {
@@ -1382,6 +1388,7 @@ struct AssistantView: View {
                 .frame(height: 70)   // a set height: a sideways scroller takes whatever height it's offered
                 // what their kitchen scale said, if they weighed it: the AI shares out a real total instead of guessing
                 // every part. Optional; empty changes nothing
+                if !tight {
                 HStack(spacing: 10) {
                     Image(systemName: "scalemass.fill").foregroundStyle(Theme.accent)
                     VStack(alignment: .leading, spacing: 1) {
@@ -1398,9 +1405,10 @@ struct AssistantView: View {
                     .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 }
                 .padding(.horizontal, 8)
+                }
             }
             // return is a new line, shown as the plain return key: it said "send" but only went down a line
-            TextField(boxHint, text: $text, axis: .vertical).lineLimit(1...5).focused($typing)
+            TextField(boxHint, text: $text, axis: .vertical).lineLimit(1...(short ? 3 : 5)).focused($typing)
                 .accessibilityIdentifier("chatBox")
                 .padding(.horizontal, 8).padding(.top, 4)
             HStack(spacing: 8) {

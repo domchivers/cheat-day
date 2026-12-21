@@ -394,7 +394,7 @@ enum Takeaway {
         When the conversation so far was choosing from a restaurant, a reply changing that choice ("no milk left, I want the wings", "the lamb one instead") is choose, with that restaurant; so is asking for other or more options there, or saying a dish suggested isn't on their app or menu, or asking you to look at its menu again ("any other things?", "don't see the boneless option", "check on DoorDash"), with each dish they said they can't see in avoid; a question about the order already suggested is other: which sides, sauces, dips, sizes or extras to pick with it, what you'd recommend among its options, or anything about pictures they sent ("which sides should I get?", "what would you recommend on the picks", "from the pictures I sent"). When you suggested places, picking one ("the poke one", "the second") is choose, with that place's name and area. Naming another place there, however short or with a question mark ("White Tomato?", "try The Galbi BBQ", "what about Chingu instead", "no, the place White Tomato on DoorDash"), is choose with that new restaurant, not a dish at the old one: a name that isn't a food is a place; dishes alone ("Bossam, jokbal?") stay with the restaurant they were choosing from. Then, and when they go ahead or say it again ("yea let's do that", "still want the cold noodles"), want keeps the dish they've been asking for in this conversation unless they name another.\(photo.isEmpty ? "" : " With a photo of a menu or delivery-app page, naming a dish on it for a meal (\"this burger for dinner\") is choose, unless they say they had or ate it.")
         \(earlier.isEmpty ? "" : "The conversation so far:\n\(earlier)\n")Their message: "\(message)"
         restaurant: its name as they wrote it, else empty. area: a suburb, street or city if they said one, else empty. want: menu items they say they want, in their words, or for find the kind of food they're after ("Thai", "high protein"). avoid: foods they don't want or don't have in ("milk"), in their words. seen: dishes they quote from a menu or delivery app with their energy ("Chicken Burger (2280 kJ)"), each with its kJ (kcal × 4.184 if they gave kcal), else empty. kcal and protein: numbers they gave for what they have left or for this meal ("854 left" is kcal 854), else 0.
-        lookup: true when they want something found, checked or confirmed from a real source, a brand's or restaurant's own numbers, a website or the web, however they put it ("can you check KFC's site?", "is that legit?", "where'd you get that from", "what does Maccas say it is?"); else false. back: true when they mean food from another day or another chat, or one they've had or made before ("same as Tuesday", "that pasta again", "the curry I batch cooked", "my usual"); else false. meal: the meal they want this put in, however they say it ("add to lunch", "for brekkie", "as an arvo snack", "had it this morning", "tonight's dinner"): Breakfast, Lunch, Dinner or Snacks; "" when they don't say, when a meal is only mentioned in passing ("the chicken I had for lunch yesterday", "the mayo I use every lunch"), or when they name different meals for different foods.
+        lookup: true when they want something found, checked or confirmed from a real source, a brand's or restaurant's own numbers, a website or the web, however they put it ("can you check KFC's site?", "is that legit?", "where'd you get that from", "what does Maccas say it is?"), or ask what one item from a named place or brand has in it, its calories, kJ, protein or other numbers ("what's the cals on Hoyts popcorn?", "how many calories in a Big Mac", "how much is a large chips at KFC cal wise"); else false. back: true when they mean food from another day or another chat, or one they've had or made before ("same as Tuesday", "that pasta again", "the curry I batch cooked", "my usual"); else false. meal: the meal they want this put in, however they say it ("add to lunch", "for brekkie", "as an arvo snack", "had it this morning", "tonight's dinner"): Breakfast, Lunch, Dinner or Snacks; "" when they don't say, when a meal is only mentioned in passing ("the chicken I had for lunch yesterday", "the mayo I use every lunch"), or when they name different meals for different foods.
         """
     }
     static func menuAsk(_ restaurant: String, area: String, want: [String], seen: [String] = []) -> String {
@@ -750,10 +750,14 @@ enum Takeaway {
         if let p = photo, corrected == nil, !(p.asking.isEmpty ? choosing(last.text) : ["choose", "numbers"].contains(p.asking)) { return nil }
         let routed: JSON? = await Gemini.askClaude("quick", schema: routeSchema, parts: [["text": routeAsk(last.text, earlier: earlier, photo: page)]])
         read?.set(routed)
+        // (21 Dec) "What's the cals on hoyts popcorn?" was planned as a meal from Hoyts ("Hawaiian Pizza fits in 1,643
+        // kcal"), and "Calories for popcorn salt at Hoyt's cinema??" was asked for a screenshot of its menu: a question
+        // that wants a place's own numbers is the assistant's, which looks them up (route-ask-check.js)
+        let asksNumbers: Bool = photo == nil && str(routed?["intent"]) == "other" && routed?["lookup"] as? Bool == true
         guard let route = routed,
               // choose; or a restaurant named in a question or a wish, nothing they had, in case it's called something
               // else (6 Dec: "nothing they had" is the router's log, not a list of words)
-              photo != nil || ["choose", "find"].contains(str(route["intent"])) || (!str(route["restaurant"]).isEmpty && str(route["intent"]) != "log" && !(planned && str(route["intent"]) == "other")) else { return nil }
+              photo != nil || ["choose", "find"].contains(str(route["intent"])) || (!str(route["restaurant"]).isEmpty && str(route["intent"]) != "log" && !(planned && str(route["intent"]) == "other") && !asksNumbers) else { return nil }
         if photo == nil && aboutPhotos(turns, intent: str(route["intent"]), restaurant: str(route["restaurant"])) { return nil }
         // "any good lunch spots in South Yarra?": places found on the web, each with the dish that suits them. A delivery
         // app named is where they'd order, not a restaurant: "Some high protein meals on door dash?" looked for DoorDash's
@@ -1046,6 +1050,17 @@ enum Takeaway {
         let homeToo = asksForHome(talk)
         // "What if I did a wrap?" at a place with no wraps: said, not the same card again as if it had been heard
         let asked = onMenu(want, menuItems), missing = asked.missing
+        // (20 Dec) the one thing they asked about isn't on the menu found ("the doom meal from KFC, what's the calories
+        // and macros?"): said, and a screenshot asked for. It came back with a card of other dishes filled up to what
+        // they had left ("Zinger Fillet Piece + ⅓ Delivery Feast"), none of them the meal they asked about. The
+        // screenshot then goes to the careful answer (menuMissing, as when no menu is found).
+        // (a named dish, not a kind of one: "a wrap" at a place with no wraps still gets its closest)
+        let namedDish: Bool = missing.allSatisfy { (m: String) -> Bool in words(core(m)).contains { (w: String) -> Bool in !generic.contains(w) } }
+        if !followUp, !keep, !missing.isEmpty, namedDish, asked.want.isEmpty, asked.plain.isEmpty, asked.ways.isEmpty {
+            let named: String = missing.joined(separator: " or ").lowercased()
+            let reply: String = "I couldn't see \(named) on \(whose(shown)) menu online. Send a screenshot of it and I'll work it out from that."
+            return ["kind": "answer", "menuMissing": true, "reply": reply]
+        }
         let lead = !missing.isEmpty ? "I couldn't see \(missing.joined(separator: " or ").lowercased()) on \(whose(shown)) menu online, so here's the closest. If it's there, send a screenshot. "
                  : !asked.ways.isEmpty ? "\(shown) doesn't give numbers for its \(asked.ways[0].lowercased()), so these are on its usual base. "
                  : asked.plain.first(where: { isWay($0.said) || core($0.said) != $0.said }).map { isWay($0.said) ? "On its \($0.said.lowercased()): " : "\(shown) doesn't list a \($0.said.lowercased()), so here's its \($0.dish.lowercased()). " } ?? ""
