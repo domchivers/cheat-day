@@ -134,6 +134,17 @@ private struct StartSheetHarness: View {
 /// For the keyboard UI test only: the assistant opened as a sheet the way Today opens it, with no sign-in needed.
 private struct AssistantHarness: View {
     @State private var open = false
+    init() {
+        // (22 Dec) -uitest-calories: the chat open on a change to the daily calories, as the answer brings it (1.5.59's
+        // card had never been seen drawn, and a chat came back with no card)
+        guard ProcessInfo.processInfo.arguments.contains("-uitest-calories") else { return }
+        let act: JSON = ["action": "update", "target": "Daily calories", "name": "Daily calories", "grams": 0, "kcal": 2000,
+                         "protein_g": 0, "carbs_g": 0, "fat_g": 0, "numbers_from": "estimate", "minutes": 0, "effort": "", "activity": ""]
+        let reply = "Your everyday calories go from 1,600 to 2,000. Tap Change my calories below to set it."
+        let result: JSON = ["kind": "edit", "reply": reply, "edit": ["actions": [act]] as JSON]
+        AssistantLive.shared.turns = [Assistant.Turn(me: true, text: "Set my calories to 2,000"), Assistant.Turn(me: false, text: reply, result: result)]
+        AssistantLive.shared.used = Date()
+    }
     var body: some View {
         Button("Open assistant") { open = true }.accessibilityIdentifier("openAssistant")
             .sheet(isPresented: $open) { AssistantView(meal: "Lunch", firstQuestion: "") }

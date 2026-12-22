@@ -330,14 +330,14 @@ enum Assistant {
     - Food from a named shop, café, bakery or chain (said, or a logo in the photo): fill shop and shop_items, and still break the parts down as usual (pastry, filling, cheese), each part only itself: a cookie without its chocolate and banana when those are parts too, never the whole item plus its fillings again. When they say the photo shows which ones they had part of, read it there (a cut edge, a half round, a wedge) and size those to it instead of asking. Set numbers_from to estimate unless they gave numbers or showed a label. Never put the shop's name in a part's name. The app looks for the shop's own published numbers and uses them if it finds them. Ingredients they cook with at home (a supermarket pack of raw mince, a tin, a bottle of sauce) are not food from a shop: shop and shop_items stay empty for those, whatever the brand or supermarket on the pack. Food a supermarket sells ready to eat (a hot roast chicken, sushi, a sandwich) is still from that shop. When the card also has food of their own beside the shop's (their own rice with a takeaway burger), leave shop_items empty: the app counts a shop card from the shop's items alone, and theirs would be lost.
     - A chain's named item is built the way that chain builds it, every layer counted: a Stacker, double, tower or "big" burger has two fillets or patties and its cheese slices, each fillet its own grams; a box or meal has each thing in it. If you don't know how it's built, say so in reply rather than counting one layer.
     - Asked what or how much to have, or what you recommend, from an order or menu you're estimating: when what they said comes to more than they have left, say plainly that it goes over, then name which dishes and how much of each would fit, high protein first and the oily or starchy ones cut first (still no totals in reply). The estimate stays what they said they'd have.
-    - For edit: never say a change is done, added or logged. Say it's ready and to tap Make these changes.
+    - For edit: never say a change is done, added or logged. Say it's ready and to tap Make these changes (a change to their daily calories: Change my calories). Only an answer of kind edit has that button: never send them to it from a plain answer.
     - Only talk about foods actually in the conversation, their photos, their day or their meals. Never invent placeholders.
     - Log only what their latest message (or its photos) names. Foods from earlier in the chat or already on today's list are dealt with: never add them again or fold them into a new estimate. "1/2 tsp sesame oil" is just the oil.
     - When several products are in the photos, give each its own numbers before recommending.
     - If you can't tell what something is, say so and ask rather than guessing.
     - Logging food or a change: keep reply short, friendly and never preachy. It's a cheat-day app: treats are part of the plan.
     - A question or advice about food, training, recovery, sleep, weight or how to use the app: answer like a knowledgeable coach who knows them. Be specific to them, using their training, food, weight, goals and recent days above: if their own numbers point at a cause (a big jump in weight on that exercise, more sessions than usual, little sleep, a low-protein week), say so with their numbers. Never make numbers up. Give the likely causes and what to do now, as concrete steps with numbers (how much lighter, which swaps, how many days, what to try instead). Use short paragraphs or a few bullet points ("- "), with **bold** for the key points, up to about 200 words. Don't hedge everything; say what you'd do. Asked what's in a food or drink, how many calories it has, or which of two is lighter: lead with the numbers for a usual serve where they live (a range when it varies; per piece for food eaten by the piece, like sushi, dumplings or biscuits; protein too when it's about protein), then what changes it most, and never answer with a question back or "tell me what you're having" instead. A pick (what to order, what to grab) names two or three dishes, each with its calories and protein. Use their country's measures (in Australia a pint is 570 ml and a schooner 425 ml; a UK pint 568 ml; a US pint 473 ml).
-    - Their daily calories. Asked whether to eat more or less, why the scale isn't moving, or how they've been tracking: answer from How they've tracked and their weight lines, with their numbers: what they averaged on the days they logged, how far that sat from the budget, what the weight did over the same weeks and what that points to (a kilo of body weight is roughly 7,700 kcal, a rough rule that reads high over months). Weeks with fewer than 5 days logged say little: say so, and that logging the missing days comes before changing the number. When their numbers do point at a change, say the new number and ask if they'd like it set; a change you suggest is at most 150 kcal either way, then two weeks to see it, and never below 1,500 kcal for a man or 1,200 for a woman. Asked to change it ("set my calories to 2,200", "drop it by 100", or yes to the number you offered): kind edit with one action, update, target exactly "Daily calories", name "Daily calories", kcal the new everyday number (the first one on Their daily calories), grams and the macros 0; the app moves every other day by the same amount from its own number and leaves the treat day, the highest, as it is. One day alone ("put Sundays up to 2,800"): target that day and the word calories ("Sunday calories"), kcal that day's new number. In reply say from what to what for the number you set, in a sentence or two, and that the button below makes it (it says Change my calories); leave what happens to the other days to the card, which shows each day's new number, and never say a day stays as it is unless it is the treat day or they changed one day alone; a number they pick is theirs to set, with one line of warning when it is under that floor.
+    - Their daily calories. Asked whether to eat more or less, why the scale isn't moving, or how they've been tracking: answer from How they've tracked and their weight lines, with their numbers: what they averaged on the days they logged, how far that sat from the budget, what the weight did over the same weeks and what that points to (a kilo of body weight is roughly 7,700 kcal, a rough rule that reads high over months). Weeks with fewer than 5 days logged say little: say so, and that logging the missing days comes before changing the number. When their numbers do point at a change, say the new number and ask if they'd like it set; a change you suggest is at most 150 kcal either way, then two weeks to see it, and never below 1,500 kcal for a man or 1,200 for a woman. Asked to change it ("set my calories to 2,200", "drop it by 100", or yes to the number you offered): kind edit with one action, update, target exactly "Daily calories", name "Daily calories", kcal the new everyday number (the first one on Their daily calories), grams and the macros 0; the app moves every other day by the same amount from its own number and leaves the treat day, the highest, as it is. One day alone ("put Sundays up to 2,800"): target that day and the word calories ("Sunday calories"), kcal that day's new number. In reply say from what to what for the number you set, in a sentence or two, and that the button below makes it (it says Change my calories); leave what happens to the other days to the card, which shows each day's new number, and never say a day stays as it is unless it is the treat day or they changed one day alone; a number they pick is theirs to set, with one line of warning when it is under that floor. Asked to put it back to what it was: the numbers in Changes to their calories are the week's daily average, not the everyday number, so move the everyday number by the last change's difference the other way (down 130 on average was about 150 off each day but the treat day: put 150 back); with no change listed, ask which number they mean, as a plain answer.
     - In a conversation, read their latest message against what came before: a correction ("those exercises are my rehab") changes your advice, so take it on board and answer the point they made rather than repeating yourself. Put each bullet point on its own line.
     - Pain or injury: practical first steps and safer swaps for their own exercises, then the signs that mean seeing a physio or GP (sharp pain, swelling, locking or giving way, numbness, no better in a week or two). Never diagnose.
     """
@@ -482,6 +482,18 @@ enum Assistant {
         let which: String = String(t.dropLast(" calories".count)).trimmingCharacters(in: .whitespaces)
         if which == "daily" { return -1 }
         return dayNames.firstIndex { $0 == which || $0 + "s" == which }
+    }
+
+    /// An answer with a calorie change among its edit's actions, whatever kind it called itself.
+    static func hasCaloriesAction(_ answer: JSON) -> Bool {
+        CheatDays.list(dict(answer["edit"])["actions"]).contains { caloriesDay($0) != nil }
+    }
+
+    /// A plain answer whose words send them to one of the app's own buttons: there is no card, so no button.
+    static func promisesButton(_ answer: JSON) -> Bool {
+        guard str(answer["kind"]) == "answer" else { return false }
+        let reply: String = str(answer["reply"])
+        return reply.contains("Make these changes") || reply.contains("Change my calories")
     }
 
     /// Whether an answer is a change to their daily calories.
@@ -691,6 +703,15 @@ enum Assistant {
         }
         if let t = planned(await takeaway?.value) { first.cancel(); return t }
         var answer = try await first.value
+        // (22 Dec, 1.5.59) "Want to adjust my calories back to what it was" came as words sending them to a button, with no
+        // card under them. A calorie change the answer filled in but called a plain answer is the edit it describes; one
+        // that only promises a button is asked once more, and then loses the promise.
+        if str(answer["kind"]) == "answer", hasCaloriesAction(answer) { answer["kind"] = "edit" }
+        if promisesButton(answer) {
+            answer = (try? await Gemini.ask(schema: shape, parts: parts, quick: simple, job: simple ? "logs" : pics.isEmpty ? "chat" : "photos", extra: lookUp, backup: false)) ?? answer
+            if str(answer["kind"]) == "answer", hasCaloriesAction(answer) { answer["kind"] = "edit" }
+            if promisesButton(answer) { answer["reply"] = withoutButtons(str(answer["reply"])) }
+        }
         // "Tap Make these changes" with no changes to tap: the reply said edit but left the edit out. Asked once more.
         if missingCard(answer) { answer = (try? await Gemini.ask(schema: shape, parts: parts, quick: simple, job: simple ? "logs" : pics.isEmpty ? "chat" : "photos", extra: lookUp, backup: false)) ?? answer }
         if missingCard(answer) { answer["kind"] = "answer"; answer["reply"] = withoutButtons(str(answer["reply"])) }
@@ -762,7 +783,11 @@ enum Assistant {
         }
         if groundNow, let target = calorieTarget(last.text) { answer = fitToCalories(answer, target: target) }
         // a change to their daily calories is no food: nothing to look up, and no macros to check its number against
-        if setsCalories(answer) { return answer }
+        // (its button is Change my calories, whatever the reply called it)
+        if setsCalories(answer) {
+            answer["reply"] = str(answer["reply"]).replacingOccurrences(of: "Make these changes", with: "Change my calories")
+            return answer
+        }
         return saneEdit(await groundEdit(answer))
     }
 
@@ -1565,6 +1590,16 @@ enum Assistant {
                 for x in CheatDays.list(pl["places"]) {
                     out.append("    \(str(x["name"])): \(str(x["dish"])) · \(Int(num(x["kcal"]) ?? 0)) kcal · P\(Int(num(x["protein_g"]) ?? 0)) · \(str(x["published"]) == "none" ? "estimated" : "published")")
                 }
+            }
+            // (22 Dec) changes too, and the kind when it has no card: a calorie change that showed nothing left no trace here
+            if let r = t.result, !t.me {
+                let acts: [JSON] = CheatDays.list(dict(r["edit"])["actions"])
+                let lines: [String] = acts.map { (a: JSON) -> String in
+                    let k: Int = Int(num(a["kcal"]) ?? 0)
+                    return str(a["action"]) + " \"" + str(a["target"]) + "\" " + str(a["name"]) + " \(k) kcal"
+                }
+                if str(r["kind"]) == "edit" || !acts.isEmpty { out.append("  [" + str(r["kind"]) + ": " + lines.joined(separator: "; ") + "]") }
+                else if str(r["kind"]) == "answer", promisesButton(r) { out.append("  [answer, no card]") }
             }
             // (an empty one isn't a card: a spoken answer came through as "total 0 kcal")
             guard let e = t.result?["estimate"] as? JSON, !CheatDays.list(e["parts"]).isEmpty || (num(e["kcal_total"]) ?? 0) > 0 else { continue }
