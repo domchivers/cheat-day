@@ -59,14 +59,27 @@ final class RecipeBook {
     /// shown under the recipe's name in the results.
     private(set) var foundBy: [Int: String] = [:]
 
+    @ObservationIgnored private var naming: Task<Void, Never>?
+
+    /// The names in every language made ready, once, off the main thread. It takes a second or so: started when the
+    /// search box is on screen, so the first search doesn't wait on a blank page (22 Dec).
+    func readNames() async {
+        guard ready, searchKeys.count != recipes.count else { return }
+        if naming == nil {
+            let plain: [(String, String)] = recipes.map { ($0.name, $0.local) }
+            naming = Task {
+                self.searchKeys = await Task.detached(priority: .userInitiated) { RecipeNames.keys(plain) }.value
+                self.naming = nil
+            }
+        }
+        await naming?.value
+    }
+
     /// The recipes whose names hold every word typed, looked for off the main thread. The search box filtered all
     /// five thousand on every letter, in the middle of drawing, and typing lagged (9 Dec). Every recipe is found by its
     /// name in thirteen other languages too (recipe-names.json, 22 Dec), and Chinese by either way of writing it.
     func search(_ query: String, limit: Int = 60) async -> [BookRecipe] {
-        if searchKeys.count != recipes.count {
-            let plain: [(String, String)] = recipes.map { ($0.name, $0.local) }
-            searchKeys = await Task.detached(priority: .userInitiated) { RecipeNames.keys(plain) }.value
-        }
+        await readNames()
         let keys = searchKeys
         let hits: [RecipeNames.Hit] = await Task.detached(priority: .userInitiated) { RecipeNames.find(query, in: keys, limit: limit) }.value
         guard !Task.isCancelled else { return [] }

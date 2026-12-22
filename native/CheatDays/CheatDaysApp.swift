@@ -51,6 +51,7 @@ struct RootView: View {
         else if ProcessInfo.processInfo.arguments.contains("-uitest-signin") { SignInView() }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-plan") { PlanHarness() }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-recipe") { RecipeHarness() }
+        else if ProcessInfo.processInfo.arguments.contains("-uitest-booksearch") { NavigationStack { RecipesView() } }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-scale") { ScaleSetupView {} }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-weigh") { WeighInSheet() }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-body") { BodyHarness() }

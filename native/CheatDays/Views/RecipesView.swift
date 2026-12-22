@@ -9,6 +9,9 @@ struct RecipesView: View {
     @State private var editing: JSON?
     @State private var asking = false
     @State private var flash: String?
+    /// Searching the book from All: what's above the box steps aside, so the box is at the top and the keyboard can't
+    /// cover it (22 Dec).
+    @State private var searching = false
     private var store: Store { Store.shared }
     private var book: RecipeBook { RecipeBook.shared }
 
@@ -40,9 +43,9 @@ struct RecipesView: View {
                         HStack(alignment: .top, spacing: 0) {
                             ForEach(Shelf.allCases, id: \.self) { s in
                                 VStack(alignment: .leading, spacing: 16) {
-                                    if s == .all { fitsCard }
-                                    if s != .book { yours(s) }
-                                    if s != .yours { BookBrowse(compact: s == .all) { go(.book) } }
+                                    if s == .all && !searching { fitsCard }
+                                    if s == .yours || (s == .all && !searching) { yours(s) }
+                                    if s != .yours { BookBrowse(compact: s == .all, searching: s == .all ? $searching : .constant(false)) { go(.book) } }
                                 }
                                 .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 28)
                                 // (4 Dec, the owner: "you can't scroll down here", the last cuisines cut off) each page at its
@@ -70,6 +73,7 @@ struct RecipesView: View {
             .onPreferenceChange(PageHeights.self) { heights = $0 }
             .onPreferenceChange(PagerTop.self) { pagerTop = $0 }
             .onChange(of: paged) { _, p in if let p, p != shelf { withAnimation(.snappy(duration: 0.2)) { shelf = p } } }
+            .onChange(of: searching) { _, on in if on && pagerTop < 0 { proxy.scrollTo("pages", anchor: .top) } }
             // a page swapped while far down the last one: the new page starts at its top (title stays small)
             .onChange(of: shelf) { _, _ in if pagerTop < 0 { withAnimation(.snappy(duration: 0.25)) { proxy.scrollTo("pages", anchor: .top) } } }
         }
@@ -318,7 +322,10 @@ enum BookStyle {
 /// six and a way to the rest.
 struct BookBrowse: View {
     var compact: Bool
+    /// The box has the keyboard, or something typed in it.
+    @Binding var searching: Bool
     var seeAll: () -> Void
+    @FocusState private var typing: Bool
     @State private var query = ""
     private var book: RecipeBook { RecipeBook.shared }
 
@@ -344,6 +351,7 @@ struct BookBrowse: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField(book.ready ? "Search \(Fmt.int(Double(book.recipes.count))) recipes" : "Search the recipe book", text: $query)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
+                    .focused($typing).accessibilityIdentifier(compact ? "recipeSearchAll" : "recipeSearchBook")
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
                         .buttonStyle(.plain).accessibilityLabel("Clear search")
@@ -382,6 +390,9 @@ struct BookBrowse: View {
             }
         }
         .task(id: query) { await look() }
+        .task(id: book.ready) { await book.readNames() }
+        .onChange(of: typing) { _, on in searching = on || !query.isEmpty }
+        .onChange(of: query) { _, q in searching = typing || !q.isEmpty }
     }
 
     private func tile(_ g: Int) -> some View {
@@ -419,7 +430,7 @@ struct BookRows: View {
     private func row(_ r: BookRecipe) -> some View {
         let book = RecipeBook.shared
         let also: String = foundBy[r.id] ?? r.local
-        let under = [also.isEmpty ? nil : also, showGroup ? book.title(r.group) : nil, "\(r.minutes) min"].compactMap { $0 }.joined(separator: " · ")
+        let under = [also.isEmpty ? nil : also, showGroup && foundBy[r.id] == nil ? book.title(r.group) : nil, "\(r.minutes) min"].compactMap { $0 }.joined(separator: " · ")
         return HStack(spacing: 12) {
             FoodDot(name: r.name, size: 36)
             VStack(alignment: .leading, spacing: 2) {
