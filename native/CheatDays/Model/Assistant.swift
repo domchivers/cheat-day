@@ -350,7 +350,7 @@ enum Assistant {
       estimate.notes is the price list for this meal, kept through the chat: every dish on the table as "dish: how many pieces, kcal and protein for ONE piece", separated by semicolons. Make it from the receipt and the food photos together: size the whole dish as sold first (price, count, what the photos show, oil and sauce in it), then divide by the pieces you can count (skewers, chunks off the bone, cubes, squares). One piece is never more than its share of the dish: a thin skewer of meat is about 15 to 25 g, a single thin tentacle 25 to 35 g. A receipt's unit often isn't the piece on the plate: when the first photos of the food itself arrive, make the whole list again in the pieces they can be eaten in and counted there, saying the unit (a chop cut up is several chunks, so count the chunks of both chops and price one chunk; a tofu skewer is several cubes, so price one cube; a chicken dish is priced by one chunk of meat off the bone, its potato and its noodles apart). After that, copy each price unchanged, and change it only when a new photo or their word shows the piece is a different size. A close-up looks bigger than it is and never raises a price by itself.
       estimate.parts is the running tally: only what they say they've eaten, from the whole chat. One part a food, named as they'd say it with how many ("Lamb skewers, 5", "Lamb chop, 3 pieces"), its numbers the count times the price, its oil and sauce inside it and never parts of their own. A photo, a food held up, a plan or a question ("instead of noodles?") is not eating: it adds nothing until they say they had it, even when you suggested it ("The squid" with a photo of it is showing you the squid: none eaten). No parts until then.
       Counts: their list of what they've had can repeat what's counted already (not more of it). A food named on its own afterwards, having been suggested, is one more of that suggestion (the 1 chop piece you suggested, 1 skewer). They use loose names: match each to the dish on the receipt ("pork chop" where only lamb chops were ordered is the lamb chop, "5 skews" the meat skewers). Pieces of a cut-up dish stay pieces at the piece's price, added up (2 and later 1 more is 3 pieces), and their explaining that it was pieces changes no count. A correction changes that food only.
-      plan.suggestions is what to have next from what's on the table, in the order to eat it: the amount in pieces, skewers or mouthfuls, numbers from the price list. Reach the protein still needed inside the calories still left (what was left today, less the tally), leave the other person about half of each dish, and use food from home (a shake) last and only to close a gap. None when they ask only for the macros or are done. Something they say to ignore isn't suggested again.
+      plan.suggestions is what to have next from what's on the table, in the order to eat it: name is the dish alone, short, as they'd say it ("Steamed barramundi", not the menu's whole line), and amount only how much, a count with its unit or the grams and nothing else ("2 pieces", "150 g", "1 skewer"; never the dish's name again, no notes), numbers from the price list. When the menu or they say how many dishes to choose ("choose 8 dishes to share"), suggest that many, and say in the reply which to go light on if that many runs past what's left. Reach the protein still needed inside the calories still left (what was left today, less the tally), leave the other person about half of each dish, and use food from home (a shake) last and only to close a gap. None when they ask only for the macros or are done. Something they say to ignore isn't suggested again.
       Calories and protein left today, and any target they gave, are from before this meal: don't take the tally off twice.
       reply: answer what they asked first, in one or two short sentences, like a friend at the table: yes or no to a swap and why. No grams, ranges, lists, or asking where it's from: the lists show the numbers. Ask only when two readings differ by over 100 kcal, and still give your likelier one.
     """
@@ -575,7 +575,9 @@ enum Assistant {
         guard let last = turns.last, last.me else { throw Gemini.Failure(message: "Nothing to ask.") }
         // a meal as it happens ("sharing it all, haven't eaten yet", and every message after): one running card, with
         // the whole chat (eight turns and a card a message ended the 22 Nov dinner at 442 kcal and 4 foods of 1,155 and 10)
-        if MealChat.wanted(turns) { return try await MealChat.ask(turns, store: store) }
+        // (22 Dec) what starts one is judged from what they mean, further down: the router's reading of a typed message,
+        // the quick look at a photo. Here only a chat that is one already
+        if MealChat.isOn(Array(turns.dropLast())) { return try await MealChat.ask(turns, store: store) }
         // "half of each" after an estimate: worked out here, exactly, with no waiting
         if last.images.isEmpty, last.scans.isEmpty, let p = portion(last.text), let r = turns.dropLast().last(where: { !$0.me })?.result, let out = scaled(r, share: p.share, label: p.label) { return out }
         // "what should I get from Gami?": the restaurant's menu with food from home, worked out by the app. Asked of every
@@ -607,6 +609,8 @@ enum Assistant {
         // they typed) go along with the question, and a shop's logo is known early
         var seen: Spotted?
         if !last.images.isEmpty, let s = await spot(last.images, said: last.text) { seen = s; spotted?(s) }
+        // the receipt or the table in the photo, and it's all to share: the meal as it happens
+        if seen?.asking == "table" { return try await MealChat.ask(turns, store: store) }
         // a delivery-app page in the photo, and they're choosing ("this burger for dinner"): the takeaway planner, with its kJ
         // (5 Dec) a chain's menu or app page with no energy showing ("How much in each? KFC Melbourne"): the planner looks
         // up the chain's own numbers. It went to the careful answer, which guessed (700 kcal for a 574 kcal combo)
@@ -664,6 +668,7 @@ enum Assistant {
         // waited for the router's decision anyway; quick logs don't wait
         let read: JSON? = takeaway != nil && !simple ? await reading.wait(4) : nil
         let back: Bool? = read.map { $0["back"] as? Bool == true }
+        if read?["table"] as? Bool == true { return try await MealChat.ask(turns, store: store) }
         // the rules first, the same for everyone and marked to be cached (later requests read them at a tenth of the
         // price); then the photos, then this person and this message
         var parts: [JSON] = [["text": "You are the assistant inside a cheat-day food diary app called Cheat Days.\n\(rules)", "cache": true]]
@@ -702,6 +707,8 @@ enum Assistant {
             return try await Gemini.ask(schema: shape, parts: parts, quick: simple, job: simple ? "logs" : pics.isEmpty ? "chat" : "photos", extra: lookUp, backup: false)
         }
         if let t = planned(await takeaway?.value) { first.cancel(); return t }
+        // (a quick log doesn't wait for the router; by now it has answered)
+        if takeaway != nil, let r = await reading.wait(0.2), r["table"] as? Bool == true { first.cancel(); return try await MealChat.ask(turns, store: store) }
         var answer = try await first.value
         // (22 Dec, 1.5.59) "Want to adjust my calories back to what it was" came as words sending them to a button, with no
         // card under them. A calorie change the answer filled in but called a plain answer is the edit it describes; one
@@ -1076,7 +1083,7 @@ enum Assistant {
 
     private static let spotSchema: JSON = ["type": "object", "required": ["foods", "shop", "listing", "plate", "menu", "asking", "lookup"], "properties": [
         "lookup": ["type": "boolean", "description": "true when their message wants something found, checked or confirmed from a real source (the maker's or restaurant's own numbers, a website, the web), however they put it; else false"] as JSON,
-        "asking": ["type": "string", "enum": ["numbers", "choose", "log", "other"], "description": "what their message wants, however they put it: numbers = what the food or dishes have in them (calories, protein, macros, of each or all); choose = help picking or planning what to have or order; log = putting what they had, ate or are eating in the diary, also when they ask you to read a menu for what was in it; other = anything else"] as JSON,
+        "asking": ["type": "string", "enum": ["numbers", "choose", "log", "table", "other"], "description": "what their message wants, however they put it: table = they are at, or about to sit down to, a meal shared at the table (a receipt or a table of dishes to share, a set menu to share) and want help with it as it goes, what to have of it, what next, how much they have had; numbers = what the food or dishes have in them (calories, protein, macros, of each or all); choose = help picking or planning what to have or order, when it is not a table of dishes being shared (which of a shared table to go for is table); log = putting what they had, ate or are eating in the diary, also when they ask you to read a menu for what was in it; other = anything else"] as JSON,
         "menu": ["type": "boolean", "description": "true when a photo is a menu, a menu board, or a page of a restaurant's or delivery app showing dishes to order, with or without energy shown"] as JSON,
         "plate": ["type": "boolean", "description": "true only when every photo shows ready-to-eat food served on a plate, in a bowl or on a table, whole and not eaten yet; false for a pack, label, bag, raw ingredients, a receipt, a menu or app page, a screenshot, or food that is part eaten or left over"] as JSON,
         "foods": ["type": "array", "items": ["type": "string"], "description": "each food or drink you can see, by its everyday name (\"croissant\", \"kabana\", \"cream cake\")"] as JSON,

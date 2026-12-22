@@ -12,26 +12,9 @@ enum MealChat {
     // MARK: when it's a meal
 
     /// "Got to share it all, haven't eaten yet", "what else to eat?": a meal at the table.
-    static func starts(_ text: String) -> Bool {
-        let t = text.lowercased().replacingOccurrences(of: "’", with: "'")
-        let strong = ["haven't eaten", "havent eaten", "have not eaten", "haven't started", "havent started", "had so far", "eat next", "have next",
-                      "what else to eat", "what else should i eat", "what else should i have", "what should i eat first", "what to eat first",
-                      "eating now", "what's on the table", "whats on the table"]
-        if strong.contains(where: { t.contains($0) }) { return true }
-        let sharing = t.range(of: #"\b(share|sharing|shared|split with|split between|splitting with|between us)\b"#, options: .regularExpression) != nil
-        let table = t.range(of: #"\b(ordered|order|the food|on the table|eating|dinner|lunch|hotpot|hot pot|yum cha|pizza|bbq|banquet|feast|platter)\b"#, options: .regularExpression) != nil
-        return sharing && table
-    }
-
     /// Once an answer in the chat was a meal card, every message after it is part of the meal.
     static func isOn(_ turns: [Assistant.Turn]) -> Bool {
         turns.contains { (t: Assistant.Turn) -> Bool in !t.me && str(t.result?["kind"]) == "meal" }
-    }
-
-    /// Their latest message goes to the meal: the chat is one already, or this starts one.
-    static func wanted(_ turns: [Assistant.Turn]) -> Bool {
-        guard let last = turns.last, last.me else { return false }
-        return isOn(Array(turns.dropLast())) || starts(last.text)
     }
 
     /// The latest meal card.
@@ -61,6 +44,7 @@ enum MealChat {
         parts.append(["text": "\(day)\(said.isEmpty ? "" : "Recent conversation:\n\(said)\n")They now say: \"\(last.text)\"\(about)\n\(ChatScan.prompt(last.scans))"])
         let answer = try await Gemini.ask(schema: Assistant.mealFormat, parts: parts, quick: false, job: pics.isEmpty ? "chat" : "photos", backup: false)
         var out = shaped(ChatScan.counted(answer: answer, scans, said: turns.filter { $0.me }.map { $0.text }), before: before, said: last.text, photos: !last.images.isEmpty, base: base(turns, store: store, leaving: leaving))
+        out["mealPhotos"] = !pics.isEmpty
         if let m = Meals.named(in: last.text) { out["meal"] = m } else if let m = before?["meal"] as? String, !m.isEmpty { out["meal"] = m }
         return out
     }
@@ -197,10 +181,140 @@ enum MealChat {
         e["kcal_total"] = t.kcal.rounded(); e["protein_g"] = t.p; e["carbs_g"] = t.c; e["fat_g"] = t.f
         if str(e["notes"]).isEmpty { e["notes"] = str(dict(before?["estimate"])["notes"]) }
         out["estimate"] = e
-        out["plan"] = ["suggestions": next(a)] as JSON
+        out["plan"] = ["suggestions": next(a).map(tidy)] as JSON
         out["kind"] = "meal"
         out["mealBase"] = base
         return out
+    }
+
+    // MARK: the card's own changes
+
+    /// Only how much: "150 g steamed barramundi (about one fillet)" for Steamed barramundi is "150 g" (22 Dec: every row
+    /// said its dish twice).
+    static func amount(_ raw: String, food: String) -> String {
+        var a = raw
+        // a weight anywhere in it is the amount ("1 serving (120 g)", "1 serve, about 150 g cooked")
+        if let r = a.range(of: #"\d+(\.\d+)?\s?(g|ml)\b"#, options: .regularExpression) {
+            let w = String(a[r])
+            if let d = w.range(of: #"^\d+(\.\d+)?"#, options: .regularExpression) { return "\(w[d]) \(w[d.upperBound...].trimmingCharacters(in: .whitespaces))" }
+        }
+        if !food.isEmpty, let r = a.range(of: food, options: .caseInsensitive) { a.removeSubrange(r) }
+        if let r = a.range(of: "(") { a = String(a[..<r.lowerBound]) }
+        if let r = a.range(of: ",") { a = String(a[..<r.lowerBound]) }
+        a = a.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        return a.trimmingCharacters(in: CharacterSet(charactersIn: " .;:-"))
+    }
+
+    /// A suggestion with its amount tidied.
+    static func tidy(_ s: JSON) -> JSON {
+        var out = s
+        out["amount"] = amount(str(s["amount"]), food: str(s["name"]))
+        return out
+    }
+
+    /// The number an amount starts with and what it counts: "3 pieces" is 3 pieces, "150 g" 150 g. Nil with no number
+    /// ("a few stalks").
+    static func measure(_ amount: String) -> (n: Double, unit: String)? {
+        let a = amount.trimmingCharacters(in: .whitespaces)
+        if a.hasPrefix("½") { return (0.5, String(a.dropFirst()).trimmingCharacters(in: .whitespaces)) }
+        guard let r = a.range(of: #"^\d+(\.\d+)?"#, options: .regularExpression), let n = Double(a[r]), n > 0 else { return nil }
+        return (n, a[r.upperBound...].trimmingCharacters(in: .whitespaces))
+    }
+
+    /// Grams or millilitres (typed), not a count (stepped one at a time).
+    static func weighed(_ unit: String) -> Bool { ["g", "ml", "grams", "gram"].contains(unit.lowercased()) }
+
+    /// "3 pieces", "1 piece", "1.5 skewers", "150 g".
+    static func said(_ n: Double, _ unit: String) -> String {
+        let number: String = n == n.rounded() ? String(Int(n)) : String(format: "%.1f", n)
+        var u = unit
+        let word: Bool = !u.isEmpty && u.allSatisfy { $0.isLetter } && !weighed(u)
+        if word, n == 1, u.count > 3, u.hasSuffix("s"), !u.hasSuffix("ss") { u = String(u.dropLast()) }
+        else if word, n != 1, !u.hasSuffix("s") { u += "s" }
+        return u.isEmpty ? number : "\(number) \(u)"
+    }
+
+    /// A row at another amount: its calories and macros move in step.
+    private static func sized(_ x: JSON, from old: Double, to n: Double) -> JSON {
+        var out = x
+        guard old > 0, n > 0 else { return x }
+        for k in ["kcal", "protein_g", "carbs_g", "fat_g", "grams"] {
+            if let v = num(x[k]) { out[k] = (v * n / old * 10).rounded() / 10 }
+        }
+        return out
+    }
+
+    /// The card with its totals added up again.
+    static func retotal(_ r: JSON) -> JSON {
+        var out = r
+        var e = dict(r["estimate"])
+        let t = totals(list(e["parts"]))
+        e["kcal_total"] = t.kcal.rounded(); e["protein_g"] = t.p; e["carbs_g"] = t.c; e["fat_g"] = t.f
+        out["estimate"] = e
+        return out
+    }
+
+    private static func with(_ r: JSON, had: [JSON], next: [JSON]) -> JSON {
+        var out = r
+        var e = dict(r["estimate"])
+        e["parts"] = had
+        out["estimate"] = e
+        out["plan"] = ["suggestions": next] as JSON
+        return retotal(out)
+    }
+
+    /// Ticked: a suggestion they've now had goes on the tally, as "Chicken shumai, 2 pieces".
+    static func ticked(_ r: JSON, next i: Int) -> JSON {
+        var had = tally(r), n = next(r)
+        guard n.indices.contains(i) else { return r }
+        let s = n.remove(at: i)
+        let a = str(s["amount"])
+        var part: JSON = ["name": a.isEmpty ? str(s["name"]) : "\(str(s["name"])), \(a)", "ticked": true]
+        for k in ["kcal", "protein_g", "carbs_g", "fat_g"] { part[k] = num(s[k]) ?? 0 }
+        if let m = measure(a), weighed(m.unit) { part["grams"] = m.n } else { part["grams"] = 0 }
+        had.append(part)
+        return with(r, had: had, next: n)
+    }
+
+    /// Unticked: back to the top of what's next.
+    static func unticked(_ r: JSON, had i: Int) -> JSON {
+        var had = tally(r), n = next(r)
+        guard had.indices.contains(i) else { return r }
+        let p = had.remove(at: i)
+        let s = split(str(p["name"]))
+        var back: JSON = ["name": s.food, "amount": s.amount, "why": ""]
+        for k in ["kcal", "protein_g", "carbs_g", "fat_g"] { back[k] = num(p[k]) ?? 0 }
+        n.insert(back, at: 0)
+        return with(r, had: had, next: n)
+    }
+
+    /// Everything that was next, had.
+    static func allTicked(_ r: JSON) -> JSON {
+        var out = r
+        while !next(out).isEmpty { out = ticked(out, next: 0) }
+        return out
+    }
+
+    /// A row's amount changed on the card (3 pieces, when the plan said 2): its numbers follow.
+    static func amountSet(_ r: JSON, had: Bool, index i: Int, to n: Double) -> JSON {
+        var h = tally(r), nx = next(r)
+        guard n > 0 else { return r }
+        if had {
+            guard h.indices.contains(i) else { return r }
+            let s = split(str(h[i]["name"]))
+            guard let m = measure(s.amount) else { return r }
+            var p = sized(h[i], from: m.n, to: n)
+            p["name"] = "\(s.food), \(said(n, m.unit))"
+            if weighed(m.unit) { p["grams"] = n }
+            h[i] = p
+        } else {
+            guard nx.indices.contains(i), let m = measure(str(nx[i]["amount"])) else { return r }
+            var s = sized(nx[i], from: m.n, to: n)
+            s["amount"] = said(n, m.unit)
+            s.removeValue(forKey: "grams")
+            nx[i] = s
+        }
+        return with(r, had: h, next: nx)
     }
 
     // MARK: what it's measured against

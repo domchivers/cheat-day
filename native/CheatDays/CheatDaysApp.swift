@@ -140,6 +140,20 @@ private struct AssistantHarness: View {
     init() {
         // (22 Dec) -uitest-calories: the chat open on a change to the daily calories, as the answer brings it (1.5.59's
         // card had never been seen drawn, and a chat came back with no card)
+        if ProcessInfo.processInfo.arguments.contains("-uitest-mealrun"), !Self.seeded {
+            // (22 Dec) the meal card as the chat brings it: three dishes planned, nothing had yet
+            Self.seeded = true
+            func dish(_ name: String, _ amount: String, _ kcal: Double, _ p: Double) -> JSON {
+                ["name": name, "amount": amount, "kcal": kcal, "protein_g": p, "carbs_g": 4, "fat_g": 6, "why": ""]
+            }
+            let plan: [JSON] = [dish("Steamed barramundi", "150 g", 170, 33), dish("Chicken shumai", "2 pieces", 120, 9), dish("Chinese greens", "a few stalks", 60, 2)]
+            let said = "The barramundi first, then the shumai and the greens."
+            let meal: JSON = ["kind": "meal", "reply": said, "meal": "Dinner", "mealPhotos": false, "mealBase": ["kcal": 1920, "p": 140] as JSON,
+                              "estimate": ["name": "Banquet", "notes": "", "parts": [JSON]()] as JSON, "plan": ["suggestions": plan] as JSON]
+            AssistantLive.shared.turns = [Assistant.Turn(me: true, text: "Choose 3 dishes to share"), Assistant.Turn(me: false, text: said, result: meal)]
+            AssistantLive.shared.used = Date()
+            return
+        }
         guard ProcessInfo.processInfo.arguments.contains("-uitest-calories"), !Self.seeded else { return }
         Self.seeded = true
         // (back to 1,600 first: a run before had tapped the button, and 2,000 kept in the simulator made the change no change)

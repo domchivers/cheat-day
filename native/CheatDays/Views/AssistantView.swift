@@ -1851,7 +1851,7 @@ private struct MatchPicker: View {
 }
 
 /// − | value | + in one 40 pt control, the same as the Add button beside it: the plate's percentage, or a part's grams.
-private struct SizeStepper<V: View>: View {
+struct SizeStepper<V: View>: View {
     let less: () -> Void
     let more: () -> Void
     @ViewBuilder let value: V
@@ -1880,7 +1880,7 @@ extension SizeStepper where V == Text {
 
 /// The number in the middle of a − | + control, to type over (a part's grams, the plate's percentage): it looks like a
 /// box so it reads as typeable, and saves when the keyboard goes (a tap on the chat).
-private struct NumberBox: View {
+struct NumberBox: View {
     let value: Double
     let unit: String
     let save: (Double) -> Void

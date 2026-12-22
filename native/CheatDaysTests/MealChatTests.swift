@@ -14,26 +14,94 @@ final class MealChatTests: XCTestCase {
 
     // MARK: when it's a meal
 
-    func testTheSharedDinnerStartsOne() {
-        XCTAssertTrue(MealChat.starts("Everything we ordered. Got to share it all, haven't eaten yet. Need to hit 107g protein for today still and have 1334 kcals"))
-        XCTAssertTrue(MealChat.starts("Pizza night split with 3 friends from Domino's"))
-        XCTAssertTrue(MealChat.starts("Hotpot night, sharing with 3 mates"))
-        XCTAssertTrue(MealChat.starts("What else to eat? Other bits"))
-    }
-
-    func testAnOrdinaryMessageDoesNot() {
-        XCTAssertFalse(MealChat.starts("2 eggs on toast and a flat white"))
-        XCTAssertFalse(MealChat.starts("A recipe under 600 kcal"))
-        XCTAssertFalse(MealChat.starts("Can you split this into its parts"))
-        XCTAssertFalse(MealChat.starts("What fits the rest of today?"))
-    }
+    // (22 Dec: what starts one is the router's reading of the message, tools/ai-test/table-check.js, no longer a list of words)
 
     func testOnceAMealAlwaysAMeal() {
         let turns = [Assistant.Turn(me: true, text: "Sharing it all, haven't eaten yet"),
                      Assistant.Turn(me: false, text: "Protein first.", result: card([])),
                      Assistant.Turn(me: true, text: "The squid")]
-        XCTAssertTrue(MealChat.wanted(turns), "\"The squid\" alone is part of the meal")
-        XCTAssertFalse(MealChat.wanted([Assistant.Turn(me: true, text: "The squid")]))
+        XCTAssertTrue(MealChat.isOn(Array(turns.dropLast())), "\"The squid\" alone is part of the meal")
+        XCTAssertFalse(MealChat.isOn([]))
+    }
+
+    // MARK: the card's own changes
+
+    private func next(_ name: String, _ amount: String, _ kcal: Double, p: Double) -> JSON {
+        ["name": name, "amount": amount, "kcal": kcal, "protein_g": p, "carbs_g": 0, "fat_g": 0, "why": ""]
+    }
+
+    func testAnAmountIsOnlyHowMuch() {
+        XCTAssertEqual(MealChat.amount("150 g steamed barramundi (about one fillet)", food: "Steamed barramundi"), "150 g")
+        XCTAssertEqual(MealChat.amount("2 chicken shumai", food: "Chicken shumai"), "2")
+        XCTAssertEqual(MealChat.amount("120 g BBQ kangaroo (about 3 to 4 pieces)", food: "BBQ kangaroo"), "120 g")
+        XCTAssertEqual(MealChat.amount("3 pieces", food: "Lamb chop"), "3 pieces")
+        XCTAssertEqual(MealChat.amount("150 g, about one fillet", food: "Barramundi"), "150 g")
+        XCTAssertEqual(MealChat.amount("1 serving (120 g)", food: "Barramundi"), "120 g")
+        XCTAssertEqual(MealChat.amount("1 serve, about 150g cooked", food: "Barramundi"), "150 g")
+        XCTAssertEqual(MealChat.amount("half serve", food: "Kangaroo"), "half serve")
+    }
+
+    func testTheNumberAnAmountStartsWith() {
+        XCTAssertEqual(MealChat.measure("3 pieces")?.n, 3)
+        XCTAssertEqual(MealChat.measure("3 pieces")?.unit, "pieces")
+        XCTAssertEqual(MealChat.measure("150 g")?.n, 150)
+        XCTAssertTrue(MealChat.weighed(MealChat.measure("150 g")?.unit ?? ""))
+        XCTAssertFalse(MealChat.weighed("pieces"))
+        XCTAssertNil(MealChat.measure("a few stalks"))
+        XCTAssertEqual(MealChat.said(1, "pieces"), "1 piece")
+        XCTAssertEqual(MealChat.said(4, "piece"), "4 pieces")
+        XCTAssertEqual(MealChat.said(160, "g"), "160 g")
+        XCTAssertEqual(MealChat.said(2, ""), "2")
+    }
+
+    func testATickedDishIsHad() {
+        let before = card([], next: [next("Steamed barramundi", "150 g", 170, p: 33), next("Chicken shumai", "2 pieces", 120, p: 9)])
+        let after = MealChat.ticked(before, next: 1)
+        XCTAssertEqual(MealChat.tally(after).map { str($0["name"]) }, ["Chicken shumai, 2 pieces"])
+        XCTAssertEqual(MealChat.next(after).map { str($0["name"]) }, ["Steamed barramundi"])
+        XCTAssertEqual(num(dict(after["estimate"])["kcal_total"]), 120)
+        let both = MealChat.ticked(after, next: 0)
+        XCTAssertEqual(num(MealChat.tally(both).last?["grams"]), 150, "a weighed dish keeps its grams")
+        XCTAssertEqual(MealChat.totals(MealChat.tally(both)).kcal, 290)
+        XCTAssertTrue(MealChat.next(both).isEmpty)
+    }
+
+    func testAnUntickedDishIsNextAgain() {
+        let before = card([part("Chicken shumai, 2 pieces", 120, p: 9)], next: [next("Steamed barramundi", "150 g", 170, p: 33)])
+        let after = MealChat.unticked(before, had: 0)
+        XCTAssertTrue(MealChat.tally(after).isEmpty)
+        XCTAssertEqual(MealChat.next(after).map { str($0["name"]) }, ["Chicken shumai", "Steamed barramundi"])
+        XCTAssertEqual(str(MealChat.next(after).first?["amount"]), "2 pieces")
+        XCTAssertEqual(num(dict(after["estimate"])["kcal_total"]), 0)
+    }
+
+    func testThreeWhenThePlanSaidTwo() {
+        let before = card([part("Lamb chop, 2 pieces", 300, p: 24)], next: [next("Chicken shumai", "2 pieces", 120, p: 9), next("Barramundi", "150 g", 170, p: 33)])
+        let more = MealChat.amountSet(before, had: false, index: 0, to: 3)
+        XCTAssertEqual(str(MealChat.next(more)[0]["amount"]), "3 pieces")
+        XCTAssertEqual(num(MealChat.next(more)[0]["kcal"]), 180)
+        XCTAssertEqual(num(MealChat.next(more)[0]["protein_g"]), 13.5)
+        let grams = MealChat.amountSet(before, had: false, index: 1, to: 75)
+        XCTAssertEqual(str(MealChat.next(grams)[1]["amount"]), "75 g")
+        XCTAssertEqual(num(MealChat.next(grams)[1]["kcal"]), 85)
+        let had = MealChat.amountSet(before, had: true, index: 0, to: 1)
+        XCTAssertEqual(str(MealChat.tally(had)[0]["name"]), "Lamb chop, 1 piece")
+        XCTAssertEqual(num(dict(had["estimate"])["kcal_total"]), 150)
+    }
+
+    func testAddAllTicksTheLot() {
+        let before = card([part("Lamb chop, 2 pieces", 300, p: 24)], next: [next("Chicken shumai", "2 pieces", 120, p: 9), next("Barramundi", "150 g", 170, p: 33)])
+        let all = MealChat.allTicked(before)
+        XCTAssertTrue(MealChat.next(all).isEmpty)
+        XCTAssertEqual(MealChat.tally(all).count, 3)
+        XCTAssertEqual(num(dict(all["estimate"])["kcal_total"]), 590)
+    }
+
+    func testSuggestionsComeTidied() {
+        let raw: JSON = ["reply": "Protein first.", "estimate": ["name": "Banquet", "notes": "", "parts": [JSON]()] as JSON,
+                         "plan": ["suggestions": [next("Steamed barramundi", "150 g steamed barramundi (about one fillet)", 170, p: 33)]] as JSON]
+        let out = MealChat.shaped(raw, before: nil, said: "Choose 8 dishes to share", photos: false, base: ["kcal": 1920, "p": 140])
+        XCTAssertEqual(str(MealChat.next(out).first?["amount"]), "150 g")
     }
 
     // MARK: the sums
