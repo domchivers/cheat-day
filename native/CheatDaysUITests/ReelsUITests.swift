@@ -71,7 +71,13 @@ final class ReelsUITests: XCTestCase {
         app.launchArguments = ["-uitest-reels"]
         app.launch()
         let open = app.buttons["openReels"]
-        guard open.waitForExistence(timeout: 30) else { return XCTFail("no Open reels") }
+        // (as ChatScanUITests: the first launch now and then comes up on sign-in, as if without its arguments)
+        if !open.waitForExistence(timeout: 10), app.buttons["Sign in"].exists {
+            print("ReelsUITests: came up on sign-in without -uitest-reels; launching again")
+            app.terminate()
+            app.launch()
+        }
+        guard open.waitForExistence(timeout: 30) else { return XCTFail("no Open reels; the screen: \(String(app.debugDescription.prefix(3000)))") }
         open.tap()
         let comment = app.buttons["Add a comment…"]
         XCTAssertTrue(comment.waitForExistence(timeout: 10))
@@ -99,7 +105,13 @@ final class ReelsUITests: XCTestCase {
         app.launchArguments = ["-uitest-reels"]
         app.launch()
         let open = app.buttons["openReels"]
-        guard open.waitForExistence(timeout: 30) else { return XCTFail("no Open reels") }
+        // (as ChatScanUITests: the first launch now and then comes up on sign-in, as if without its arguments)
+        if !open.waitForExistence(timeout: 10), app.buttons["Sign in"].exists {
+            print("ReelsUITests: came up on sign-in without -uitest-reels; launching again")
+            app.terminate()
+            app.launch()
+        }
+        guard open.waitForExistence(timeout: 30) else { return XCTFail("no Open reels; the screen: \(String(app.debugDescription.prefix(3000)))") }
         open.tap()
         XCTAssertTrue(app.buttons["Add a comment…"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 2)

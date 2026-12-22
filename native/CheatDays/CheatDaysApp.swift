@@ -138,6 +138,8 @@ private struct AssistantHarness: View {
         // (22 Dec) -uitest-calories: the chat open on a change to the daily calories, as the answer brings it (1.5.59's
         // card had never been seen drawn, and a chat came back with no card)
         guard ProcessInfo.processInfo.arguments.contains("-uitest-calories") else { return }
+        // (back to 1,600 first: a run before had tapped the button, and 2,000 kept in the simulator made the change no change)
+        Store.shared.perform(["type": "budget", "budget": 1600, "dayBudgets": JSON()])
         let act: JSON = ["action": "update", "target": "Daily calories", "name": "Daily calories", "grams": 0, "kcal": 2000,
                          "protein_g": 0, "carbs_g": 0, "fat_g": 0, "numbers_from": "estimate", "minutes": 0, "effort": "", "activity": ""]
         let reply = "Your everyday calories go from 1,600 to 2,000. Tap Change my calories below to set it."
