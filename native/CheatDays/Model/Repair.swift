@@ -61,6 +61,33 @@ extension Store {
         UserDefaults.standard.set(true, forKey: key + user)
     }
 
+    /// Runs once per account (22 Dec): a day that shows as over only because the calories were cut on that day itself
+    /// (after midnight, while it carried on) gets back the number it was eaten against.
+    func repairLateCuts() {
+        let key = "repair.lateCut.v1."
+        guard let user = Supabase.shared.userId, lastSynced != nil, !UserDefaults.standard.bool(forKey: key + user) else { return }
+        for (date, budget) in Self.lateCuts(history: list(doc["history"]), log: list(doc["budgetLog"]), before: today) {
+            perform(["type": "restorePast", "date": date, "items": [Any](), "workouts": [Any](), "budget": budget], syncAfter: 1)
+        }
+        UserDefaults.standard.set(true, forKey: key + user)
+    }
+
+    /// Days in the last two weeks on which the calories were lowered, now filed as over, that were within the number
+    /// the same weekday had the week before: that number, for each.
+    static func lateCuts(history: [JSON], log: [JSON], before: String) -> [String: Double] {
+        var out: [String: Double] = [:]
+        let earliest: String = DayKey.shift(before, days: -14)
+        for e in log {
+            let date: String = str(e["day"])
+            guard date < before, date >= earliest, (num(e["to"]) ?? 0) < (num(e["from"]) ?? 0),
+                  let h = history.first(where: { str($0["date"]) == date }), let have = num(h["budget"]),
+                  let week = history.first(where: { str($0["date"]) == DayKey.shift(date, days: -7) }), let was = num(week["budget"]) else { continue }
+            let kcal: Double = num(h["kcal"]) ?? 0
+            if kcal > have, was > have, kcal <= was { out[date] = was }
+        }
+        return out
+    }
+
     /// Past days showing as over, whose shared summary had a higher budget that day.
     static func lostBudgets(history: [JSON], shared: [JSON], before: String) -> [String: Double] {
         var out: [String: Double] = [:]

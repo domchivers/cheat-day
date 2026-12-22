@@ -90,6 +90,9 @@ final class Store {
 
     func baseBudget(_ date: String) -> Double { Self.baseBudget(date, in: doc) }
     static func baseBudget(_ date: String, in d: JSON) -> Double {
+        // (22 Dec) the open day's own number, kept when the calories were changed after midnight while it carried on
+        let open: JSON = dict(d["day"])
+        if str(open["date"]) == date, let kept = pos(open["budget"]) { return kept }
         if let v = pos(dict(d["dayBudgets"])[String(DayKey.weekday(date))]) { return v }
         return pos(d["budget"]) ?? 1600
     }
@@ -174,6 +177,9 @@ final class Store {
     }
 
     func perform(_ op: JSON, syncAfter: Double = 0.6) {
+        var op = op
+        // past midnight with yesterday still the day being logged: said on the op, so a change to the calories starts today
+        if str(op["keepDay"]).isEmpty, today != DayKey.string(Date()) { op["keepDay"] = today }
         var d = doc
         Self.apply(op, to: &d, today: today)
         d["updatedAt"] = nowMs()
@@ -194,6 +200,15 @@ final class Store {
         // whatever moves the budget (the check-in, the budget screen, a helper), the change is noted with its day
         let budgetWas: Double? = pos(d["budget"]) == nil ? nil : Adaptive.average(d)
         defer { Adaptive.note(&d, was: budgetWas, op: op, today: today) }
+        // (22 Dec) calories changed between midnight and 5am, with yesterday still open: that day keeps the number it
+        // was eaten against. A cut made at half past midnight turned a finished Monday from on budget to 175 over.
+        let keep: String = str(op["keepDay"])
+        let keptWas: Double? = !keep.isEmpty && keep == str(dict(d["day"])["date"]) ? baseBudget(keep, in: d) : nil
+        defer {
+            if let keptWas, keep == str(dict(d["day"])["date"]), abs(baseBudget(keep, in: d) - keptWas) >= 1 {
+                var open: JSON = dict(d["day"]); open["budget"] = keptWas; d["day"] = open
+            }
+        }
         // a food logged on a day that has since been filed (added last night, sent this morning) goes to that day,
         // not into today: it used to leave a gap in the day it was eaten
         let opDay = str(op["day"])
