@@ -330,7 +330,7 @@ struct BookBrowse: View {
 
     private func look() async {
         let q = asked
-        guard q.count >= 2 else { found = []; searched = q; return }
+        guard RecipeNames.enough(q) else { found = []; searched = q; return }
         try? await Task.sleep(for: .milliseconds(180))
         guard !Task.isCancelled else { return }
         let hits = await book.search(q)
@@ -354,13 +354,13 @@ struct BookBrowse: View {
             if !book.ready {
                 HStack(spacing: 8) { ProgressView(); Text("Opening the recipe book…").font(.footnote).foregroundStyle(.secondary) }
                     .frame(maxWidth: .infinity, minHeight: 80)
-            } else if asked.count >= 2 {
+            } else if RecipeNames.enough(asked) {
                 if found.isEmpty {
                     // (said only once the search for these very letters has come back empty)
                     Text("Nothing in the book called that. Try another word, or ask the assistant.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
                         .opacity(searched == asked ? 1 : 0)
                 } else {
-                    BookRows(recipes: found, showGroup: true)
+                    BookRows(recipes: found, showGroup: true, foundBy: book.foundBy)
                 }
             } else {
                 let shown = book.shownGroups
@@ -403,6 +403,8 @@ struct BookBrowse: View {
 struct BookRows: View {
     let recipes: [BookRecipe]
     var showGroup = false
+    /// The name a search in another language found it by, shown in place of the dish's own.
+    var foundBy: [Int: String] = [:]
     var body: some View {
         LazyVStack(spacing: 0) {
             // by the recipe, not its place in the list: a row that's still there after another letter is kept as it is
@@ -416,7 +418,8 @@ struct BookRows: View {
 
     private func row(_ r: BookRecipe) -> some View {
         let book = RecipeBook.shared
-        let under = [r.local.isEmpty ? nil : r.local, showGroup ? book.title(r.group) : nil, "\(r.minutes) min"].compactMap { $0 }.joined(separator: " · ")
+        let also: String = foundBy[r.id] ?? r.local
+        let under = [also.isEmpty ? nil : also, showGroup ? book.title(r.group) : nil, "\(r.minutes) min"].compactMap { $0 }.joined(separator: " · ")
         return HStack(spacing: 12) {
             FoodDot(name: r.name, size: 36)
             VStack(alignment: .leading, spacing: 2) {

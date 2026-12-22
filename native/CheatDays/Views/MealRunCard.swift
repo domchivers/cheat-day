@@ -194,8 +194,8 @@ struct MealRunCard: View {
             Label(title, systemImage: icon)
                 .font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity).frame(height: 40)
-                .foregroundStyle(Theme.onAccent)
-                .background(Theme.accent.opacity(faded ? 0.5 : 1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .foregroundStyle(faded ? Color.primary : Theme.onAccent)   // done: dark ink on the faded colour couldn't be read in dark mode
+                .background(Theme.accent.opacity(faded ? 0.25 : 1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
     }

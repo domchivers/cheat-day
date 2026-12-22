@@ -352,7 +352,8 @@ struct AssistantView: View {
         } label: {
             Label(done[turn, default: ""].contains(tag) ? "Added" : label, systemImage: done[turn, default: ""].contains(tag) ? "checkmark" : "plus.circle.fill").font(.subheadline.weight(.bold))
         }
-        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small).foregroundStyle(Theme.onAccent)
+        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small)
+        .foregroundStyle(done[turn, default: ""].contains(tag) ? Color.primary : Theme.onAccent)
         .disabled(done[turn, default: ""].contains(tag))
     }
 
@@ -464,7 +465,7 @@ struct AssistantView: View {
                     Label(added ? "Added" : "Add to \(meal.lowercased())", systemImage: added ? "checkmark" : "plus.circle.fill")
                         .font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity).frame(height: Self.control)
-                        .foregroundStyle(Theme.onAccent).background(Theme.accent.opacity(added ? 0.5 : 1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .foregroundStyle(added ? Color.primary : Theme.onAccent).background(Theme.accent.opacity(added ? 0.25 : 1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain).disabled(added)
                 if !added && !parts.isEmpty {   // the whole plate a size down or up, every part with it
@@ -925,7 +926,7 @@ struct AssistantView: View {
             } label: {
                 Label(made ? "Changed" : "Change my calories", systemImage: made ? "checkmark" : "checkmark.circle.fill").font(.subheadline.weight(.bold))
             }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small).foregroundStyle(Theme.onAccent)
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small).foregroundStyle(made ? Color.primary : Theme.onAccent)
             .disabled(made)
         }
     }

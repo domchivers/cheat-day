@@ -53,33 +53,27 @@ final class RecipeBook {
     fileprivate var stop: Set<String> = []
 
     @ObservationIgnored private var loading: Task<Void, Never>?
-    /// Each recipe's names in small letters, made once: the search box's haystack.
-    @ObservationIgnored private var searchKeys: [String] = []
+    /// Each recipe's names, made once: the search box's haystack.
+    @ObservationIgnored private var searchKeys: [RecipeNames.Key] = []
+    /// What the last search found a recipe by, when that was its name in another language ("닭가슴살" on an English one):
+    /// shown under the recipe's name in the results.
+    private(set) var foundBy: [Int: String] = [:]
 
     /// The recipes whose names hold every word typed, looked for off the main thread. The search box filtered all
-    /// five thousand on every letter, in the middle of drawing, and typing lagged (9 Dec).
+    /// five thousand on every letter, in the middle of drawing, and typing lagged (9 Dec). Every recipe is found by its
+    /// name in thirteen other languages too (recipe-names.json, 22 Dec), and Chinese by either way of writing it.
     func search(_ query: String, limit: Int = 60) async -> [BookRecipe] {
-        let words = query.lowercased().split(separator: " ").map(String.init)
-        guard !words.isEmpty else { return [] }
-        if searchKeys.count != recipes.count { searchKeys = recipes.map { ($0.name + " " + $0.local).lowercased() } }
+        if searchKeys.count != recipes.count {
+            let plain: [(String, String)] = recipes.map { ($0.name, $0.local) }
+            searchKeys = await Task.detached(priority: .userInitiated) { RecipeNames.keys(plain) }.value
+        }
         let keys = searchKeys
-        let hits: [Int] = await Task.detached(priority: .userInitiated) {
-            var out: [Int] = []
-            for (i, k) in keys.enumerated() where words.allSatisfy({ k.contains($0) }) {
-                out.append(i)
-                if out.count == limit { break }
-            }
-            // few spelt exactly: the ones a slip away too, after them (15 Dec)
-            if out.count < Fuzzy.few {
-                let have: Set<Int> = Set(out)
-                for (i, k) in keys.enumerated() where !have.contains(i) && Fuzzy.matches(words, in: k) {
-                    out.append(i)
-                    if out.count == limit { break }
-                }
-            }
-            return out
-        }.value
-        return hits.compactMap { recipes.indices.contains($0) ? recipes[$0] : nil }
+        let hits: [RecipeNames.Hit] = await Task.detached(priority: .userInitiated) { RecipeNames.find(query, in: keys, limit: limit) }.value
+        guard !Task.isCancelled else { return [] }
+        var by: [Int: String] = [:]
+        for h in hits { if let n = h.by { by[h.index] = n } }
+        foundBy = by
+        return hits.compactMap { recipes.indices.contains($0.index) ? recipes[$0.index] : nil }
     }
 
     /// Read once, off the main thread (5 MB), the first time anything needs it.
