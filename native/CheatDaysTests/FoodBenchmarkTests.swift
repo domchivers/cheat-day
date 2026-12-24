@@ -67,7 +67,10 @@ final class FoodBenchmarkTests: XCTestCase {
         for wine in ["Lindeman's Bin 65 Chardonnay", "Penfolds Shiraz", "Oyster Bay Sauvignon Blanc", "Pinot noir", "Whispering Angel Rosé"] {
             XCTAssertTrue(Sanity.check(name: wine, grams: 187, kcal: 140, p: 0.2, c: 2, f: 0).flags.isEmpty, wine)
         }
-        // food with too many calories for its macros is still pointed out
+        // food with too many calories for its macros is still pointed out, cooked with wine or beer or not
+        for food in ["Beef and shiraz pie", "Beer battered fish"] {
+            XCTAssertFalse(Sanity.check(name: food, grams: 187, kcal: 640, p: 18, c: 30, f: 15).flags.isEmpty, food)
+        }
         XCTAssertFalse(Sanity.check(name: "Margarita pizza", grams: 187, kcal: 440, p: 10, c: 20, f: 5).flags.isEmpty)
         XCTAssertTrue(Sanity.check(name: "Dry red wine", grams: 250, kcal: 210, p: 0, c: 7, f: 0).flags.isEmpty)
         // (5 Dec) champagne was flagged "a lot more than its protein, carbs and fat make"
@@ -75,6 +78,13 @@ final class FoodBenchmarkTests: XCTestCase {
         XCTAssertTrue(Sanity.check(name: "Prosecco, 1 flute", grams: 150, kcal: 100, p: 0, c: 2, f: 0).flags.isEmpty)
         XCTAssertTrue(Sanity.check(name: "Aperol spritz", grams: 250, kcal: 160, p: 0, c: 12, f: 0).flags.isEmpty)
         XCTAssertFalse(Sanity.check(name: "Chocolate cake, uniced", grams: 115, kcal: 700, p: 9, c: 50, f: 23).flags.isEmpty, "food still checked")
+    }
+
+    func testTooManyPhotosSaysSo() {
+        XCTAssertTrue(Gemini.failed(photos: 8, status: 400).contains("up to 4"))
+        XCTAssertTrue(Gemini.failed(photos: 8, status: 413).contains("up to 4"))
+        for (n, s) in [(8, 502), (4, 400), (0, 400)] { XCTAssertEqual(Gemini.failed(photos: n, status: s), "That didn't go through. Try again.") }
+        XCTAssertEqual(Gemini.failed(photos: 8, status: nil), "That didn't go through. Try again.")
     }
 
     func testAskingToFindSomethingMaySearch() {

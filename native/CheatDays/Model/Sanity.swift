@@ -143,7 +143,7 @@ enum Sanity {
         func says(_ pattern: String) -> Bool { n.range(of: pattern, options: .regularExpression) != nil }
         if p + c + f > 105 { return "It has more protein, carbs and fat than its weight. Barcode entries are added by volunteers, so this one may be wrong." }
         // alcohol has energy the macros don't show; fibre and sugar alcohols count as carbs but give less
-        let alcohol = isAlcohol(n)
+        let alcohol = isAlcohol(n) && p < 4   // a drink has next to no protein: a beef and shiraz pie is still checked
         let lowCarbEnergy = says(#"\b(cocoa|cacao|bran|chia|flax|linseed|psyllium|fibre|fiber|sugar.?free|no added sugar|diet|zero|protein bar)\b"#)
         guard abs(kcal - e) > max(kcal * 0.2, 15), !(kcal > e && alcohol), !(kcal < e && lowCarbEnergy) else { return nil }
         return "It says \(per), but its protein, carbs and fat \(kcal > e ? "only " : "")make about \(Fmt.int(e)). Barcode entries are added by volunteers, so this one may be wrong."
@@ -184,7 +184,8 @@ enum Sanity {
             let pp = p ?? 0, cc = c ?? 0, ff = f ?? 0, e = energy(p: pp, c: cc, f: ff)
             let n = name.lowercased()
             // alcohol has energy the macros don't show; fibre-heavy foods have carbs that give little
-            let alcohol = isAlcohol(n)
+            // a drink has next to no protein: food cooked with wine or beer ("Beef and shiraz pie") is still checked
+            let alcohol = isAlcohol(n) && (grams.map { $0 > 0 ? pp / $0 * 100 < 4 : true } ?? true)
             let fibre = n.range(of: #"\b(cocoa|cacao|bran|chia|flax|linseed|psyllium|fibre)\b"#, options: .regularExpression) != nil
             // (not from macros that weigh more than the food itself: they're wrong too, and the "fix" made it worse)
             let heavy = grams.map { pp + cc + ff > $0 * 1.05 } ?? false

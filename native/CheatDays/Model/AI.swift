@@ -52,11 +52,22 @@ enum Gemini {
             if job != nil, capped { throw Failure(message: "You've used today's AI. It's back in a few hours, and you can still scan, search or type.") }
             // (6 Dec) the chat has no backup: a one-off failure became the free model's plate, unseen until the tag was read.
             // Claude is asked twice, then it says so and nothing is made
-            if job != nil, !backup { throw Failure(message: "That didn't go through. Try again.") }
+            // (24 Dec) eight photos of a grazing board, refused by a server still on the older limit, said "try again" for ever
+            if job != nil, !backup { throw Failure(message: failed(photos: parts.filter { $0["inline_data"] != nil }.count, status: lastStatus)) }
             var answer = try await askNow(schema: schema, parts: parts, quick: quick, tries: tries)
             if job != nil { answer["via"] = "Gemini (Claude didn't answer)" }
             return answer
         }
+    }
+
+    /// What the last answer from the server was, for saying why nothing came back.
+    nonisolated(unsafe) private static var lastStatus: Int?
+
+    /// What to say when Claude couldn't answer: trying again won't help when the message itself was refused (400, or 413
+    /// for its size) and it had more photos than the server takes, so it says what will.
+    static func failed(photos: Int, status: Int?) -> String {
+        if photos > 4, status == 400 || status == 413 { return "That was too many photos for one message. Try again with up to 4." }
+        return "That didn't go through. Try again."
     }
 
     /// Claude alone, for a job that has no Gemini fallback (a menu looked up on the web): nil when it can't answer.
@@ -80,6 +91,7 @@ enum Gemini {
         for attempt in 0..<2 {
             let began = Date()
             let got: (Data, Int)? = try? await Supabase.shared.call("/functions/v1/ai?job=\(job)", body: body, timeout: wait)
+            lastStatus = got?.1
             if let (d, status) = got, status == 429, (String(data: d, encoding: .utf8) ?? "").contains("daily limit") {
                 capped = true; cappedAt = Date(); return nil
             }
