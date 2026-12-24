@@ -1427,7 +1427,11 @@ enum Assistant {
 
     static func fromLabel(_ part: JSON, _ label: JSON) -> JSON {
         guard let serving = pos(label["serving_g"]), let kcal = pos(label["kcal"]) else { return part }
-        let n = pos(part["servings"]), grams = n.map { serving * $0 } ?? (pos(part["grams"]) ?? serving), f = grams / serving
+        // a count only when it comes near the weight it goes with: two bottles of wine (1,500 g, "servings" 2) came out as
+        // two of the label's 100 ml, 162 kcal for 1,230 (24 Dec). Their servings weren't the label's, so the weight counts.
+        let counted = pos(part["servings"]).map { serving * $0 }, said = pos(part["grams"])
+        let agree: Bool = { guard let c = counted, let s = said else { return true }; return c >= s * 0.5 && c <= s * 2 }()
+        let grams = (agree ? counted : nil) ?? said ?? serving, f = grams / serving
         var x = part
         x["grams"] = grams.rounded(); x["kcal"] = (kcal * f).rounded()
         for m in ["protein_g", "carbs_g", "fat_g"] { x[m] = (num(label[m]) ?? 0) * f }

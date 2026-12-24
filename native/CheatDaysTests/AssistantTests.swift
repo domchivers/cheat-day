@@ -238,6 +238,10 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(num(one["grams"]), 36); XCTAssertEqual(num(one["kcal"]), 43); XCTAssertEqual(str(one["src"]), "web")
         var two = stick; two["servings"] = 2
         XCTAssertEqual(num(Assistant.fromLabel(two, label)["kcal"]), 86)
+        // two bottles for mulled wine, against a label whose serving is 100 ml (24 Dec): 1,500 g, not 200
+        let wine = Assistant.fromLabel(["name": "Yellow Tail Shiraz", "grams": 1500, "kcal": 1230, "numbers_from": "brand", "servings": 2],
+                                       ["found": true, "serving_g": 100, "kcal": 81, "protein_g": 0, "carbs_g": 3.6, "fat_g": 0])
+        XCTAssertEqual(num(wine["grams"]), 1500); XCTAssertEqual(num(wine["kcal"]), 1215)
         var weighed = stick; weighed["servings"] = 0; weighed["grams"] = 72
         XCTAssertEqual(num(Assistant.fromLabel(weighed, label)["kcal"]), 86, "a weight they gave stays, at the label's rate")
         XCTAssertEqual(num(Assistant.fromLabel(stick, ["found": true, "serving_g": 0, "kcal": 0])["kcal"]), 44, "no usable label: the AI's guess stays")
