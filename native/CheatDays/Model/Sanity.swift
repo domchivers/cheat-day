@@ -128,6 +128,12 @@ enum Sanity {
 
     static func energy(p: Double, c: Double, f: Double) -> Double { 4 * p + 4 * c + 9 * f }
 
+    /// An alcoholic drink by its name: its energy isn't in the macros, so more calories than they make is right. Wines
+    /// are often named by grape or region alone ("Lindeman's Bin 65 Chardonnay" was told to check its right number, 24 Dec).
+    static func isAlcohol(_ name: String) -> Bool {
+        name.lowercased().range(of: #"\b(wines?|beers?|lager|ale|stout|ipa|pilsn?er|spirits?|vodka|gin|rum|whisky|whiskey|bourbon|scotch|tequila|mezcal|brandy|cognac|sake|soju|shochu|makgeolli|baijiu|mirin|ciders?|liqueur|cocktails?|seltzer|champagne|prosecco|cava|sparkling|spritz|aperol|mimosa|bellini|sangria|martini|negroni|mojito|daiquiri|margarita(?!\s+pizza)|port|sherry|vermouth|mead|alcohol|chardonnay|sauvignon|sav blanc|pinot|riesling|semillon|sémillon|moscato|gew[uü]rztraminer|viognier|verdejo|albari[nñ]o|gr[uü]ner|chablis|sancerre|shiraz|syrah|merlot|cabernet|cab sav|malbec|grenache|tempranillo|rioja|sangiovese|chianti|nebbiolo|barolo|montepulciano|primitivo|zinfandel|pinotage|beaujolais|bordeaux|lambrusco|rosé(?!\s+(sauce|pasta|tteokbokki)))\b"#, options: .regularExpression) != nil
+    }
+
     /// A scanned food whose numbers don't add up (volunteers type these in): what to say about it, or nil when they fit.
     /// Only ever a warning: the numbers stay as they are until the person checks the pack.
     static func barcodeWarning(_ item: JSON) -> String? {
@@ -137,7 +143,7 @@ enum Sanity {
         func says(_ pattern: String) -> Bool { n.range(of: pattern, options: .regularExpression) != nil }
         if p + c + f > 105 { return "It has more protein, carbs and fat than its weight. Barcode entries are added by volunteers, so this one may be wrong." }
         // alcohol has energy the macros don't show; fibre and sugar alcohols count as carbs but give less
-        let alcohol = says(#"\b(wine|beer|spirits?|vodka|gin|rum|whisky|sake|mirin|cider|liqueur|cocktail|seltzer)\b"#)
+        let alcohol = isAlcohol(n)
         let lowCarbEnergy = says(#"\b(cocoa|cacao|bran|chia|flax|linseed|psyllium|fibre|fiber|sugar.?free|no added sugar|diet|zero|protein bar)\b"#)
         guard abs(kcal - e) > max(kcal * 0.2, 15), !(kcal > e && alcohol), !(kcal < e && lowCarbEnergy) else { return nil }
         return "It says \(per), but its protein, carbs and fat \(kcal > e ? "only " : "")make about \(Fmt.int(e)). Barcode entries are added by volunteers, so this one may be wrong."
@@ -178,7 +184,7 @@ enum Sanity {
             let pp = p ?? 0, cc = c ?? 0, ff = f ?? 0, e = energy(p: pp, c: cc, f: ff)
             let n = name.lowercased()
             // alcohol has energy the macros don't show; fibre-heavy foods have carbs that give little
-            let alcohol = n.range(of: #"\b(wines?|beers?|lager|ale|stout|ipa|spirits?|vodka|gin|rum|whisky|whiskey|bourbon|scotch|tequila|mezcal|brandy|cognac|sake|soju|shochu|baijiu|mirin|ciders?|liqueur|cocktails?|champagne|prosecco|cava|sparkling|spritz|aperol|mimosa|bellini|sangria|martini|negroni|mojito|daiquiri|port|sherry|vermouth|mead|alcohol)\b"#, options: .regularExpression) != nil
+            let alcohol = isAlcohol(n)
             let fibre = n.range(of: #"\b(cocoa|cacao|bran|chia|flax|linseed|psyllium|fibre)\b"#, options: .regularExpression) != nil
             // (not from macros that weigh more than the food itself: they're wrong too, and the "fix" made it worse)
             let heavy = grams.map { pp + cc + ff > $0 * 1.05 } ?? false

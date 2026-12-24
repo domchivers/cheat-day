@@ -63,6 +63,12 @@ final class FoodBenchmarkTests: XCTestCase {
     }
 
     func testAlcoholIsntFlagged() {
+        // named by the grape, not the word wine (24 Dec): half a 750 ml bottle over two glasses
+        for wine in ["Lindeman's Bin 65 Chardonnay", "Penfolds Shiraz", "Oyster Bay Sauvignon Blanc", "Pinot noir", "Whispering Angel Rosé"] {
+            XCTAssertTrue(Sanity.check(name: wine, grams: 187, kcal: 140, p: 0.2, c: 2, f: 0).flags.isEmpty, wine)
+        }
+        // food with too many calories for its macros is still pointed out
+        XCTAssertFalse(Sanity.check(name: "Margarita pizza", grams: 187, kcal: 440, p: 10, c: 20, f: 5).flags.isEmpty)
         XCTAssertTrue(Sanity.check(name: "Dry red wine", grams: 250, kcal: 210, p: 0, c: 7, f: 0).flags.isEmpty)
         // (5 Dec) champagne was flagged "a lot more than its protein, carbs and fat make"
         XCTAssertTrue(Sanity.check(name: "Champagne", grams: 300, kcal: 180, p: 0, c: 3, f: 0).flags.isEmpty)
