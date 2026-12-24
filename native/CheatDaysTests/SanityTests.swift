@@ -97,6 +97,13 @@ final class SanityTests: XCTestCase {
         XCTAssertEqual(Sanity.range("Eggs")?.label, "eggs")
         XCTAssertEqual(Sanity.range("White sandwich bread")?.label, "bread")
         XCTAssertNil(Sanity.range("Eggplant"), "not an egg")
+        // 24 Dec: a Kinder Surprise at 545 kcal a 100 g was "off for eggs (usually 125–210)"
+        for sweet in ["Kinder Surprise egg", "Cadbury Creme Egg", "Easter egg, milk chocolate", "Mini eggs"] {
+            let r = Sanity.range(sweet)
+            XCTAssertEqual(r?.label, "a chocolate egg", sweet)
+            XCTAssertTrue((r?.lo ?? 0) < 440 && (r?.hi ?? 0) > 545, sweet)
+        }
+        for hens in ["Egg, fried", "Eggs, scrambled with cheese", "Boiled eggs"] { XCTAssertEqual(Sanity.range(hens)?.label, "eggs", hens) }
         XCTAssertNil(Sanity.range("Rolled oats"), "not a roll")
         XCTAssertNil(Sanity.range("Bunch of coriander"), "not a bun")
     }

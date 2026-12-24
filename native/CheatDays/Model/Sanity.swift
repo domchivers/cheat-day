@@ -94,6 +94,11 @@ enum Sanity {
         if has(["mayo", "aioli"]) { return mentions(["light", "lite", "low fat", "reduced"]) ? Range(label: "light mayonnaise", lo: 200, hi: 420, proteinMax: 2)
                                                                                        : Range(label: "mayonnaise", lo: 560, hi: 740, proteinMax: 2) }
         func word(_ p: String) -> Bool { n.range(of: p, options: .regularExpression) != nil }
+        // an egg made of chocolate isn't a hen's: a Kinder Surprise (545 kcal a 100 g, right) was called off for eggs, 24 Dec
+        if word(#"\beggs?\b"#) && !mentions(["custard", "cake", "tart", "pudding"])
+            && mentions(["kinder", "chocolate", "choc", "cadbury", "creme egg", "easter", "mini egg", "surprise egg", "candy"]) {
+            return Range(label: "a chocolate egg", lo: 380, hi: 620, proteinMax: 13)
+        }
         if word(#"\beggs?\b"#) && !mentions(["noodle", "nog", "egg white", "pasta", "fried rice", "scotch"]) {
             return Range(label: "eggs", lo: 125, hi: 210, proteinMax: 14)
         }
