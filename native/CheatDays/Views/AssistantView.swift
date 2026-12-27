@@ -1172,6 +1172,9 @@ struct AssistantView: View {
            !book.namesAnother(t, than: str(dict(last.result?["recipe"])["name"])) { return nil }
         let found = book.find(t, left: store.left)
         guard found.verdict != .ai, let best = found.top.first else { return nil }
+        // (27 Dec) only when a standard recipe is what they mean: leftovers and their own recipes are the assistant's
+        let mine: [String] = list(store.doc["meals"]).filter { $0["saved"] as? Bool == true }.prefix(30).map { str($0["name"]) }
+        guard await Assistant.bookSuits(t, saved: mine) else { return nil }
         let made = book.card(best)
         let reply = book.reply(found, changes: made.changes)
         var r: JSON = ["kind": "recipe", "recipe": made.recipe, "reply": reply, "engine": "book"]

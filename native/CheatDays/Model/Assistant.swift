@@ -240,6 +240,30 @@ enum Assistant {
     }
 
     @MainActor
+    /// Their saved recipes that the message names (two of a name's words, or all of a one-word name), each with every
+    /// ingredient and step, so a change asked for is made to theirs. Two at most.
+    static func ownRecipes(_ meals: [JSON], asking: String) -> String {
+        let small: Set<String> = ["with", "the", "a", "an", "my", "in", "on", "no"]   // not what a recipe is called for
+        let said = Set(FoodTable.words(asking)).subtracting(small)
+        guard !said.isEmpty else { return "" }
+        var hits: [(meal: JSON, n: Int)] = []
+        for m in meals where m["saved"] as? Bool == true && !CheatDays.list(m["items"]).isEmpty {
+            let w = Set(FoodTable.words(str(m["name"]))).subtracting(small), n = w.intersection(said).count
+            if n > 0, n >= min(2, w.count) { hits.append((m, n)) }
+        }
+        guard !hits.isEmpty else { return "" }
+        let lines: [String] = hits.sorted { $0.n > $1.n }.prefix(2).map { h -> String in
+            let m = h.meal
+            let ings: [String] = CheatDays.list(m["items"]).map { i -> String in
+                let g = num(i["grams"]) ?? num(i["servingSize"]) ?? 0, k = num(i["kcal"]) ?? num(i["kcalPerServing"]) ?? 0
+                return "\(str(i["name"]))\(g > 0 ? " \(Int(g.rounded())) g" : "")\(k > 0 ? " \(Int(k.rounded())) kcal" : "")"
+            }
+            let steps: [String] = (m["steps"] as? [String]) ?? []
+            return "\"\(str(m["name"]))\", makes \(Int(num(m["portions"]) ?? 1)): \(ings.joined(separator: "; "))\(steps.isEmpty ? "" : ". Steps: " + steps.joined(separator: " "))"
+        }
+        return "Recipes of their own that this message may mean, exactly as they saved them (use one only when they ask to cook, change or adapt it; a food they say they ate is still a log):" + "\n" + lines.joined(separator: "\n") + "\n"
+    }
+
     static func context(_ store: Store, skip: String = "", asking: String = "", leaving: String? = nil, back: Bool? = nil) -> String {
         // (leaving: the meal a meal chat put on, which its tally already counts: "left today" is from before the meal)
         let items = store.todayItems.filter { (it: JSON) -> Bool in leaving == nil || str(it["id"]) != leaving }
@@ -263,6 +287,8 @@ enum Assistant {
         c += "Recent days, by meal (when they mention a past meal, find it here by the meal they name: yesterday's dinner is under Yesterday, Dinner):\n\(past.isEmpty ? "none yet" : past)\n"
         if !chats.isEmpty { c += "Their other chats with you in the last week (when they mention food from before, it may be here):\n\(chats)\n" }
         c += "Things they often have: \(store.quickEntries.prefix(8).map(\.name).joined(separator: ", ")). Their saved meals: \(meals.isEmpty ? "none" : meals).\n"
+        // (27 Dec) a saved recipe they name comes in full: "my pepperoni pizza as a buffalo blue cheese one" was made up from nothing
+        c += ownRecipes(CheatDays.list(store.doc["meals"]), asking: asking)
         if !loves.isEmpty || !avoid.isEmpty { c += "Foods they love: \(loves.isEmpty ? "not said" : loves). Never suggest: \(avoid.isEmpty ? "nothing" : avoid).\n" }
         c += "Raw meat and fish per 100 g raw, skinless, from their country's food table: \(FoodTable.rawMeatLine()).\n"
         c += store.habitsContext
@@ -279,7 +305,7 @@ enum Assistant {
     - estimate: a food or plate to log, as one portion with honest kcal and macros, broken into parts (each component with its cooked grams; oil, butter and the sauces in or on it as separate parts). Each thing is counted once: a part that's a whole dish or bake is only what isn't a part of its own (takeaway fried rice whose chicken, egg and oil are their own parts is just the rice; a cookie whose chocolate is its own part is just the plain cookie, named as baked: "Cookie, plain, baked", never "dough", which is the raw food). With no photo, a café, bakery, pub or takeaway serving is sized as it's served where they live, not as a home or packet serving (in Australia a café slice of banana bread is 120 to 150 g, a pub schnitzel 250 to 350 g with about 200 g of chips, a kebab 450 to 550 g whole, a takeaway fried rice, noodle or curry main 450 to 550 g and a tub of takeaway rice 320 to 360 g; American servings run bigger still), and fried chips as fried, never as boiled potato. With a photo, the size is what the photo shows. Cooking fat is its own part only when the food shows it or the dish is made with it (fried, stir-fried, roasted in oil, glossy, sauced or dressed), at measured amounts for the weight of the finished dish: about 5 g of oil per 100 g of fried rice or stir-fried vegetables, 6 to 8 g per 100 g of a noodle stir-fry or a stir-fried meat dish (a 500 g takeaway pad thai about 30 to 40 g); a curry house's butter, korma or tikka sauce about 150 to 200 kcal a 100 g. Plain, steamed, boiled, grilled, raw or dry-looking food gets no oil or butter part unless they say it had some. Never lean high, in grams or in fat: food eaten out has more calories because the serving is bigger, which its size already counts, not because it is richer for its weight, so give the amount that is most likely. The oil is counted once: with it as its own part, the stir-fried base is named plain cooked ("Rice, white, boiled", "Rice noodles, boiled"), never fried; deep-fried, battered or crumbed food (chips, schnitzel, battered fish, tempura) is named fried and carries its own oil, with no oil part for it. A meal named only by its base, which people nearly always eat with more ("pasta", "a curry", "a salad"), is the usual everyday dish with its sauce or dressing (pasta with a tomato and mince sauce and some cheese), never the plain base: say in a few words what you took it as.
     - plan: 3 to 5 things for the rest of today that fit the calories left, close the protein gap as far as sensible, and leave room for one treat.
     - edit: they're correcting today's list ("I only had 2 eggs", "remove the toast", "add a banana"), or naming several separate foods at once ("110g cabbage, 170g cucumber": one add each): target is the name of the item on today's list to change or remove, and for add the meal it goes in (Breakfast, Lunch, Dinner or Snacks) when they've said or clearly meant one, else empty ("put the croissant in breakfast and the rest as a snack" on a card not yet added: one add for the croissant with target Breakfast and one for the rest with target Snacks, nothing removed); for add and update give the plain food name, its grams and the new kcal and macros. Or logging exercise: action workout with activity (Walk, Run, Cycle, Swim, Gym weights, HIIT, Yoga / stretch, Football, Tennis / padel, Hike, Rowing, Elliptical, Dance, Boxing, Climbing), minutes and effort (easy, moderate, hard).
-    - recipe: a dish to cook with realistic ingredient amounts, kcal and macros per ingredient (standard reference values, so they add up), and short method steps. Respect any calorie limit they give. A dish named for protein (a protein pizza, protein pancakes) is still the real dish: get the protein from ingredients that keep it that (vital wheat gluten or a high-protein flour in a proper yeast dough, more or leaner meat, lower-fat cured meats, higher-protein cheese), never a diet stand-in (no protein powder in a savoury dish, no yoghurt, cauliflower or chicken base instead of a dough, no egg whites in place of whole eggs, no courgette for pasta).
+    - recipe: a dish to cook with realistic ingredient amounts, kcal and macros per ingredient (standard reference values, so they add up), and short method steps. Respect any calorie limit they give. A dish named for protein (a protein pizza, protein pancakes) is still the real dish: get the protein from ingredients that keep it that (vital wheat gluten or a high-protein flour in a proper yeast dough, more or leaner meat, lower-fat cured meats, higher-protein cheese), never a diet stand-in (no protein powder in a savoury dish, no yoghurt, cauliflower or chicken base instead of a dough, no egg whites in place of whole eggs, no courgette for pasta). Every dish is made the way it normally is: never put a lighter stand-in in a recipe they didn't ask for (cauliflower rice for rice, courgette for pasta or noodles, lettuce for a bun or wrap, yoghurt for cream), and never say they wanted something they haven't said in this conversation or their notes. Food they say is left over or already cooked (leftover turkey, last night's rice, a roast from yesterday) is cooked and ready: build the dish around it at its cooked weight, named and tagged cooked, never a recipe that cooks that food from raw. Asked for another, a different one, more ideas or anything else, give a dish that is different from every recipe already in this conversation, another kind of dish cooked another way (after a fried rice and a stir-fry: a pie, a soup, a pasta bake, a toastie or a curry, not noodles stir-fried the same way), never the same dish again with other amounts; a kind of food asked for while cooking ("something Indian?") is a recipe of that kind with the same main food they're using up. When they say they don't have an ingredient, or have run out of one, give the recipe again as a recipe without it, using what a home cook would put in its place from common things, and say in a few words what you used (a message that carries on from one, \"or garam masala or cauliflower\" after \"don't have curry powder\", means they have none of those either: every one comes off the card); when they ask how to make a blend or sauce from basics, put those basics on the card with their amounts. Don't ask which they'd rather when one ordinary choice is clear (no cauliflower: plain rice). The same ingredient again in a later recipe has the same calories and macros per gram as before. A recipe of their own given below that they ask to change, adapt or make into something else ("my pepperoni pizza as a buffalo blue cheese one") is changed from theirs: keep its name's base, its portions and every ingredient and amount their description doesn't touch (the dough stays their dough), change only what the description needs, take off what the old one was named for and what the new one wouldn't have (a pepperoni and jalapeño pizza made into a buffalo blue cheese one loses the pepperoni and the jalapeños, and the tomato base once the buffalo sauce is the base), rewrite the steps that change, and name it for what it now is.
     - lighter: a lighter way to have something, with tips and the lighter serving's numbers.
     - "How much X can I have" (for some calories, or what's left): an estimate of that amount, so they can add it with one tap.
     Hard rules:
@@ -653,7 +679,7 @@ enum Assistant {
             // (what's been taken out on the card isn't in it any more; serves as many as the card says now)
             if let r = t.result, let rc = r["recipe"] as? JSON {
                 let inIt = CheatDays.list(rc["ingredients"]).filter { $0["removed"] as? Bool != true }
-                line += " [recipe \(str(rc["name"])), serves \(Int(num(rc["portions"]) ?? 1)): \(inIt.map { "\(str($0["name"])) \(Int(num($0["grams"]) ?? 0)) g" }.joined(separator: ", "))]"
+                line += " [recipe \(str(rc["name"])), serves \(Int(num(rc["portions"]) ?? 1)): \(inIt.map { "\(str($0["name"])) \(Int(num($0["grams"]) ?? 0)) g \(Int((num($0["kcal"]) ?? 0).rounded())) kcal" }.joined(separator: ", "))]"
             }
             return line
         }.joined(separator: "\n")
@@ -1092,6 +1118,26 @@ enum Assistant {
         // tested on a DoorDash page in tools/ai-test/spot-check.js: Chicken Burger 2280, Gami Chips 3042, Cheese Snowy Chips 2550
         "listing": ["type": "array", "description": "when a photo is a menu or a delivery-app page: each dish on it with the energy it shows, kJ as printed (kcal × 4.184 if it shows kcal); a price is not energy, so a menu that shows only prices lists nothing; else empty",
                     "items": ["type": "object", "required": ["name", "kj"], "properties": ["name": ["type": "string"] as JSON, "kj": ["type": "number"] as JSON] as JSON] as JSON] as JSON] as JSON]
+
+    /// Kept word for word with tools/ai-test/book-suits-check.js.
+    static func bookAsk(_ message: String, saved: [String]) -> String {
+        """
+        A message to the assistant in a food diary app. The app has a book of standard recipes, each cooked from scratch with raw ingredients. Would one of those answer this message?
+        book true: they want a dish or a kind of dish to cook, with nothing that a standard recipe can't meet ("something Korean with chicken for dinner", "recipe for laksa", "what can I make with mince", "a quick high protein pasta").
+        book false: they want to use up food that is already cooked or left over from a meal ("what to make with the leftover turkey from Christmas dinner", "got cold roast chicken, ideas?", "last night's rice"); or they mean a recipe of their own, to cook, change, adapt or turn into something else ("my pepperoni pizza but buffalo blue cheese")\(saved.isEmpty ? "" : ", theirs being: " + saved.joined(separator: ", ")); or it isn't asking for something to cook.
+        Their message: "\(message)"
+        """
+    }
+
+    /// Before the recipe book answers on its own: is a standard recipe what they mean? Judged by the quick model, not a
+    /// list of words (27 Dec: "What to make with the left over turkey from Christmas dinner?" got a 1.5 kg raw turkey
+    /// breast roast). With no answer (offline), the book answers as before.
+    @MainActor
+    static func bookSuits(_ message: String, saved: [String]) async -> Bool {
+        let schema: JSON = ["type": "object", "required": ["book"], "properties": ["book": ["type": "boolean"] as JSON] as JSON]
+        guard let r = await Gemini.askClaude("quick", schema: schema, parts: [["text": bookAsk(message, saved: saved)]]) else { return true }
+        return r["book"] as? Bool != false
+    }
 
     /// The quick model names what's in the photos (a second or two), before the careful one sizes it all.
     @MainActor
@@ -2173,7 +2219,14 @@ enum Assistant {
                     let per = (num(o["protein_g"]) ?? 0) / (num(o["grams"]) ?? 1)
                     return said > 0.02 && per > 0 && abs(said - per) <= 0.03 * per
                 }
-            guard let o = found, let og = pos(o["grams"]) else { return x }
+            // (27 Dec) the same food again at another weight keeps its calories a gram: leftover turkey was 405 kcal for
+            // 300 g in one recipe and 115 kcal for 250 g in the next
+            let same: JSON? = found != nil ? nil : like.first { o in
+                guard sameNamed(str(o["name"]), str(x["name"])), sameCooking(str(x["name"]), str(o["name"])), sameCooking(str(o["name"]), str(x["name"])), let og = pos(o["grams"]), let ok = pos(o["kcal"]) else { return false }
+                let per = ok / og, now = (num(x["kcal"]) ?? 0) / g
+                return abs(now - per) > 0.35 * per   // far apart: a slip, not another cut or brand
+            }
+            guard let o = found ?? same, let og = pos(o["grams"]) else { return x }
             let f = g / og
             var out = x
             out["kcal"] = ((num(o["kcal"]) ?? 0) * f).rounded()

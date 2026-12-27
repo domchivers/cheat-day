@@ -476,6 +476,30 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(num(Assistant.steadyRecipe(table, asked: more, earlier: [])[0]["kcal"]), 98)
     }
 
+    /// The same food again in the next recipe, at another weight, keeps its calories a gram (27 Dec: leftover turkey was
+    /// 405 kcal for 300 g in one recipe and 115 kcal for 250 g in the one after). Raw isn't cooked, and a near number stands.
+    func testTheSameFoodAgainKeepsItsCaloriesAGram() {
+        let before: [JSON] = [["name": "Turkey breast, cooked, leftover", "grams": 300, "kcal": 405, "protein_g": 90, "carbs_g": 0, "fat_g": 4.5]]
+        let slip: [JSON] = [["name": "Turkey breast, cooked, leftover", "grams": 250, "kcal": 115, "protein_g": 21, "carbs_g": 0, "fat_g": 0.5]]
+        let kept: JSON = Assistant.steadyRecipe(slip, asked: slip, earlier: before)[0]
+        XCTAssertEqual(num(kept["kcal"]) ?? 0, 338, accuracy: 1)        // 405 x 250 / 300
+        XCTAssertEqual(num(kept["protein_g"]) ?? 0, 75, accuracy: 0.1)
+        let near: [JSON] = [["name": "Turkey breast, cooked, leftover", "grams": 250, "kcal": 370, "protein_g": 74, "carbs_g": 0, "fat_g": 8]]
+        XCTAssertEqual(num(Assistant.steadyRecipe(near, asked: near, earlier: before)[0]["kcal"]), 370)
+        let raw: [JSON] = [["name": "Turkey breast, raw", "grams": 250, "kcal": 262, "protein_g": 58, "carbs_g": 0, "fat_g": 3]]
+        XCTAssertEqual(num(Assistant.steadyRecipe(raw, asked: raw, earlier: before)[0]["kcal"]), 262)
+    }
+
+    /// Their saved recipe comes along in full when the message names it, and not when it doesn't.
+    func testASavedRecipeNamedComesInFull() {
+        let mine: [JSON] = [["id": "m1", "name": "Spicy Pepperoni Protein Pizza", "portions": 1, "saved": true, "steps": ["Knead the dough."],
+            "items": [["name": "Vital wheat gluten", "grams": 40, "kcal": 148] as JSON, ["name": "Pepperoni, turkey", "grams": 45, "kcal": 110] as JSON]]]
+        let named = Assistant.ownRecipes(mine, asking: "Turn my pepperoni pizza into a buffalo blue cheese pizza")
+        XCTAssertTrue(named.contains("Vital wheat gluten 40 g 148 kcal")); XCTAssertTrue(named.contains("Knead the dough."))
+        XCTAssertEqual(Assistant.ownRecipes(mine, asking: "2 eggs and toast"), "")
+        XCTAssertEqual(Assistant.ownRecipes(mine, asking: "had a pizza at the pub"), "")   // one word of a four-word name
+    }
+
     /// No check leaves a part with numbers that can't be true: it goes back to the AI's own (the owner's hotpot, 15 Nov:
     /// the soup base drunk came out at 793 kcal for 26 g).
     func testAPartThatCantBeTrueGoesBackToTheAIsNumbers() {
