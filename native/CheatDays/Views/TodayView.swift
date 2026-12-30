@@ -31,6 +31,7 @@ struct TodayView: View {
     @State private var clock = TodayView.clockKey()   // the day and the hour, so midnight, 5am and the meal times redraw the page
     @State private var addChoice: MealChoice?
     @State private var editing: EditTarget?
+    @State private var pastId: String?
     @State private var flow: WebFlow?
     @State private var showCheckIn = false
     /// -demo-clean: Today with only Left to eat and the meals, for the marketing video (26 Nov, the light reel)
@@ -755,6 +756,7 @@ struct TodayView: View {
                 ForEach(lines) { line in
                     Button { tap(line.item, meal: meal) } label: { FoodRow(item: line.item, hint: offset == 0 ? .open : .add) }
                         .buttonStyle(.plain)
+                        .modifier(PastAdd(item: line.item, id: line.id, asking: $pastId) { addToToday(line.item) })
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             // a past day's food can go too, if it has an id to find it by (filed since late October)
                             if offset == 0 || !str(line.item["id"]).isEmpty {
@@ -831,12 +833,17 @@ struct TodayView: View {
         if offset == 0 {
             editing = EditTarget(basis: FoodMath.basisOf(item), kcal: num(item["kcal"]), editId: str(item["id"]), meal: meal)
         } else {
-            // straight onto today, staying on this day so the next one can be tapped, with the banner (and its Undo) saying
-            // so. It used to ask first in a dialog that iOS 26 floats away from the row, then jump to today (30 Dec)
-            store.logDay = nil
-            store.add(FoodMath.basisOf(item), kcal: num(item["kcal"]) ?? 0, meal: Meals.now)
-            if let u = store.undo { withAnimation(.snappy) { store.undo = Store.Undo(ids: u.ids, label: "Added to today: \(str(item["name"]))", at: u.at, day: u.day) } }
+            pastId = str(item["id"]).isEmpty ? nil : str(item["id"])
+            if pastId == nil { addToToday(item) }   // an old food with no id to hang the question on: straight on
         }
+    }
+
+    /// A past day's food onto today, staying on that day so the next one can be tapped: the banner (and its Undo) says
+    /// it went on. It used to jump back to today each time (30 Dec, the owner: "annoying if you want to add multiple").
+    private func addToToday(_ item: JSON) {
+        store.logDay = nil
+        store.add(FoodMath.basisOf(item), kcal: num(item["kcal"]) ?? 0, meal: Meals.now)
+        if let u = store.undo { withAnimation(.snappy) { store.undo = Store.Undo(ids: u.ids, label: "Added to today: \(str(item["name"]))", at: u.at, day: u.day) } }
     }
 
     private func undoBanner(_ u: Store.Undo) -> some View {
@@ -1507,5 +1514,20 @@ struct FixNumbers: View {
         b["kcal"] = Int(k.rounded())
         store.perform(["type": "tweak", "id": id, "item": b])
         done()
+    }
+}
+
+/// "Add to today?" for a past day's food, asked from its own row: iOS 26 shows the question as a bubble pointing at
+/// whatever it's attached to, and on the whole page it floated near the bottom, nowhere near the food (30 Dec).
+struct PastAdd: ViewModifier {
+    let item: JSON
+    let id: String
+    @Binding var asking: String?
+    let add: () -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(str(item["name"]), isPresented: Binding(get: { asking == id }, set: { if !$0, asking == id { asking = nil } }), titleVisibility: .visible) {
+            Button("Add to today") { add() }
+        } message: { Text("\(Fmt.int(num(item["kcal"]) ?? 0)) kcal, the same amount as that day") }
     }
 }
