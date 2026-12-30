@@ -93,6 +93,11 @@ final class ChatScanTests: XCTestCase {
         XCTAssertEqual(num(parts[0]["grams"]), 220); XCTAssertEqual(num(parts[1]["kcal"]), 38)
         XCTAssertEqual(num(dict(out["estimate"])["portion_g"]), 300)
         XCTAssertEqual(str(out["reply"]), "Got it, 220 g. Tap Add to put it on.")
+        // a different food, not a different amount: the part takes its new name and loses the old table match
+        let thigh: JSON = ["name": "Chicken", "portion_g": 880, "parts": [["name": "Chicken thigh, raw, skinless", "usda_name": "Chicken, thigh, raw", "tags": "raw", "grams": 880, "kcal": 915, "numbers_from": "estimate"] as JSON]]
+        let swap: JSON = ["action": "update", "target": "Chicken thigh, raw, skinless", "name": "Chicken breast, raw, skinless", "grams": 880, "kcal": 932, "protein_g": 198, "fat_g": 15]
+        let b = list(dict(Assistant.onCard(["kind": "edit", "reply": "Switched to breast.", "edit": ["actions": [swap]] as JSON], card: thigh, added: false, today: [])["estimate"])["parts"])
+        XCTAssertEqual(str(b.first?["name"]), "Chicken breast, raw, skinless"); XCTAssertEqual(str(b.first?["usda_name"]), ""); XCTAssertEqual(num(b.first?["kcal"]), 932)
         // added already, or on today's list: today's list is what changes
         XCTAssertEqual(str(Assistant.onCard(a, card: card, added: true, today: [])["kind"]), "edit")
         XCTAssertEqual(str(Assistant.onCard(a, card: card, added: false, today: ["Chobani Greek Yogurt Plain"])["kind"]), "edit")
