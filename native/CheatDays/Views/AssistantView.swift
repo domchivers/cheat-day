@@ -208,6 +208,9 @@ struct AssistantView: View {
             .photosPicker(isPresented: $library, selection: $picked, maxSelectionCount: max(1, Assistant.maxPhotos - pending.count), matching: .images)
             .onChange(of: picked) { _, items in if !items.isEmpty { Task { await load(items) } } }
             .onChange(of: showChats) { _, open in KeyboardDone.quiet = !open }   // past chats keep their Done
+            // the chat box never has the Done bar, whatever a sheet opened from here left behind: with the bar on, the next
+            // redraw (a return) took it off again and the box dropped its 44 points (30 Dec, the owner: "the button drops")
+            .onChange(of: typing) { _, on in if on { KeyboardDone.quiet = true; KeyboardDone.strip() } }
             .onChange(of: amount == nil) { _, none in KeyboardDone.quiet = none }   // and How much, for its number pad
             .onDisappear { KeyboardDone.quiet = false }
             .onAppear {

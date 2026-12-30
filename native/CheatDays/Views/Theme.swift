@@ -591,6 +591,14 @@ enum KeyboardDone {
     static var quiet = false
 
     private static let tag = 0xD0E   // marks our bar, so it's put on once
+
+    /// Our bar off the field that has the keyboard, when it got one before its screen said it wants none.
+    static func strip() {
+        UIResponder.current = nil
+        UIApplication.shared.sendAction(#selector(UIResponder.cdFindCurrent), to: nil, from: nil, for: nil)
+        if let f = UIResponder.current as? UITextField, f.inputAccessoryView?.tag == tag { f.inputAccessoryView = nil; f.reloadInputViews() }
+        else if let v = UIResponder.current as? UITextView, v.inputAccessoryView?.tag == tag { v.inputAccessoryView = nil; v.reloadInputViews() }
+    }
     /// SwiftUI gives its text fields an (empty) accessory view of its own, so ours replaces whatever's there: nothing
     /// in the app uses SwiftUI's keyboard toolbar any more.
     private static func attach(_ field: Any?) {
