@@ -32,8 +32,6 @@ struct TodayView: View {
     @State private var addChoice: MealChoice?
     @State private var editing: EditTarget?
     @State private var flow: WebFlow?
-    @State private var pastItem: JSON?
-    @State private var showPast = false
     @State private var showCheckIn = false
     /// -demo-clean: Today with only Left to eat and the meals, for the marketing video (26 Nov, the light reel)
     private var clean: Bool { ProcessInfo.processInfo.arguments.contains("-demo-clean") }
@@ -330,12 +328,6 @@ struct TodayView: View {
                 flow = nil
                 Task { try? await Task.sleep(nanoseconds: 1_500_000_000); await store.sync() }
             }
-            .confirmationDialog(str(pastItem?["name"]), isPresented: $showPast, titleVisibility: .visible) {
-                Button("Add to today") {
-                    if let it = pastItem { store.add(FoodMath.basisOf(it), kcal: num(it["kcal"]) ?? 0, meal: Meals.now) }
-                    withAnimation(.snappy) { offset = 0 }
-                }
-            } message: { Text("\(Fmt.int(num(pastItem?["kcal"]) ?? 0)) kcal, the same amount as that day") }
         }
     }
 
@@ -839,7 +831,11 @@ struct TodayView: View {
         if offset == 0 {
             editing = EditTarget(basis: FoodMath.basisOf(item), kcal: num(item["kcal"]), editId: str(item["id"]), meal: meal)
         } else {
-            pastItem = item; showPast = true
+            // straight onto today, staying on this day so the next one can be tapped, with the banner (and its Undo) saying
+            // so. It used to ask first in a dialog that iOS 26 floats away from the row, then jump to today (30 Dec)
+            store.logDay = nil
+            store.add(FoodMath.basisOf(item), kcal: num(item["kcal"]) ?? 0, meal: Meals.now)
+            if let u = store.undo { withAnimation(.snappy) { store.undo = Store.Undo(ids: u.ids, label: "Added to today: \(str(item["name"]))", at: u.at, day: u.day) } }
         }
     }
 
