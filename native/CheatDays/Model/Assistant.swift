@@ -2168,11 +2168,13 @@ enum Assistant {
             // numbers, whatever it's been checked against since. Their 142 g of boiled thigh (229 kcal, all of 220 g
             // raw) was looked up again as raw thigh, matched the 220 g raw card by its protein per gram, and came out
             // as 142 g of raw thigh: 148 kcal.
+            // (31 Dec) of the same meat: 100 g of "Nando's marinated chicken breast, batch share" (159 kcal) was taken for
+            // the 100 g of Nando's marinade scanned earlier in the chat, and became the marinade: 100 kcal, 1.7 g protein
+            let meats = proteins(str(p["name"]))
             let exact = old.first { o in
                 let own = ["them", "label"].contains(str(o["numbers_from"])) || ["them", "label"].contains(str(o["src"]))
-                return own && abs((num(o["grams"]) ?? 0) - g) < 1 && soundsLike(str(o["name"]), words)
+                return own && abs((num(o["grams"]) ?? 0) - g) < 1 && proteins(str(o["name"])) == meats && soundsLike(str(o["name"]), words)
             }
-            let meats = proteins(str(p["name"]))
             let found = exact ?? old.first { o in
                 // not another mix of meats ("beef rolls" after "beef and lamb rolls")
                 if proteins(str(o["name"])) != meats { return false }

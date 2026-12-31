@@ -476,6 +476,15 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(num(Assistant.steadyRecipe(table, asked: more, earlier: [])[0]["kcal"]), 98)
     }
 
+    /// A share of a marinated batch isn't the marinade because it weighs the same (31 Dec: 100 g of the chicken became
+    /// the 100 g of Nando's marinade scanned earlier, 100 kcal for 159).
+    func testAShareOfTheBatchIsNotItsSauceOfTheSameWeight() {
+        let sauce: JSON = ["parts": [["name": "Nando's Quick Marinade", "grams": 100, "kcal": 100, "protein_g": 1.7, "carbs_g": 10.1, "fat_g": 5.5, "numbers_from": "label"] as JSON]]
+        let share: JSON = ["parts": [["name": "Nando's marinated chicken breast, batch share", "grams": 100, "kcal": 159, "protein_g": 33, "carbs_g": 0, "fat_g": 1.2, "numbers_from": "them"] as JSON]]
+        let kept: JSON = CheatDays.list(Assistant.steady(share, earlier: [sauce])["parts"])[0]
+        XCTAssertEqual(num(kept["kcal"]), 159); XCTAssertEqual(num(kept["protein_g"]), 33)
+    }
+
     /// The same food again in the next recipe, at another weight, keeps its calories a gram (27 Dec: leftover turkey was
     /// 405 kcal for 300 g in one recipe and 115 kcal for 250 g in the one after). Raw isn't cooked, and a near number stands.
     func testTheSameFoodAgainKeepsItsCaloriesAGram() {
