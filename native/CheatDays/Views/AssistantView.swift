@@ -22,6 +22,7 @@ struct AssistantView: View {
     @State private var scanning = false   // a barcode, with the Add sheet's scanner
     @State private var packs: [JSON] = []   // scanned, waiting over the box to go with the message (16 Dec; it was logged on its own)
     @State private var adding = false   // the ＋'s choices, over the box
+    @State private var boxTop: CGFloat = 1000   // where the box's top is on screen: is there room above it for the choices
     @State private var scanChoice = false   // a recipe on screen: swap the scanned pack into it, or add it to the message
     @Environment(\.accessibilityReduceMotion) private var stillMotion
     @State private var chatSwap: ChatSwapRef?   // a recipe card's ingredient, being swapped for your own food
@@ -1511,7 +1512,11 @@ struct AssistantView: View {
         .composerGlass(RoundedRectangle(cornerRadius: 26, style: .continuous))
         // (31 Dec) from the ＋ itself: over the box's top it went up under the title bar when the box was tall (a photo,
         // five lines and the keyboard), where its rows couldn't be pressed
-        .overlay(alignment: .bottomLeading) { addMenu.padding(.leading, 10).padding(.bottom, 50) }
+        // (31 Dec, later) over the box only when there's no room above it: there they covered the words being typed, and
+        // the text's selection handles showed through them
+        .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.frame(in: .global).minY } action: { (y: CGFloat) in boxTop = y }
+        .overlay(alignment: .topLeading) { if boxTop > 290 { addMenu.alignmentGuide(.top) { d in d[.bottom] } } }
+        .overlay(alignment: .bottomLeading) { if boxTop <= 290 { addMenu.padding(.leading, 10).padding(.bottom, 50) } }
         .overlay(alignment: .top) {
             if let p = speech.problem { Text(p).font(.caption).foregroundStyle(Theme.warn).padding(8).offset(y: -34) }
         }
@@ -1531,8 +1536,8 @@ struct AssistantView: View {
         if adding { Color.clear.contentShape(Rectangle()).onTapGesture { showChoices(false) }.accessibilityHidden(true) }
     }
 
-    /// What the ＋ offers: its foot 8 points above the ＋, over the box, wherever the box's top is (31 Dec: it sat on the
-    /// box's top edge, so a tall box pushed it under the title bar). It grows from the ＋'s corner.
+    /// What the ＋ offers: its foot 8 points above the box's top edge, or, when a tall box leaves no room there (31 Dec: it
+    /// went up under the title bar), 8 points above the ＋, over the box. It grows from the ＋'s corner.
     private var addMenu: some View {
         ZStack(alignment: .bottomLeading) {
             if adding {
@@ -1542,9 +1547,7 @@ struct AssistantView: View {
                     choice("Scan a barcode", "barcode.viewfinder") { if lastRecipe != nil { scanChoice = true } else { scanning = true } }
                 }
                 .padding(.vertical, 6).frame(width: 236)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1) }
-                .shadow(color: .black.opacity(0.25), radius: 18, y: 6)
+                .choicesGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .padding(.bottom, 8)
                 .transition(choicesIn)
             }
@@ -2035,6 +2038,14 @@ extension View {
     @ViewBuilder func composerGlass(_ shape: some Shape) -> some View {
         if #available(iOS 26, *) { glassEffect(.regular, in: shape) }
         else { background(Color(.secondarySystemBackground), in: shape) }
+    }
+    /// The ＋'s choices in the same glass as the ⋯ menu (31 Dec: "why doesn't it match the style of the glass??").
+    @ViewBuilder func choicesGlass(_ shape: some Shape) -> some View {
+        if #available(iOS 26, *) { glassEffect(.regular, in: shape) }
+        else {
+            background(.regularMaterial, in: shape).overlay { shape.stroke(Color.white.opacity(0.1), lineWidth: 1) }
+                .shadow(color: .black.opacity(0.25), radius: 18, y: 6)
+        }
     }
     @ViewBuilder func composerBar() -> some View {
         if #available(iOS 26, *) { self } else { background(.regularMaterial) }
