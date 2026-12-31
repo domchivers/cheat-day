@@ -484,7 +484,7 @@ final class AssistantTests: XCTestCase {
         let kept: JSON = Assistant.steadyRecipe(slip, asked: slip, earlier: before)[0]
         XCTAssertEqual(num(kept["kcal"]) ?? 0, 338, accuracy: 1)        // 405 x 250 / 300
         XCTAssertEqual(num(kept["protein_g"]) ?? 0, 75, accuracy: 0.1)
-        let near: [JSON] = [["name": "Turkey breast, cooked, leftover", "grams": 250, "kcal": 370, "protein_g": 74, "carbs_g": 0, "fat_g": 8]]
+        let near: [JSON] = [["name": "Turkey breast, cooked, leftover", "grams": 250, "kcal": 370, "protein_g": 68, "carbs_g": 0, "fat_g": 11]]   // (its protein a gram well off the earlier one: within 3% the batch rule copies it)
         XCTAssertEqual(num(Assistant.steadyRecipe(near, asked: near, earlier: before)[0]["kcal"]), 370)
         let raw: [JSON] = [["name": "Turkey breast, raw", "grams": 250, "kcal": 262, "protein_g": 58, "carbs_g": 0, "fat_g": 3]]
         XCTAssertEqual(num(Assistant.steadyRecipe(raw, asked: raw, earlier: before)[0]["kcal"]), 262)
