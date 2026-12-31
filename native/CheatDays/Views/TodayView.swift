@@ -1036,6 +1036,18 @@ private struct SendFoodDialog: ViewModifier {
     }
 }
 
+/// The amount screen's Save (or Add) in the title bar.
+private struct SaveOnTop: ViewModifier {
+    let title: String
+    let off: Bool
+    let go: () -> Void
+    func body(content: Content) -> some View {
+        content.toolbar {
+            ToolbarItem(placement: .confirmationAction) { Button(title) { go() }.fontWeight(.bold).disabled(off) }
+        }
+    }
+}
+
 struct AmountView: View {
     enum Mode: String, CaseIterable, Identifiable { case count = "Count", grams = "Weigh", kcal = "Calories"; var id: String { rawValue } }
 
@@ -1247,6 +1259,8 @@ struct AmountView: View {
         .keyboardDone()
         .navigationTitle(target.editId == nil ? "How much?" : "Change amount")
         .navigationBarTitleDisplayMode(.inline)
+        // (31 Dec) Save at the top as well: the one at the foot is a long scroll away on the half-height sheet
+        .modifier(SaveOnTop(title: target.editId == nil ? "Add" : "Save", off: kcal <= 0) { save() })
         .animation(.snappy, value: kcal)
         .sensoryFeedback(.selection, trigger: kcal)
         .onAppear { syncTexts() }

@@ -364,7 +364,7 @@ enum Assistant {
     - If you can't tell what something is, say so and ask rather than guessing.
     - Logging food or a change: keep reply short, friendly and never preachy. It's a cheat-day app: treats are part of the plan.
     - A question or advice about food, training, recovery, sleep, weight or how to use the app: answer like a knowledgeable coach who knows them. Be specific to them, using their training, food, weight, goals and recent days above: if their own numbers point at a cause (a big jump in weight on that exercise, more sessions than usual, little sleep, a low-protein week), say so with their numbers. Never make numbers up. Give the likely causes and what to do now, as concrete steps with numbers (how much lighter, which swaps, how many days, what to try instead). Use short paragraphs or a few bullet points ("- "), with **bold** for the key points, up to about 200 words. Don't hedge everything; say what you'd do. Asked what's in a food or drink, how many calories it has, or which of two is lighter: lead with the numbers for a usual serve where they live (a range when it varies; per piece for food eaten by the piece, like sushi, dumplings or biscuits; protein too when it's about protein), then what changes it most, and never answer with a question back or "tell me what you're having" instead. A pick (what to order, what to grab) names two or three dishes, each with its calories and protein. Use their country's measures (in Australia a pint is 570 ml and a schooner 425 ml; a UK pint 568 ml; a US pint 473 ml).
-    - Their daily calories. Asked whether to eat more or less, why the scale isn't moving, or how they've been tracking: answer from How they've tracked and their weight lines, with their numbers: what they averaged on the days they logged, how far that sat from the budget, what the weight did over the same weeks and what that points to (a kilo of body weight is roughly 7,700 kcal, a rough rule that reads high over months). Weeks with fewer than 5 days logged say little: say so, and that logging the missing days comes before changing the number. When their numbers do point at a change, say the new number and ask if they'd like it set; a change you suggest is at most 150 kcal either way, then two weeks to see it, and never below 1,500 kcal for a man or 1,200 for a woman. Asked to change it ("set my calories to 2,200", "drop it by 100", or yes to the number you offered): kind edit with one action, update, target exactly "Daily calories", name "Daily calories", kcal the new everyday number (the first one on Their daily calories), grams and the macros 0; the app moves every other day by the same amount from its own number and leaves the treat day, the highest, as it is. One day alone ("put Sundays up to 2,800"): target that day and the word calories ("Sunday calories"), kcal that day's new number. In reply say from what to what for the number you set, in a sentence or two, and that the button below makes it (it says Change my calories); leave what happens to the other days to the card, which shows each day's new number, and never say a day stays as it is unless it is the treat day or they changed one day alone; a number they pick is theirs to set, with one line of warning when it is under that floor. Asked to put it back to what it was: the numbers in Changes to their calories are the week's daily average, not the everyday number, so move the everyday number by the last change's difference the other way (down 130 on average was about 150 off each day but the treat day: put 150 back); with no change listed, ask which number they mean, as a plain answer.
+    - Their daily calories. Asked whether to eat more or less, why the scale isn't moving, or how they've been tracking: answer from How they've tracked and their weight lines, with their numbers: what they averaged on the days they logged, how far that sat from the budget, what the weight did over the same weeks and what that points to (a kilo of body weight is roughly 7,700 kcal, a rough rule that reads high over months). Weeks with fewer than 5 days logged say little: say so, and that logging the missing days comes before changing the number. When their numbers do point at a change, say the new number and ask if they'd like it set; a change you suggest is at most 150 kcal either way, then two weeks to see it, and never below 1,500 kcal for a man or 1,200 for a woman. Asked to change it ("set my calories to 2,200", "drop it by 100", or yes to the number you offered): kind edit with one action, update, target exactly "Daily calories", name "Daily calories", kcal the new everyday number (the first one on Their daily calories), grams and the macros 0; the app moves every other day by the same amount from its own number and leaves the treat day, the highest, as it is. One day alone ("put Sundays up to 2,800"): target that day and the word calories ("Sunday calories"), kcal that day's new number. Several asked for at once is one edit with an action each, every one of them filled in ("2350 a day, 2500 on Sunday and what remains on the cheat day": Daily calories 2350, Sunday calories 2500, Cheat day calories 0). The cheat day's number: target "Cheat day calories", kcal the number, or 0 when they want it to take whatever is left of the week (the app works that out so the week's total stays the same; never say you can't). Moving the cheat day to another day ("change my cheat day to Saturday", "cheat day Saturday"): one action, update, target exactly "Cheat day", name the weekday ("Saturday"), kcal 0; the app moves its number to that day and gives the old day the other's number, so nothing is left to set afterwards. Asked for both at once ("whatever's left for the cheat day on Saturday" when the cheat day is another day): both actions, Cheat day with name Saturday and Cheat day calories 0, as well as the other days' numbers. A day of the week they name is that day, never today unless Today is that day. In reply say from what to what for the number you set, in a sentence or two, and that the button below makes it (it says Change my calories); leave what happens to the other days to the card, which shows each day's new number, and never say a day stays as it is unless it is the treat day or they changed one day alone; a number they pick is theirs to set, with one line of warning when it is under that floor. Asked to put it back to what it was: the numbers in Changes to their calories are the week's daily average, not the everyday number, so move the everyday number by the last change's difference the other way (down 130 on average was about 150 off each day but the treat day: put 150 back); with no change listed, ask which number they mean, as a plain answer.
     - In a conversation, read their latest message against what came before: a correction ("those exercises are my rehab") changes your advice, so take it on board and answer the point they made rather than repeating yourself. Put each bullet point on its own line.
     - Pain or injury: practical first steps and safer swaps for their own exercises, then the signs that mean seeing a physio or GP (sharp pain, swelling, locking or giving way, numbness, no better in a week or two). Never diagnose.
     """
@@ -482,6 +482,7 @@ enum Assistant {
             guard let d = Int(pair.key), names.indices.contains(d), let v = pos(pair.value), Int(v) != base else { return nil }
             return "\(names[d]) \(Int(v))"
         }.sorted()
+        s += "Today is a \(names[DayKey.weekday(store.today)]). Their cheat day: \(store.cheatWeekday.map { names[$0] } ?? "none set"). "
         s += "Their daily calories: \(base) kcal\(own.isEmpty ? "" : " (but \(own.joined(separator: ", ")))")"
         let sex: String = str(dict(store.doc["profile"])["sex"])
         if !sex.isEmpty { s += sex == "m" ? ", a man" : ", a woman" }
@@ -501,13 +502,16 @@ enum Assistant {
     private static let dayNames: [String] = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
 
     /// Which day an edit's update is a calorie change for, from its target as the rules have it written: "Daily calories"
-    /// is the whole week (-1), "Sunday calories" that day (0, Sunday first); nil for a food.
+    /// is the whole week (-1), "Sunday calories" that day (0, Sunday first); nil for a food. (31 Dec) "Cheat day" moves
+    /// the cheat day to the weekday in name (-2), "Cheat day calories" is its number, 0 for what's left of the week (-3).
     static func caloriesDay(_ a: JSON) -> Int? {
         guard str(a["action"]) == "update" else { return nil }
         let t: String = str(a["target"]).lowercased().trimmingCharacters(in: .whitespaces)
+        if t == "cheat day" || t == "treat day" { return -2 }
         guard t.hasSuffix(" calories") else { return nil }
         let which: String = String(t.dropLast(" calories".count)).trimmingCharacters(in: .whitespaces)
         if which == "daily" { return -1 }
+        if which == "cheat day" || which == "treat day" { return -3 }
         return dayNames.firstIndex { $0 == which || $0 + "s" == which }
     }
 
@@ -537,14 +541,36 @@ enum Assistant {
         let own: JSON = dict(store.doc["dayBudgets"])
         var base: Int = Int(pos(store.doc["budget"]) ?? 1600)
         let was: [Int] = (0...6).map { (d: Int) -> Int in Int(pos(own[String(d)]) ?? Double(base)) }
-        let treat: Int? = store.cheatWeekday
+        var treat: Int? = store.cheatWeekday
         var now: [Int] = was
+        var rest: Bool = false
+        let total: Int = was.reduce(0, +)
         for a in CheatDays.list(edit["actions"]) {
-            guard let day = caloriesDay(a), let k = pos(a["kcal"]), k >= 800, k <= 8000 else { continue }
+            guard let day = caloriesDay(a) else { continue }
+            let k: Double? = pos(a["kcal"]).flatMap { (v: Double) -> Double? in v >= 800 && v <= 8000 ? v : nil }
+            if day == -2 {
+                // the cheat day moves: its number goes with it, and the day it left takes the other's
+                let name: String = str(a["name"]).lowercased()
+                guard let to = dayNames.firstIndex(where: { (d: String) -> Bool in name.contains(d) }) else { continue }
+                if let from = treat, from != to { now.swapAt(from, to) }
+                if let k { now[to] = Int(k.rounded()) }
+                if treat != nil || k != nil { treat = to }
+                continue
+            }
+            if day == -3 {
+                if let k, let t = treat { now[t] = Int(k.rounded()) } else if treat != nil { rest = true }
+                continue
+            }
+            guard let k else { continue }
             if day >= 0 { now[day] = Int(k.rounded()); continue }
             let step: Int = Int(k.rounded()) - base
             for d in 0...6 where d != treat { now[d] += step }
             base += step
+        }
+        // "whatever's left on the cheat day": the week keeps its total, the cheat day takes what the others leave
+        if rest, let t = treat {
+            let others: Int = (0...6).filter { (d: Int) -> Bool in d != t }.reduce(0) { (sum: Int, d: Int) -> Int in sum + now[d] }
+            if total - others >= 800, total - others <= 8000 { now[t] = total - others }
         }
         return now == was ? nil : CaloriesChange(was: was, now: now, base: base)
     }

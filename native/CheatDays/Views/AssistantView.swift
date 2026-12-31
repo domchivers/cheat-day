@@ -1509,7 +1509,9 @@ struct AssistantView: View {
         // so its own cursor and Paste menu still work
         .background { Color.clear.contentShape(Rectangle()).onTapGesture { typing = true } }
         .composerGlass(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay(alignment: .topLeading) { addMenu }
+        // (31 Dec) from the ＋ itself: over the box's top it went up under the title bar when the box was tall (a photo,
+        // five lines and the keyboard), where its rows couldn't be pressed
+        .overlay(alignment: .bottomLeading) { addMenu.padding(.leading, 10).padding(.bottom, 50) }
         .overlay(alignment: .top) {
             if let p = speech.problem { Text(p).font(.caption).foregroundStyle(Theme.warn).padding(8).offset(y: -34) }
         }
@@ -1529,9 +1531,8 @@ struct AssistantView: View {
         if adding { Color.clear.contentShape(Rectangle()).onTapGesture { showChoices(false) }.accessibilityHidden(true) }
     }
 
-    /// What the ＋ offers, sitting on the box itself: its foot 8 points above the box's top edge, on every phone. Over the
-    /// chat it was placed by the safe area, which the box drops below, so it hung some 37 points clear (1.5.55, 18 Dec).
-    /// It grows from the ＋'s corner.
+    /// What the ＋ offers: its foot 8 points above the ＋, over the box, wherever the box's top is (31 Dec: it sat on the
+    /// box's top edge, so a tall box pushed it under the title bar). It grows from the ＋'s corner.
     private var addMenu: some View {
         ZStack(alignment: .bottomLeading) {
             if adding {
@@ -1548,7 +1549,6 @@ struct AssistantView: View {
                 .transition(choicesIn)
             }
         }
-        .alignmentGuide(.top) { d in d[.bottom] }
     }
 
     private var choicesIn: AnyTransition {
