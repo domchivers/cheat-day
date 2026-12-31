@@ -483,6 +483,9 @@ final class AssistantTests: XCTestCase {
         let share: JSON = ["parts": [["name": "Nando's marinated chicken breast, batch share", "grams": 100, "kcal": 159, "protein_g": 33, "carbs_g": 0, "fat_g": 1.2, "numbers_from": "them"] as JSON]]
         let kept: JSON = CheatDays.list(Assistant.steady(share, earlier: [sauce])["parts"])[0]
         XCTAssertEqual(num(kept["kcal"]), 159); XCTAssertEqual(num(kept["protein_g"]), 33)
+        // and once a card is wrong, the same part worked again from their numbers isn't put back to it
+        let wrong: JSON = ["parts": [["name": "Nando's marinated chicken breast, batch share", "grams": 100, "kcal": 100, "protein_g": 1.7, "carbs_g": 10.1, "fat_g": 5.5, "numbers_from": "label"] as JSON]]
+        XCTAssertEqual(num(CheatDays.list(Assistant.keepingEarlier(share, wrong)["parts"])[0]["kcal"]), 159)
     }
 
     /// The same food again in the next recipe, at another weight, keeps its calories a gram (27 Dec: leftover turkey was
