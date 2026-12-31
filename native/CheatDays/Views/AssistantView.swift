@@ -1515,8 +1515,11 @@ struct AssistantView: View {
         // (31 Dec, later) over the box only when there's no room above it: there they covered the words being typed, and
         // the text's selection handles showed through them
         .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.frame(in: .global).minY } action: { (y: CGFloat) in boxTop = y }
-        .overlay(alignment: .topLeading) { if boxTop > 290 { addMenu.alignmentGuide(.top) { d in d[.bottom] } } }
-        .overlay(alignment: .bottomLeading) { if boxTop <= 290 { addMenu.padding(.leading, 10).padding(.bottom, 50) } }
+        // (one overlay, the guide on the menu itself: inside an `if` the guide was lost and the menu hung down over the box)
+        .overlay(alignment: boxTop > 290 ? .topLeading : .bottomLeading) {
+            addMenu.padding(.leading, boxTop > 290 ? 0 : 10).padding(.bottom, boxTop > 290 ? 0 : 50)
+                .alignmentGuide(.top) { d in d[.bottom] }
+        }
         .overlay(alignment: .top) {
             if let p = speech.problem { Text(p).font(.caption).foregroundStyle(Theme.warn).padding(8).offset(y: -34) }
         }

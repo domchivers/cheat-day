@@ -32,7 +32,7 @@ final class ChatScanUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Take a photo"].exists); XCTAssertTrue(app.buttons["Choose photos"].exists)
         Thread.sleep(forTimeInterval: 0.5)
         // (31 Dec) they open from the ＋ now, over the box: clear of the button, and below the title bar
-        XCTAssertLessThanOrEqual(scan.frame.maxY, at.minY, "the choices cover the +")
+        XCTAssertLessThanOrEqual(scan.frame.maxY, box.frame.minY, "the choices cover the box")   // room above it here
         XCTAssertGreaterThan(app.buttons["Take a photo"].frame.minY, 100, "the choices go up under the title bar")
         let close = app.buttons["Close the choices"]
         XCTAssertEqual(close.frame.midX, at.midX, accuracy: 1); XCTAssertEqual(close.frame.midY, at.midY, accuracy: 1)
