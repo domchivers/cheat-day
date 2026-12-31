@@ -843,7 +843,7 @@ struct TodayView: View {
     private func addToToday(_ item: JSON) {
         store.logDay = nil
         store.add(FoodMath.basisOf(item), kcal: num(item["kcal"]) ?? 0, meal: Meals.now)
-        if let u = store.undo { withAnimation(.snappy) { store.undo = Store.Undo(ids: u.ids, label: "Added to today: \(str(item["name"]))", at: u.at, day: u.day) } }
+        if let u = store.undo { withAnimation(.snappy) { store.undo = Store.Undo(ids: u.ids, label: "On today: \(str(item["name"]))", at: u.at, day: u.day) } }
     }
 
     private func undoBanner(_ u: Store.Undo) -> some View {
