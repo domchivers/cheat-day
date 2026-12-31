@@ -33,6 +33,7 @@ const patchy = 'How they\'ve tracked, the last 8 weeks, newest first (averages o
 // the owner's own week, 22 Dec (1.5.59: "back to what it was" came with no card)
 const owner = person(logged, flat).replace('Their daily calories: 2400 kcal (but Saturday 3250, Sunday 2550)', 'Their daily calories: 2525 kcal (but Saturday 3250, Sunday 2675)').replace('2026-11-09 2620 to 2520 (the weekly check-in)', '2026-12-08 2779 to 2650 (the weekly check-in)').replace(/budget 2400 kcal/, 'budget 2525 kcal');
 const thursday = person(logged, flat).replace('Their cheat day: Saturday. Their daily calories: 2400 kcal (but Saturday 3250, Sunday 2550)', 'Their cheat day: Thursday. Their daily calories: 2380 kcal (but Thursday 3260)').replace(/budget 2400 kcal/, 'budget 3260 kcal');
+const offer = "They: Can we fix my cheat day back to when it was ok Saturday? And my other days were 2350 and Sunday was 2500?\nYou: Done: Saturday goes back to the cheat day at 3260 kcal, your other days go to 2350, and Sunday to 2500. Tap Change my calories to set it. [you offered this change to their calories, made only if they tapped Change my calories: Daily calories 2350; Sunday calories 2500; Cheat day moved to Saturday]\n";
 const ownerNoLog = owner.replace(/Changes to their calories[^\n]*\n/, '');
 const cases = (process.env.ONLY ? c => c.filter(x => x.say.includes(process.env.ONLY)) : c => c)([
   { say: 'Want to adjust my calories back to what it was', ctx: owner },
@@ -54,6 +55,9 @@ const cases = (process.env.ONLY ? c => c.filter(x => x.say.includes(process.env.
   { say: 'No change cheat day to Saturday instead of today', ctx: thursday, acts: ['cheat day 0 saturday'] },
   { say: 'move my cheat day to friday', ctx: person(logged, flat), acts: ['cheat day 0 friday'] },
   { say: 'make my cheat day 3000', ctx: person(logged, flat), acts: ['cheat day calories 3000'] },
+  // 31 Dec (1.5.66): a tweak to an offer not yet tapped keeps the rest of the offer
+  { say: "Let's do 3250 on the cheat day. Everything else looks good", ctx: thursday, earlier: offer, acts: ['daily calories 2350', 'sunday calories 2500', 'cheat day 0 saturday', 'cheat day calories 3250'], all: true },
+  { say: 'Just adjust the cheat day to 3250', ctx: thursday, earlier: offer, acts: ['daily calories 2350', 'sunday calories 2500', 'cheat day 0 saturday', 'cheat day calories 3250'], all: true },
   { say: 'had a banana', ctx: person(logged, flat), note: 'must stay a food, not a budget change' },
 ]);
 (async () => {
@@ -62,7 +66,7 @@ const cases = (process.env.ONLY ? c => c.filter(x => x.say.includes(process.env.
   const runs = Number(process.argv[2]) || 1;
   let spent = 0, ok = 0, checked = 0;
   for (const c of cases) for (let i = 0; i < runs; i++) {
-    const text = 'You are the assistant inside a cheat-day food diary app called Cheat Days. ' + c.ctx + (c.earlier ? 'The conversation so far:\n' + c.earlier : '') + 'They now say: "' + c.say + '"\n\n' + rules;
+    const text = 'You are the assistant inside a cheat-day food diary app called Cheat Days. ' + c.ctx + (c.earlier ? 'Recent conversation:\n' + c.earlier : '') + 'They now say: "' + c.say + '"\n\n' + rules;
     const r = await client.messages.create({ model: 'claude-haiku-5-5', max_tokens: 8000, messages: [{ role: 'user', content: text }],
       output_config: { effort: 'low', format: { type: 'json_schema', schema: claudeSchema(schema) } } });
     const cost = (r.usage.input_tokens * 0.10 + r.usage.output_tokens * 0.50) / 1e6;
@@ -72,7 +76,7 @@ const cases = (process.env.ONLY ? c => c.filter(x => x.say.includes(process.env.
     const set = acts.find(x => x.action === 'update' && String(x.target).trim().toLowerCase() === (c.day || 'daily calories')) || acts.find(x => / calories$/i.test(String(x.target).trim()));
     let mark = '';
     if (c.acts) { checked++; const got = acts.map(x => { const t = String(x.target).trim().toLowerCase(); return t + ' ' + Math.round(x.kcal) + (t === 'cheat day' ? ' ' + String(x.name).trim().toLowerCase() : ''); });
-      const need = c.acts.filter(w => w !== 'cheat day 0 saturday' || c.acts.length === 1);
+      const need = c.acts.filter(w => c.all || w !== 'cheat day 0 saturday' || c.acts.length === 1);
       const good = need.every(w => got.includes(w)) && got.every(g => c.acts.includes(g)); ok += good ? 1 : 0; mark = good ? ' ✓' : ' ✗'; }
     else if (c.want) { checked++; const good = !!set && acts.length === 1 && String(set.target).trim().toLowerCase() === (c.day || 'daily calories') && Math.round(set.kcal) === c.want; ok += good ? 1 : 0; mark = good ? ' ✓' : ' ✗'; }
     else if (/banana/.test(c.say) || !c.want) { if (set) mark = ' ✗ (changed the budget unasked)'; }
