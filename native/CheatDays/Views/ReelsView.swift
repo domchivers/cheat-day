@@ -165,7 +165,7 @@ struct ReelsView: View {
         // (23 Nov, "not sure if… swiping out of it" feels laggy: it waited for 24 points of movement and then jumped
         // the video those 24 at once, and wanted 90 to go. It takes the finger after 12 now, moves on from where it
         // was taken with no jump, and goes at 70, or a flick.)
-        .simultaneousGesture(DragGesture(minimumDistance: 12)
+        .simultaneousGesture(DragGesture(minimumDistance: 12, coordinateSpace: .global)   // (31 Dec) the 150-point strip below is in screen points; local ones made it about 88
             .updating($swiping) { _, now, _ in now = true }
             .onChanged { v in
                 if card.from == nil {
