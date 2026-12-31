@@ -200,7 +200,7 @@ struct AssistantView: View {
                     if ok { reported.insert(r.id) }
                     return ok
                 }, copy: { UIPasteboard.general.string = Assistant.report(turns) })   // what every check did to each card, to paste
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDragIndicator(.visible)
             }
             .sheet(item: $changing) { ref in MatchPicker(ref: ref) { food in setMatch(ref, to: food); changing = nil }.presentationDetents([.medium]) }
             .sheet(item: $amount) { t in
@@ -2086,6 +2086,8 @@ struct WrongSheet: View {
     @State private var sending = false
     @State private var failed = false
     @State private var copied = false
+    /// As tall as what's in it (31 Dec: at half the screen a third of it was empty under Copy details instead).
+    @State private var high: CGFloat = 380
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -2129,8 +2131,11 @@ struct WrongSheet: View {
                 }
                 .buttonStyle(.plain)
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 18).padding(.top, 22)
+        .padding(.horizontal, 18).padding(.top, 22).padding(.bottom, 14)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { (g: GeometryProxy) -> CGFloat in g.size.height } action: { (h: CGFloat) in high = h }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(high)])
     }
 }
