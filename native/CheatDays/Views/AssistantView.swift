@@ -1546,7 +1546,8 @@ struct AssistantView: View {
                     choice(pending.count >= Assistant.maxPhotos ? "\(Assistant.maxPhotos) photos is the most" : "Choose photos", "photo.on.rectangle", off: pending.count >= Assistant.maxPhotos) { openPhotos(camera: false) }
                     choice("Scan a barcode", "barcode.viewfinder") { if lastRecipe != nil { scanChoice = true } else { scanning = true } }
                 }
-                .padding(.vertical, 6).frame(width: 236)
+                // as wide as its longest row (31 Dec: at a fixed 236 points a third of it was empty on the right)
+                .padding(.vertical, 6).fixedSize(horizontal: true, vertical: false)
                 .choicesGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .padding(.bottom, 8)
                 .transition(choicesIn)
