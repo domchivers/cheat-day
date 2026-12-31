@@ -239,7 +239,6 @@ enum Assistant {
         }.joined(separator: "\n").prefix(5000).description
     }
 
-    @MainActor
     /// Their saved recipes that the message names (two of a name's words, or all of a one-word name), each with every
     /// ingredient and step, so a change asked for is made to theirs. Two at most.
     static func ownRecipes(_ meals: [JSON], asking: String) -> String {
@@ -264,6 +263,7 @@ enum Assistant {
         return "Recipes of their own that this message may mean, exactly as they saved them (use one only when they ask to cook, change or adapt it; a food they say they ate is still a log):" + "\n" + lines.joined(separator: "\n") + "\n"
     }
 
+    @MainActor
     static func context(_ store: Store, skip: String = "", asking: String = "", leaving: String? = nil, back: Bool? = nil) -> String {
         // (leaving: the meal a meal chat put on, which its tally already counts: "left today" is from before the meal)
         let items = store.todayItems.filter { (it: JSON) -> Bool in leaving == nil || str(it["id"]) != leaving }
