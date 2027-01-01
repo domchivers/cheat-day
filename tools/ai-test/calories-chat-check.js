@@ -34,6 +34,9 @@ const patchy = 'How they\'ve tracked, the last 8 weeks, newest first (averages o
 const owner = person(logged, flat).replace('Their daily calories: 2400 kcal (but Saturday 3250, Sunday 2550)', 'Their daily calories: 2525 kcal (but Saturday 3250, Sunday 2675)').replace('2026-11-09 2620 to 2520 (the weekly check-in)', '2026-12-08 2779 to 2650 (the weekly check-in)').replace(/budget 2400 kcal/, 'budget 2525 kcal');
 const thursday = person(logged, flat).replace('Their cheat day: Saturday. Their daily calories: 2400 kcal (but Saturday 3250, Sunday 2550)', 'Their cheat day: Thursday. Their daily calories: 2380 kcal (but Thursday 3260)').replace(/budget 2400 kcal/, 'budget 3260 kcal');
 const offer = "They: Can we fix my cheat day back to when it was ok Saturday? And my other days were 2350 and Sunday was 2500?\nYou: Done: Saturday goes back to the cheat day at 3260 kcal, your other days go to 2350, and Sunday to 2500. Tap Change my calories to set it. [you offered this change to their calories, made only if they tapped Change my calories: Daily calories 2350; Sunday calories 2500; Cheat day moved to Saturday]\n";
+const leftover = thursday.replace('Their daily calories: 2380 kcal (but Thursday 3260)', 'Their daily calories: 2350 kcal (but Sunday 2500, Thursday 3250)').replace('budget 3260 kcal, eaten 655 kcal', 'budget 3250 kcal, eaten 3068 kcal').replace('1745 kcal left', '182 kcal left');
+const moved = leftover.replace('(but Sunday 2500, Thursday 3250)', '(but Saturday 2900, Sunday 2500, Thursday 2700)').replace('eaten 3068', 'eaten 2700').replace('182 kcal left', '0 kcal left') + 'Calorie changes were made from this chat today (1). The week before the last one: Sunday 2500, Monday 2350, Tuesday 2350, Wednesday 2350, Thursday 3250, Friday 2350, Saturday 2350.\n';
+const movedTalk = "They: Move my left over 550 calories from today to Saturday\nYou: Moving the 550 kcal left today to Saturday: today's cheat day stops at the 2700 you've eaten, and Saturday goes from 2350 to 2900. Tap Change my calories to set it. [you offered this change to their calories, made only if they tapped Change my calories: Cheat day calories 2700; Saturday calories 2900]\n";
 const ownerNoLog = owner.replace(/Changes to their calories[^\n]*\n/, '');
 const cases = (process.env.ONLY ? c => c.filter(x => x.say.includes(process.env.ONLY)) : c => c)([
   { say: 'Want to adjust my calories back to what it was', ctx: owner },
@@ -58,6 +61,12 @@ const cases = (process.env.ONLY ? c => c.filter(x => x.say.includes(process.env.
   // 31 Dec (1.5.66): a tweak to an offer not yet tapped keeps the rest of the offer
   { say: "Let's do 3250 on the cheat day. Everything else looks good", ctx: thursday, earlier: offer, acts: ['daily calories 2350', 'sunday calories 2500', 'cheat day 0 saturday', 'cheat day calories 3250'], all: true },
   { say: 'Just adjust the cheat day to 3250', ctx: thursday, earlier: offer, acts: ['daily calories 2350', 'sunday calories 2500', 'cheat day 0 saturday', 'cheat day calories 3250'], all: true },
+  // 1 Jan (1.5.67): undoing a change made from the chat is the app's job, one target; and today's leftovers to another day
+  { say: 'Reverse that', ctx: moved, earlier: movedTalk, acts: ['calories as before 0'] },
+  { say: 'Undo it all', ctx: moved, earlier: movedTalk, acts: ['calories as before 0'] },
+  { say: 'actually put it back how it was', ctx: moved, earlier: movedTalk, acts: ['calories as before 0'] },
+  { say: 'Move my remaining calories to Saturday', ctx: leftover, today: 'thursday', acts: ['cheat day calories 3068', 'saturday calories 2532'] },
+  { say: 'Move my left over 550 calories from today to Saturday', ctx: leftover.replace('eaten 3068', 'eaten 2700').replace('182 kcal left', '550 kcal left'), today: 'thursday', acts: ['cheat day calories 2700', 'saturday calories 2900'] },
   { say: 'had a banana', ctx: person(logged, flat), note: 'must stay a food, not a budget change' },
 ]);
 (async () => {
@@ -75,7 +84,7 @@ const cases = (process.env.ONLY ? c => c.filter(x => x.say.includes(process.env.
     const acts = (a.kind === 'edit' && a.edit && a.edit.actions) || [];
     const set = acts.find(x => x.action === 'update' && String(x.target).trim().toLowerCase() === (c.day || 'daily calories')) || acts.find(x => / calories$/i.test(String(x.target).trim()));
     let mark = '';
-    if (c.acts) { checked++; const got = acts.map(x => { const t = String(x.target).trim().toLowerCase(); return t + ' ' + Math.round(x.kcal) + (t === 'cheat day' ? ' ' + String(x.name).trim().toLowerCase() : ''); });
+    if (c.acts) { checked++; const got = acts.map(x => { let t = String(x.target).trim().toLowerCase(); if (c.today && t === c.today + ' calories') t = 'cheat day calories'; return t + ' ' + Math.round(x.kcal) + (t === 'cheat day' ? ' ' + String(x.name).trim().toLowerCase() : ''); });
       const need = c.acts.filter(w => c.all || w !== 'cheat day 0 saturday' || c.acts.length === 1);
       const good = need.every(w => got.includes(w)) && got.every(g => c.acts.includes(g)); ok += good ? 1 : 0; mark = good ? ' ✓' : ' ✗'; }
     else if (c.want) { checked++; const good = !!set && acts.length === 1 && String(set.target).trim().toLowerCase() === (c.day || 'daily calories') && Math.round(set.kcal) === c.want; ok += good ? 1 : 0; mark = good ? ' ✓' : ' ✗'; }

@@ -29,6 +29,12 @@ struct BudgetView: View {
         return "These days lose their own budget: " + own.joined(separator: ", ") + "."
     }
     private var weekly: Double { order.reduce(0) { $0 + budget($1) } }
+    /// The budget as the app has it saved, in one value to watch. (1 Jan) The page read it once, so a change made from
+    /// the assistant left the old bars up beside the new cheat day, and the next tap here saved the old week back.
+    private var saved: String {
+        let own: [String] = dict(store.doc["dayBudgets"]).map { (pair: (key: String, value: Any)) -> String in pair.key + ":" + String(Int(num(pair.value) ?? 0)) }.sorted()
+        return String(Int(pos(store.doc["budget"]) ?? 0)) + "|" + own.joined(separator: ",") + "|" + String(store.doc["eatBack"] as? Bool ?? false)
+    }
 
     var body: some View {
         ScrollView {
@@ -67,6 +73,7 @@ struct BudgetView: View {
         .onChange(of: base) { _, _ in save() }
         .onChange(of: days) { _, _ in save() }
         .onChange(of: eatBack) { _, _ in save() }
+        .onChange(of: saved) { _, _ in if loaded { load() } }
         .fullScreenCover(isPresented: $personalise, onDismiss: load) { OnboardingView(firstRun: false) { personalise = false } }
         .sheet(isPresented: $cheat, onDismiss: load) { CheatDaySheet().presentationDetents([.medium, .large]) }
     }
