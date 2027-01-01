@@ -233,6 +233,20 @@ extension Store {
         return best?.0
     }
 
+    /// The Monday of the week a day is in: the plan's week runs Monday to Sunday, as its bars do.
+    static func weekStart(_ date: String) -> String { DayKey.shift(date, days: -((DayKey.weekday(date) + 6) % 7)) }
+
+    /// (1 Jan) Calories for one week only, by weekday (0 Sunday): "move what's left of today to Saturday" is about this
+    /// week, and it used to change every week. Kept with the Monday of its week, so it stops counting by itself.
+    static func weekOnlyDays(in d: JSON, weekOf date: String) -> [Int: Double] {
+        let w: JSON = dict(dict(d["prefs"])["weekBudget"])
+        guard !date.isEmpty, str(w["week"]) == weekStart(date) else { return [:] }
+        var out: [Int: Double] = [:]
+        for (k, v) in dict(w["days"]) { if let i = Int(k), (0...6).contains(i), let n = pos(v) { out[i] = n } }
+        return out
+    }
+    var weekOnlyDays: [Int: Double] { Self.weekOnlyDays(in: doc, weekOf: today) }
+
     /// The next cheat day (today counts) and how much more it has than a normal day.
     var nextCheat: (date: String, kcal: Double, extra: Double)? {
         guard let wd = cheatWeekday else { return nil }
@@ -293,6 +307,12 @@ extension Store {
             if let b = pos(op["budget"]) { d["budget"] = Int(b) }
             d["dayBudgets"] = op["dayBudgets"] as? JSON ?? JSON()
             if let e = op["eatBack"] as? Bool { d["eatBack"] = e }
+        case "weekBudget":   // this week's own numbers; none takes them away
+            var prefs = dict(d["prefs"])
+            let days: JSON = dict(op["days"])
+            if days.isEmpty || str(op["week"]).isEmpty { prefs.removeValue(forKey: "weekBudget") }
+            else { prefs["weekBudget"] = ["week": str(op["week"]), "days": days] as JSON }
+            d["prefs"] = prefs
         case "habits":
             var prefs = dict(d["prefs"])
             prefs["habits"] = op["value"] ?? NSNull()

@@ -28,7 +28,10 @@ struct BudgetView: View {
         }
         return "These days lose their own budget: " + own.joined(separator: ", ") + "."
     }
-    private var weekly: Double { order.reduce(0) { $0 + budget($1) } }
+    /// This week's own numbers (set from the assistant's Just this week), and a day as this week has it.
+    private var only: [Int: Double] { store.weekOnlyDays }
+    private func shown(_ d: Int) -> Double { only[d] ?? budget(d) }
+    private var weekly: Double { order.reduce(0) { $0 + shown($1) } }
     /// The budget as the app has it saved, in one value to watch. (1 Jan) The page read it once, so a change made from
     /// the assistant left the old bars up beside the new cheat day, and the next tap here saved the old week back.
     private var saved: String {
@@ -117,8 +120,8 @@ struct BudgetView: View {
             VStack(spacing: 0) {
                 HStack(alignment: .bottom, spacing: 6) {
                     ForEach(order, id: \.self) { d in
-                        let v = budget(d), on = day == d, isCheat = store.cheatWeekday == d
-                        Button { withAnimation(.snappy) { day = on ? nil : d } } label: {
+                        let v = shown(d), on = day == d || only[d] != nil, isCheat = store.cheatWeekday == d
+                        Button { withAnimation(.snappy) { day = day == d ? nil : d } } label: {
                             VStack(spacing: 5) {
                                 Spacer(minLength: 0)
                                 Text(Fmt.int(v)).font(.system(size: 10.5, weight: .bold)).monospacedDigit().fixedSize()
@@ -141,15 +144,31 @@ struct BudgetView: View {
                     Divider().padding(.top, 12)
                     HStack {
                         (Text(Calendar.current.weekdaySymbols[d]).font(.body.weight(.semibold))
-                         + Text(store.cheatWeekday == d ? " · cheat day" : "").font(.footnote).foregroundStyle(.secondary))
+                         + Text(store.cheatWeekday == d ? " · cheat day" : "").font(.footnote).foregroundStyle(.secondary)
+                         + Text(only[d].map { " · " + Fmt.int($0) + " this week" } ?? "").font(.footnote).foregroundStyle(.secondary))
                         Spacer()
                         Stepper(value: Binding(get: { budget(d) }, set: { days[d] = $0 }), in: 1000...6000, step: 50) { EmptyView() }.labelsHidden()
                         Text(Fmt.int(budget(d))).font(.headline.weight(.heavy)).monospacedDigit().frame(minWidth: 56, alignment: .trailing)
                     }
                     .padding(.top, 12)
                 }
+                if !only.isEmpty { weekOnlyNote }
             }
             .padding(14)
+        }
+    }
+
+    /// Under the bars while this week has numbers of its own: that they go on Monday, and a way to drop them now.
+    private var weekOnlyNote: some View {
+        VStack(spacing: 0) {
+            Divider().padding(.top, 12)
+            HStack {
+                Text("This week only · usual week back Monday").font(.footnote).foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                Button("Undo") { withAnimation(.snappy) { store.perform(["type": "weekBudget", "week": "", "days": JSON()], syncAfter: 2) } }
+                    .font(.footnote.weight(.bold)).foregroundStyle(Theme.accent).accessibilityLabel("Undo this week's own calories")
+            }
+            .padding(.top, 12)
         }
     }
 

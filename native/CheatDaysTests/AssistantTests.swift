@@ -528,6 +528,24 @@ final class AssistantTests: XCTestCase {
     }
 
     /// Calories aren't rebuilt from protein, carbs and fat that weigh more than the food.
+    /// (1 Jan) Calories for this week only: they count Monday to Sunday of their week, and not the week after.
+    @MainActor
+    func testAWeeksOwnCaloriesStopOnMonday() {
+        // 31 Dec 2026 is a Thursday; its week is Monday 28 Dec to Sunday 3 Jan
+        XCTAssertEqual(Store.weekStart("2026-12-31"), "2026-12-28")
+        XCTAssertEqual(Store.weekStart("2027-01-03"), "2026-12-28", "Sunday ends the week")
+        XCTAssertEqual(Store.weekStart("2026-12-28"), "2026-12-28")
+        var d: JSON = ["budget": 2350, "dayBudgets": ["4": 3250, "0": 2500] as JSON]
+        Store.applyPlanOp(["type": "weekBudget", "week": "2026-12-28", "days": ["4": 2700, "6": 2900] as JSON], to: &d)
+        XCTAssertEqual(Store.baseBudget("2026-12-31", in: d), 2700, "Thursday, this week")
+        XCTAssertEqual(Store.baseBudget("2027-01-02", in: d), 2900, "Saturday, this week")
+        XCTAssertEqual(Store.baseBudget("2027-01-03", in: d), 2500, "Sunday keeps its usual number")
+        XCTAssertEqual(Store.baseBudget("2027-01-07", in: d), 3250, "next Thursday is the usual week again")
+        XCTAssertEqual(Store.baseBudget("2027-01-09", in: d), 2350, "and next Saturday")
+        Store.applyPlanOp(["type": "weekBudget", "week": "", "days": JSON()], to: &d)
+        XCTAssertEqual(Store.baseBudget("2026-12-31", in: d), 3250, "undone")
+    }
+
     func testCaloriesAreNotRaisedFromMacrosHeavierThanTheFood() {
         XCTAssertEqual(Sanity.check(name: "Soup base", grams: 26, kcal: 120, p: 9, c: 60, f: 55).kcal, 120)
         XCTAssertEqual(Sanity.check(name: "Chicken breast", grams: 100, kcal: 60, p: 31, c: 0, f: 3.6).kcal, 156, "macros that fit still put a low number right")

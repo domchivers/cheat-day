@@ -93,6 +93,7 @@ final class Store {
         // (22 Dec) the open day's own number, kept when the calories were changed after midnight while it carried on
         let open: JSON = dict(d["day"])
         if str(open["date"]) == date, let kept = pos(open["budget"]) { return kept }
+        if let v = weekOnlyDays(in: d, weekOf: date)[DayKey.weekday(date)] { return v }   // (1 Jan) this week's own number
         if let v = pos(dict(d["dayBudgets"])[String(DayKey.weekday(date))]) { return v }
         return pos(d["budget"]) ?? 1600
     }

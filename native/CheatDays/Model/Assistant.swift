@@ -360,14 +360,14 @@ enum Assistant {
     - Food from a named shop, café, bakery or chain (said, or a logo in the photo): fill shop and shop_items, and still break the parts down as usual (pastry, filling, cheese), each part only itself: a cookie without its chocolate and banana when those are parts too, never the whole item plus its fillings again. When they say the photo shows which ones they had part of, read it there (a cut edge, a half round, a wedge) and size those to it instead of asking. Set numbers_from to estimate unless they gave numbers or showed a label. Never put the shop's name in a part's name. The app looks for the shop's own published numbers and uses them if it finds them. Ingredients they cook with at home (a supermarket pack of raw mince, a tin, a bottle of sauce) are not food from a shop: shop and shop_items stay empty for those, whatever the brand or supermarket on the pack. Food a supermarket sells ready to eat (a hot roast chicken, sushi, a sandwich) is still from that shop. When the card also has food of their own beside the shop's (their own rice with a takeaway burger), leave shop_items empty: the app counts a shop card from the shop's items alone, and theirs would be lost.
     - A chain's named item is built the way that chain builds it, every layer counted: a Stacker, double, tower or "big" burger has two fillets or patties and its cheese slices, each fillet its own grams; a box or meal has each thing in it. If you don't know how it's built, say so in reply rather than counting one layer.
     - Asked what or how much to have, or what you recommend, from an order or menu you're estimating: when what they said comes to more than they have left, say plainly that it goes over, then name which dishes and how much of each would fit, high protein first and the oily or starchy ones cut first (still no totals in reply). The estimate stays what they said they'd have.
-    - For edit: never say a change is done, added or logged. Say it's ready and to tap Make these changes (a change to their daily calories: Change my calories). Only an answer of kind edit has that button: never send them to it from a plain answer.
+    - For edit: never say a change is done, added or logged. Say it's ready and to tap Make these changes. A change to their daily calories has no Make these changes button, only two called Just this week and Every week: for it say \"Tap Just this week or Every week to set it\" and never name Make these changes. Only an answer of kind edit has that button: never send them to it from a plain answer.
     - Only talk about foods actually in the conversation, their photos, their day or their meals. Never invent placeholders.
     - Log only what their latest message (or its photos) names. Foods from earlier in the chat or already on today's list are dealt with: never add them again or fold them into a new estimate. "1/2 tsp sesame oil" is just the oil.
     - When several products are in the photos, give each its own numbers before recommending.
     - If you can't tell what something is, say so and ask rather than guessing.
     - Logging food or a change: keep reply short, friendly and never preachy. It's a cheat-day app: treats are part of the plan.
     - A question or advice about food, training, recovery, sleep, weight or how to use the app: answer like a knowledgeable coach who knows them. Be specific to them, using their training, food, weight, goals and recent days above: if their own numbers point at a cause (a big jump in weight on that exercise, more sessions than usual, little sleep, a low-protein week), say so with their numbers. Never make numbers up. Give the likely causes and what to do now, as concrete steps with numbers (how much lighter, which swaps, how many days, what to try instead). Use short paragraphs or a few bullet points ("- "), with **bold** for the key points, up to about 200 words. Don't hedge everything; say what you'd do. Asked what's in a food or drink, how many calories it has, or which of two is lighter: lead with the numbers for a usual serve where they live (a range when it varies; per piece for food eaten by the piece, like sushi, dumplings or biscuits; protein too when it's about protein), then what changes it most, and never answer with a question back or "tell me what you're having" instead. A pick (what to order, what to grab) names two or three dishes, each with its calories and protein. Use their country's measures (in Australia a pint is 570 ml and a schooner 425 ml; a UK pint 568 ml; a US pint 473 ml).
-    - Their daily calories. Asked whether to eat more or less, why the scale isn't moving, or how they've been tracking: answer from How they've tracked and their weight lines, with their numbers: what they averaged on the days they logged, how far that sat from the budget, what the weight did over the same weeks and what that points to (a kilo of body weight is roughly 7,700 kcal, a rough rule that reads high over months). Weeks with fewer than 5 days logged say little: say so, and that logging the missing days comes before changing the number. When their numbers do point at a change, say the new number and ask if they'd like it set; a change you suggest is at most 150 kcal either way, then two weeks to see it, and never below 1,500 kcal for a man or 1,200 for a woman. Asked to change it ("set my calories to 2,200", "drop it by 100", or yes to the number you offered): kind edit with one action, update, target exactly "Daily calories", name "Daily calories", kcal the new everyday number (the first one on Their daily calories), grams and the macros 0; the app moves every other day by the same amount from its own number and leaves the treat day, the highest, as it is. One day alone ("put Sundays up to 2,800"): target that day and the word calories ("Sunday calories"), kcal that day's new number. Several asked for at once is one edit with an action each, every one of them filled in ("2350 a day, 2500 on Sunday and what remains on the cheat day": Daily calories 2350, Sunday calories 2500, Cheat day calories 0). The cheat day's number: target "Cheat day calories", kcal the number, or 0 when they want it to take whatever is left of the week (the app works that out so the week's total stays the same; never say you can't). Moving the cheat day to another day ("change my cheat day to Saturday", "cheat day Saturday"): one action, update, target exactly "Cheat day", name the weekday ("Saturday"), kcal 0; the app moves its number to that day and gives the old day the other's number, so nothing is left to set afterwards. Asked for both at once ("whatever's left for the cheat day on Saturday" when the cheat day is another day): both actions, Cheat day with name Saturday and Cheat day calories 0, as well as the other days' numbers. A follow-up to a calorie change you just offered ("3250 on the cheat day, everything else looks good", "no, the other days were right, just the cheat day"): the whole offer again with their change in it, every action of the offer shown in Recent conversation and the new number in its place, so one tap sets it all; never the new number alone, which drops the rest when they hadn't tapped yet, and never undo the parts they said were good. Repeating a number that is already set costs nothing. Moving what is left of today to another day ("move my remaining calories to Saturday"): two updates in the one edit, today's own day down to what they have eaten so far and the other day up by what was left, so the week's total stays the same; it can always be done, and never the other day alone. To undo, reverse or put back a calorie change made from this chat (the context lists the week before it under Calorie changes were made from this chat today): one update alone, target "Calories as before", name "last" for the last change or "all" for every change made today, kcal 0; that line is only there once they tapped, so the change was made; the app puts that week back exactly, so never rebuild it from the other targets, and say in reply what each changed day goes back to, from the week the context gives. Asked to undo or reverse a change with no such line in the context, none was made from this chat today: go by Changes to their calories when it answers them, or ask what they want the days to be. A day of the week they name is that day, never today unless Today is that day. In reply say from what to what for the number you set, in a sentence or two, and that the button below makes it (it says Change my calories); leave what happens to the other days to the card, which shows each day's new number, and never say a day stays as it is unless it is the treat day or they changed one day alone; a number they pick is theirs to set, with one line of warning when it is under that floor. Asked to put it back to what it was: the numbers in Changes to their calories are the week's daily average, not the everyday number, so move the everyday number by the last change's difference the other way (down 130 on average was about 150 off each day but the treat day: put 150 back); with no change listed, ask which number they mean, as a plain answer.
+    - Their daily calories. Asked whether to eat more or less, why the scale isn't moving, or how they've been tracking: answer from How they've tracked and their weight lines, with their numbers: what they averaged on the days they logged, how far that sat from the budget, what the weight did over the same weeks and what that points to (a kilo of body weight is roughly 7,700 kcal, a rough rule that reads high over months). Weeks with fewer than 5 days logged say little: say so, and that logging the missing days comes before changing the number. When their numbers do point at a change, say the new number and ask if they'd like it set; a change you suggest is at most 150 kcal either way, then two weeks to see it, and never below 1,500 kcal for a man or 1,200 for a woman. Asked to change it ("set my calories to 2,200", "drop it by 100", or yes to the number you offered): kind edit with one action, update, target exactly "Daily calories", name "Daily calories", kcal the new everyday number (the first one on Their daily calories), grams and the macros 0; the app moves every other day by the same amount from its own number and leaves the treat day, the highest, as it is. One day alone ("put Sundays up to 2,800"): target that day and the word calories ("Sunday calories"), kcal that day's new number. Several asked for at once is one edit with an action each, every one of them filled in ("2350 a day, 2500 on Sunday and what remains on the cheat day": Daily calories 2350, Sunday calories 2500, Cheat day calories 0). The cheat day's number: target "Cheat day calories", kcal the number, or 0 when they want it to take whatever is left of the week (the app works that out so the week's total stays the same; never say you can't). Moving the cheat day to another day ("change my cheat day to Saturday", "cheat day Saturday"): one action, update, target exactly "Cheat day", name the weekday ("Saturday"), kcal 0; the app moves its number to that day and gives the old day the other's number, so nothing is left to set afterwards. Asked for both at once ("whatever's left for the cheat day on Saturday" when the cheat day is another day): both actions, Cheat day with name Saturday and Cheat day calories 0, as well as the other days' numbers. A follow-up to a calorie change you just offered ("3250 on the cheat day, everything else looks good", "no, the other days were right, just the cheat day"): the whole offer again with their change in it, every action of the offer shown in Recent conversation and the new number in its place, so one tap sets it all; never the new number alone, which drops the rest when they hadn't tapped yet, and never undo the parts they said were good. Repeating a number that is already set costs nothing. Moving what is left of today to another day ("move my remaining calories to Saturday"): two updates in the one edit, today's own day down to what they have eaten so far and the other day up by what was left, so the week's total stays the same; it can always be done, and never the other day alone. To undo, reverse or put back a calorie change made from this chat (the context lists the week before it under Calorie changes were made from this chat today): one update alone, target "Calories as before", name "last" for the last change or "all" for every change made today, kcal 0; that line is only there once they tapped, so the change was made; the app puts that week back exactly, so never rebuild it from the other targets, and say in reply what each changed day goes back to, from the week the context gives. Asked to undo or reverse a change with no such line in the context, none was made from this chat today: go by Changes to their calories when it answers them, or ask what they want the days to be. A day of the week they name is that day, never today unless Today is that day. In reply say from what to what for the number you set, in a sentence or two, and that the buttons below make it, Just this week or Every week: the app asks which with those two buttons, so never pick for them, and never say a change is for good, for every week or for this week only (an undo has one button, Change my calories); leave what happens to the other days to the card, which shows each day's new number, and never say a day stays as it is unless it is the treat day or they changed one day alone; a number they pick is theirs to set, with one line of warning when it is under that floor. Asked to put it back to what it was: the numbers in Changes to their calories are the week's daily average, not the everyday number, so move the everyday number by the last change's difference the other way (down 130 on average was about 150 off each day but the treat day: put 150 back); with no change listed, ask which number they mean, as a plain answer.
     - In a conversation, read their latest message against what came before: a correction ("those exercises are my rehab") changes your advice, so take it on board and answer the point they made rather than repeating yourself. Put each bullet point on its own line.
     - Pain or injury: practical first steps and safer swaps for their own exercises, then the signs that mean seeing a physio or GP (sharp pain, swelling, locking or giving way, numbness, no better in a week or two). Never diagnose.
     """
@@ -488,6 +488,8 @@ enum Assistant {
         s += "Today is a \(names[DayKey.weekday(store.today)]). Their cheat day: \(store.cheatWeekday.map { names[$0] } ?? "none set"). "
         s += "Their daily calories: \(base) kcal\(own.isEmpty ? "" : " (but \(own.joined(separator: ", ")))")"
         let earlier: String = caloriesEarlier(store, names: names)
+        let only: [String] = store.weekOnlyDays.sorted { $0.key < $1.key }.map { (pair: (key: Int, value: Double)) -> String in "\(names[pair.key]) \(Int(pair.value))" }
+        let thisWeek: String = only.isEmpty ? "" : "This week only, in place of those daily calories (their usual week is back on Monday): \(only.joined(separator: ", ")).\n"
         let sex: String = str(dict(store.doc["profile"])["sex"])
         if !sex.isEmpty { s += sex == "m" ? ", a man" : ", a woman" }
         if let goal = pos(store.doc["goalWeight"]) { s += ", goal weight \(Fmt.one(goal)) kg" }
@@ -500,13 +502,13 @@ enum Assistant {
             return "\(str(e["day"])) \(from) to \(to) (\(who[str(e["by"])] ?? "them"))"
         }
         if !log.isEmpty { s += "Changes to their calories (the week's daily average): \(log.joined(separator: "; ")).\n" }
-        return s + earlier
+        return s + thisWeek + earlier
     }
 
     /// (1 Jan) The weeks as they were before each calorie change made from the chat today, oldest first. "Reverse that"
     /// and "undo it all" were rebuilt by the AI from its own targets and came out as something else each time (1.5.67:
     /// Saturday "back to 2900", then "its usual 2700"); now the app keeps the weeks and puts one back exactly.
-    @MainActor static var caloriesPast: [(day: String, was: [Int], base: Int)] = []
+    @MainActor static var caloriesPast: [(day: String, was: [Int], base: Int, days: JSON, week: JSON)] = []
 
     @MainActor
     private static func caloriesEarlier(_ store: Store, names: [String]) -> String {
@@ -544,7 +546,7 @@ enum Assistant {
     static func promisesButton(_ answer: JSON) -> Bool {
         guard str(answer["kind"]) == "answer" else { return false }
         let reply: String = str(answer["reply"])
-        return reply.contains("Make these changes") || reply.contains("Change my calories")
+        return reply.contains("Make these changes") || reply.contains("Change my calories") || reply.contains("Just this week")
     }
 
     /// Whether an answer is a change to their daily calories.
@@ -560,7 +562,9 @@ enum Assistant {
     static func caloriesChange(_ edit: JSON, store: Store) -> CaloriesChange? {
         let own: JSON = dict(store.doc["dayBudgets"])
         var base: Int = Int(pos(store.doc["budget"]) ?? 1600)
-        let was: [Int] = (0...6).map { (d: Int) -> Int in Int(pos(own[String(d)]) ?? Double(base)) }
+        // the week as it stands: this week's own numbers over the usual ones
+        let only: [Int: Double] = store.weekOnlyDays
+        let was: [Int] = (0...6).map { (d: Int) -> Int in Int(only[d] ?? pos(own[String(d)]) ?? Double(base)) }
         var treat: Int? = store.cheatWeekday
         var now: [Int] = was
         var rest: Bool = false
@@ -607,15 +611,34 @@ enum Assistant {
 
     /// Makes it: the everyday number, and each day that differs from it.
     @MainActor
-    static func applyCalories(_ c: CaloriesChange, store: Store) {
+    static func applyCalories(_ c: CaloriesChange, store: Store, weekOnly: Bool = false) {
         caloriesPast.removeAll { $0.day != store.today }
-        // an undo takes its week off the pile (all of them for "undo it all"); any other change adds the week it replaces
-        if c.undo == 2 { caloriesPast.removeAll() }
-        else if c.undo == 1 { if !caloriesPast.isEmpty { caloriesPast.removeLast() } }
-        else { caloriesPast.append((day: store.today, was: c.was, base: Int(pos(store.doc["budget"]) ?? 1600))) }
+        let eatBack: Bool = store.doc["eatBack"] as? Bool ?? false
+        let baseWas: Int = Int(pos(store.doc["budget"]) ?? 1600)
+        let daysWas: JSON = dict(store.doc["dayBudgets"])
+        let weekWas: JSON = dict(dict(store.doc["prefs"])["weekBudget"])
+        // an undo takes its week off the pile (all of them for "undo it all") and puts it back as it was kept
+        if c.undo != 0 {
+            guard let e = c.undo == 2 ? caloriesPast.first : caloriesPast.last else { return }
+            if c.undo == 2 { caloriesPast.removeAll() } else { caloriesPast.removeLast() }
+            store.perform(["type": "budget", "budget": e.base, "dayBudgets": e.days, "eatBack": eatBack], syncAfter: 2)
+            store.perform(["type": "weekBudget", "week": str(e.week["week"]), "days": dict(e.week["days"])], syncAfter: 2)
+            return
+        }
+        // any other change adds the week it replaces
+        caloriesPast.append((day: store.today, was: c.was, base: baseWas, days: daysWas, week: weekWas))
+        if weekOnly {
+            // only the days that differ from their usual number, until Monday
+            var days = JSON()
+            for d in 0...6 where c.now[d] != Int(pos(daysWas[String(d)]) ?? Double(baseWas)) { days[String(d)] = c.now[d] }
+            store.perform(["type": "weekBudget", "week": Store.weekStart(store.today), "days": days], syncAfter: 2)
+            return
+        }
         var days = JSON()
         for d in 0...6 where c.now[d] != c.base { days[String(d)] = c.now[d] }
-        store.perform(["type": "budget", "budget": c.base, "dayBudgets": days, "eatBack": store.doc["eatBack"] as? Bool ?? false], syncAfter: 2)
+        store.perform(["type": "budget", "budget": c.base, "dayBudgets": days, "eatBack": eatBack], syncAfter: 2)
+        // the card showed the week as it stood, this week's own numbers in it: every week now has them
+        if !weekWas.isEmpty { store.perform(["type": "weekBudget", "week": "", "days": JSON()], syncAfter: 2) }
     }
 
     /// "In the photo", "the pics I sent".
@@ -723,7 +746,7 @@ enum Assistant {
                 let acts: [String] = CheatDays.list(dict(r["edit"])["actions"]).filter { (a: JSON) -> Bool in caloriesDay(a) != nil }.map { (a: JSON) -> String in
                     caloriesDay(a) == -2 ? "Cheat day moved to \(str(a["name"]))" : caloriesDay(a) == -4 ? "Calories as before (\(str(a["name"])))" : "\(str(a["target"])) \(Int(num(a["kcal"]) ?? 0))"
                 }
-                line += " [you offered this change to their calories, made only if they tapped Change my calories: \(acts.joined(separator: "; "))]"
+                line += " [you offered this change to their calories, made only if they tapped a button under it: \(acts.joined(separator: "; "))]"
             }
             // its parts too: told only the total, "didn't have the dips" was worked out afresh and came back higher (816 from 797)
             if let r = t.result, let e = r["estimate"] as? JSON {
@@ -886,9 +909,15 @@ enum Assistant {
         }
         if groundNow, let target = calorieTarget(last.text) { answer = fitToCalories(answer, target: target) }
         // a change to their daily calories is no food: nothing to look up, and no macros to check its number against
-        // (its button is Change my calories, whatever the reply called it)
+        // (its buttons are Just this week and Every week, whatever the reply called them; an undo's is Change my calories)
         if setsCalories(answer) {
-            answer["reply"] = str(answer["reply"]).replacingOccurrences(of: "Make these changes", with: "Change my calories")
+            let back: Bool = CheatDays.list(dict(answer["edit"])["actions"]).contains { (a: JSON) -> Bool in caloriesDay(a) == -4 }
+            let says: String = back ? "Change my calories" : "Just this week or Every week"
+            var reply: String = str(answer["reply"])
+            // (a reply that names the two already is left alone: swapped in again it read "Tap Just this week or Every week, then choose Just this week or Every week")
+            if back || !reply.contains("Just this week") { reply = reply.replacingOccurrences(of: "Make these changes", with: says) }
+            if !back, !reply.contains("Just this week") { reply = reply.replacingOccurrences(of: "Change my calories", with: says) }
+            answer["reply"] = reply
             return answer
         }
         return saneEdit(await groundEdit(answer))

@@ -923,16 +923,35 @@ struct AssistantView: View {
             HStack(alignment: .bottom, spacing: 5) {
                 ForEach(order, id: \.self) { (d: Int) in caloriesBar(was: c.was[d], now: c.now[d], day: d, top: top) }
             }
-            Button {
-                Assistant.applyCalories(c, store: store)
-                caloriesSet[turn] = c
-                withAnimation { done[turn, default: ""] += "|\(turn)-calories|" }
-            } label: {
-                Label(made ? "Changed" : "Change my calories", systemImage: made ? "checkmark" : "checkmark.circle.fill").font(.subheadline.weight(.bold))
+            caloriesButtons(c, turn: turn, made: made)
+        }
+    }
+
+    /// (1 Jan, design/week-only-mockup) The card asks: this week only, or every week. One button before, and "move my
+    /// leftovers to Saturday" changed every week to come. An undo, and a change already made, have the one.
+    @ViewBuilder private func caloriesButtons(_ c: CaloriesChange, turn: UUID, made: Bool) -> some View {
+        let week: Bool = done[turn, default: ""].contains("\(turn)-calories-week")
+        if made || c.undo != 0 {
+            Button { setCalories(c, turn: turn, weekOnly: false) } label: {
+                Label(made ? (week ? "Changed for this week" : "Changed") : "Change my calories", systemImage: made ? "checkmark" : "checkmark.circle.fill").font(.subheadline.weight(.bold))
             }
             .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small).foregroundStyle(made ? Color.primary : Theme.onAccent)
             .disabled(made)
+        } else {
+            HStack(spacing: 8) {
+                Button { setCalories(c, turn: turn, weekOnly: true) } label: { Text("Just this week").font(.subheadline.weight(.bold)) }
+                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small).foregroundStyle(Theme.onAccent)
+                Button { setCalories(c, turn: turn, weekOnly: false) } label: { Text("Every week").font(.subheadline.weight(.bold)) }
+                    .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small).tint(.primary)
+            }
+            Text("This week only goes back to your usual week on Monday.").font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    private func setCalories(_ c: CaloriesChange, turn: UUID, weekOnly: Bool) {
+        Assistant.applyCalories(c, store: store, weekOnly: weekOnly)
+        caloriesSet[turn] = c
+        withAnimation { done[turn, default: ""] += weekOnly ? "|\(turn)-calories|\(turn)-calories-week|" : "|\(turn)-calories|" }
     }
 
     private func caloriesBar(was: Int, now: Int, day: Int, top: Double) -> some View {

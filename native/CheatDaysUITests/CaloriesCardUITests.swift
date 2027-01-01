@@ -19,11 +19,12 @@ final class CaloriesCardUITests: XCTestCase {
             app.launch()
         }
         XCTAssertTrue(open.waitForExistence(timeout: 15)); open.tap()
-        let change = app.buttons["Change my calories"]
+        let change = app.buttons["Every week"]
         guard change.waitForExistence(timeout: 8) else {
             return XCTFail("no calories card; the screen: \(String(app.debugDescription.prefix(6000)))")
         }
         XCTAssertTrue(app.staticTexts["Your daily calories"].exists)
+        XCTAssertTrue(app.buttons["Just this week"].exists, "the card has no Just this week")
         shot(app, "calories-card")
         change.tap()
         XCTAssertTrue(app.buttons["Changed"].waitForExistence(timeout: 5), "the button didn't turn to Changed")

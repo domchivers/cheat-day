@@ -161,7 +161,7 @@ private struct AssistantHarness: View {
         Store.shared.perform(["type": "budget", "budget": 1600, "dayBudgets": JSON()])
         let act: JSON = ["action": "update", "target": "Daily calories", "name": "Daily calories", "grams": 0, "kcal": 2000,
                          "protein_g": 0, "carbs_g": 0, "fat_g": 0, "numbers_from": "estimate", "minutes": 0, "effort": "", "activity": ""]
-        let reply = "Your everyday calories go from 1,600 to 2,000. Tap Change my calories below to set it."
+        let reply = "Your everyday calories go from 1,600 to 2,000. Tap Just this week or Every week below to set it."
         let result: JSON = ["kind": "edit", "reply": reply, "edit": ["actions": [act]] as JSON]
         AssistantLive.shared.turns = [Assistant.Turn(me: true, text: "Set my calories to 2,000"), Assistant.Turn(me: false, text: reply, result: result)]
         AssistantLive.shared.used = Date()
