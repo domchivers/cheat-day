@@ -257,6 +257,17 @@ struct AssistantView: View {
         }
     }
 
+    /// A menu, or a dish on one, that couldn't be seen: the photo library, for a screenshot of it. Under the latest answer only.
+    @ViewBuilder private func screenshotButton(_ t: Assistant.Turn) -> some View {
+        if t.result?["menuMissing"] as? Bool == true, turns.last?.id == t.id {
+            Button { library = true } label: {
+                Text("Add a screenshot").font(.subheadline.weight(.bold)).foregroundStyle(Theme.accent)
+                    .padding(.vertical, 9).padding(.horizontal, 16).background(Theme.accent.opacity(0.16), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     private func bot<C: View>(_ content: C) -> some View {
         content.font(.subheadline).padding(12)
             .background(Theme.hero, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -266,6 +277,27 @@ struct AssistantView: View {
     /// Hold a message to copy it (6 Dec, the owner: "the ability to copy a message would be nice"), like Messages.
     @ViewBuilder private func copyButton(_ text: String) -> some View {
         Button { UIPasteboard.general.string = text } label: { Label("Copy", systemImage: "doc.on.doc") }
+    }
+
+    /// Their words; a delivery app's link shows as the place it's for, over the rest of the message (design/menu-link-mockup.html).
+    @ViewBuilder private func saidBubbles(_ text: String) -> some View {
+        let shops: [Takeaway.Link] = Takeaway.links(in: text).filter { (l: Takeaway.Link) -> Bool in !l.site.isEmpty }
+        let words: String = shops.isEmpty ? text : Takeaway.withoutLinks(text)
+        ForEach(shops, id: \.self) { (l: Takeaway.Link) in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(l.name.isEmpty ? "Link" : l.name).font(.subheadline.weight(.bold))
+                Text(URL(string: l.url)?.host?.replacingOccurrences(of: "www.", with: "") ?? l.site).font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 10).padding(.horizontal, 14)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contextMenu { copyButton(l.url) }
+        }
+        if !words.isEmpty {
+            Text(words).font(.subheadline).padding(12).foregroundStyle(Theme.onAccent)
+                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contextMenu { copyButton(text) }
+        }
     }
 
     @ViewBuilder private func turnView(_ t: Assistant.Turn) -> some View {
@@ -287,15 +319,12 @@ struct AssistantView: View {
                     }
                 }
                 ForEach(t.scans.indices, id: \.self) { i in packRow(t.scans[i]).frame(maxWidth: 290) }
-                Text(t.text).font(.subheadline).padding(12).foregroundStyle(Theme.onAccent)
-                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .contextMenu { copyButton(t.text) }
+                saidBubbles(t.text)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                bot(VStack(alignment: .leading, spacing: 8) { Text(Self.rich(t.text)); trailLines(t.result?["trail"] as? [String] ?? []) })
+                bot(VStack(alignment: .leading, spacing: 8) { Text(Self.rich(t.text)); trailLines(t.result?["trail"] as? [String] ?? []); screenshotButton(t) })
                     .contextMenu { copyButton(t.text.replacingOccurrences(of: "**", with: "")) }
                 if str(t.result?["engine"]) == "device" {
                     Label("Answered on this iPhone", systemImage: "bolt.fill").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).padding(.leading, 6)
@@ -326,6 +355,8 @@ struct AssistantView: View {
             if let ta = r["takeaway"] as? JSON { takeawayCard(ta, turn: turn, meal: meal) }
         case "places":
             if let pl = r["places"] as? JSON { placesCard(pl) }
+        case "options":
+            if let op = r["options"] as? JSON { optionsCard(op) }
         case "quick":
             quickCard(list(r["foods"]), turn: turn, meal: meal)
         case "meal":
@@ -488,7 +519,7 @@ struct AssistantView: View {
     private func hasCard(_ r: JSON, turn: UUID) -> Bool {
         // a meal's running card is under its latest answer only
         if str(r["kind"]) == "meal" { return turns.last(where: { !$0.me && str($0.result?["kind"]) == "meal" })?.id == turn }
-        return ["plan", "edit", "recipe", "lighter", "takeaway", "places", "quick"].contains(str(r["kind"]))
+        return ["plan", "edit", "recipe", "lighter", "takeaway", "places", "options", "quick"].contains(str(r["kind"]))
     }
 
     /// While they're sharing chats with the team: one small line under a card, its "Looks wrong?" a short report (28 Nov).
@@ -1385,9 +1416,10 @@ struct AssistantView: View {
                 HStack(spacing: 11) {
                     FoodDot(name: str(p["dish"]), size: 38)
                     VStack(alignment: .leading, spacing: 2) {
+                        if p["pick"] as? Bool == true { Text("MY PICK").font(.caption2.weight(.heavy)).foregroundStyle(Theme.accent) }
                         Text(str(p["name"])).font(.subheadline.weight(.bold)).multilineTextAlignment(.leading)
                         Text(str(p["dish"])).font(.caption.weight(.medium)).multilineTextAlignment(.leading)
-                        Text([str(p["area"]), str(p["cuisine"])].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        Text(str(p["foot"]).isEmpty ? [str(p["area"]), str(p["cuisine"])].filter { !$0.isEmpty }.joined(separator: " · ") : str(p["foot"])).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 4)
                     VStack(alignment: .trailing, spacing: 2) {
@@ -1400,10 +1432,42 @@ struct AssistantView: View {
                 }
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.accent, lineWidth: p["pick"] as? Bool == true ? 2 : 0))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityLabel("Plan \(str(p["name"]))")
         }
+    }
+
+    /// What a menu has of a kind of dish: a row each, its price when it was read where they'd order. A tap puts it on the order.
+    @ViewBuilder private func optionsCard(_ op: JSON) -> some View {
+        let rows: [JSON] = list(op["items"])
+        ForEach(rows.indices, id: \.self) { (i: Int) in optionRow(rows[i]) }
+        if op["guessed"] as? Bool == true {
+            Text("Estimated from typical serves.").font(.caption).foregroundStyle(Theme.warn).padding(.horizontal, 6)
+        }
+    }
+
+    private func optionRow(_ o: JSON) -> some View {
+        let over: Double = num(o["over"]) ?? 0
+        let foot: String = [str(o["price"]), over > 10 ? "\(Fmt.int(over)) kcal over" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        return Button { if !busy { text = str(o["name"]); send() } } label: {
+            HStack(spacing: 11) {
+                FoodDot(name: str(o["name"]), size: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(str(o["name"])).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                    if !foot.isEmpty { Text(foot).font(.caption2).foregroundStyle(.secondary) }
+                }
+                Spacer(minLength: 4)
+                (Text("\(Fmt.int(num(o["kcal"]) ?? 0)) · ") + Text("\(Int(num(o["p"]) ?? 0)) g").foregroundStyle(Theme.walk))
+                    .font(.caption.weight(.bold)).monospacedDigit()
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel("Order \(str(o["name"]))")
     }
 
     /// What's been changed on a takeaway card: lines taken off, the dish swapped, the offered shake put in.

@@ -6,7 +6,9 @@ import Foundation
 enum Takeaway {
     /// One menu item. tier: "full" (the restaurant gives calories and protein), "energy" (kJ or kcal only: protein
     /// estimated, carbs and fat fitted to their energy), "none" (nothing published: all estimated).
-    struct Item: Hashable { var name: String; var kind: String; var tier: String; var kcal, p, c, f: Double }
+    /// "served" (nothing published, but a dish whose usual serve the app knows: ServedDishes). price: as the chat shows it, for a
+    /// menu read from a link. like: the dish of ours it was matched to.
+    struct Item: Hashable { var name: String; var kind: String; var tier: String; var kcal, p, c, f: Double; var price: String = ""; var like: String = "" }
 
     /// A food from home, per 100 g (100 ml for milk), and the amounts it can come in.
     struct Home: Hashable {
@@ -83,7 +85,7 @@ enum Takeaway {
             var kj = num(x["kj"]) ?? 0
             if kj <= 0, let k = Self.kj(in: name) { kj = k }
             name = name.replacingOccurrences(of: #"\s*[(\[]?\s*\d[\d,]*\s*kj\s*[)\]]?"#, with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespaces)
-            var tier = str(x["published"]); if !["full", "energy", "none"].contains(tier) { tier = "none" }
+            var tier = str(x["published"]); if !["full", "energy", "none", "served"].contains(tier) { tier = "none" }
             if kj > 0, tier == "none" { tier = "energy" }
             var k = num(x["kcal"]) ?? 0
             if kj > 0 && (tier == "energy" || k <= 0) { k = kcal(fromKJ: kj) }
@@ -91,7 +93,7 @@ enum Takeaway {
             var p = max(0, num(x["protein_g"]) ?? 0), c = max(0, num(x["carbs_g"]) ?? 0), f = max(0, num(x["fat_g"]) ?? 0)
             if tier == "energy" { (p, c, f) = fitted(kcal: k, p: p, c: c, f: f) }
             let kind = ["main", "side", "drink", "dessert"].contains(str(x["kind"])) ? str(x["kind"]) : "main"
-            return Item(name: name, kind: kind, tier: tier, kcal: k, p: p, c: c, f: f)
+            return Item(name: name, kind: kind, tier: tier, kcal: k, p: p, c: c, f: f, price: str(x["price"]), like: str(x["like"]))
         }
     }
 
@@ -292,7 +294,7 @@ enum Takeaway {
         var lines: [JSON] = c.dishes.map { d -> JSON in
             let (i, s) = d, part = s < 0.99
             let add: JSON = ["name": "\(restaurant) \(i.name)" + (part ? " (\(frac(s)))" : ""), "grams": 0, "unit": "g", "kcal": (i.kcal * s).rounded(), "p": i.p * s, "c": i.c * s, "f": i.f * s]
-            return ["name": i.name, "detail": part ? "Eat \(frac(s)), the rest keeps" : "", "tag": i.tier, "dish": true, "share": s,
+            return ["name": i.name, "detail": [part ? "Eat \(frac(s)), the rest keeps" : "", i.price].filter { !$0.isEmpty }.joined(separator: " · "), "tag": i.tier, "dish": true, "share": s,
                     "kcal": (i.kcal * s).rounded(), "p": i.p * s, "add": [add]]
         }
         let powder = c.home.first { $0.0.kind == .powder }, milk = c.home.first { $0.0.kind == .milk }
@@ -316,7 +318,7 @@ enum Takeaway {
         var out: JSON = ["title": title, "note": note, "lines": lines, "kcal": c.kcal.rounded(), "p": c.p.rounded(), "c": c.c.rounded(), "f": c.f.rounded(),
                          "over": max(0, c.kcal - kcal).rounded(), "key": c.key]
         out["source"] = source(dishes: lines.filter { $0["dish"] as? Bool == true }, homes: lines.filter { $0["dish"] as? Bool != true }, restaurant: restaurant)
-        out["warn"] = c.dishes.contains { $0.0.tier == "none" }
+        out["warn"] = c.dishes.contains { ["none", "served"].contains($0.0.tier) }
         for (k, v) in spread(lines) { out[k] = v }
         return out
     }
@@ -327,12 +329,18 @@ enum Takeaway {
         var fromDish = ""
         if dishes.count == 1 {
             let name = str(dishes[0]["name"]).components(separatedBy: CharacterSet(charactersIn: ",(")).first ?? ""
-            fromDish = tiers[0] == "full" ? "\(name) from \(whose(r)) menu" : tiers[0] == "energy" ? "\(name) from \(whose(r)) kJ, protein estimated"
-                : "\(name) estimated: its kJ wasn't on \(whose(r)) listing. Type it or send a screenshot"
+            switch tiers[0] {
+            case "served": fromDish = "Estimated from a typical serve. \(r) doesn't publish calories"
+            case "full": fromDish = "\(name) from \(whose(r)) menu"
+            case "energy": fromDish = "\(name) from \(whose(r)) kJ, protein estimated"
+            default: fromDish = "\(name) estimated: its kJ wasn't on \(whose(r)) listing. Type it or send a screenshot"
+            }
         } else if dishes.count > 1 {
-            fromDish = tiers.allSatisfy { $0 == "full" } ? "From \(whose(r)) menu"
-                : tiers.contains("none") ? "Estimates, give or take about 20%: \(whose(r)) listing has no kJ. Type it or send a screenshot"
-                : "From \(whose(r)) kJ, protein estimated"
+            if tiers.allSatisfy({ $0 == "full" }) { fromDish = "From \(whose(r)) menu" }
+            else if tiers.allSatisfy({ $0 == "served" }) { fromDish = "Estimated from typical serves. \(r) doesn't publish calories" }
+            else if tiers.contains("none") { fromDish = "Estimates, give or take about 20%: \(whose(r)) listing has no kJ. Type it or send a screenshot" }
+            else if tiers.contains("served") { fromDish = "Partly estimated from typical serves" }
+            else { fromDish = "From \(whose(r)) kJ, protein estimated" }
         }
         let tags = homes.map { str($0["tag"]) }
         let fromHome = tags.isEmpty ? "" : tags.allSatisfy { $0 == "label" } ? "the rest from your labels" : "the rest from your log"
@@ -572,7 +580,7 @@ enum Takeaway {
     /// The planner's answers: a card, a list of places, or that it couldn't find a menu.
     static func isPlanned(_ r: JSON?) -> Bool {
         guard let r else { return false }
-        return r["takeaway"] != nil || r["places"] != nil || r["menuMissing"] as? Bool == true
+        return r["takeaway"] != nil || r["places"] != nil || r["options"] != nil || r["menuMissing"] as? Bool == true
     }
 
     /// The card this message corrects: the answer just before it, when that was one and they say part of it isn't there.
@@ -609,7 +617,7 @@ enum Takeaway {
     /// `fresh`: they asked to look again ("check on DoorDash"): the kept one isn't used.
     @MainActor static func menu(_ restaurant: String, area: String, want: [String] = [], seen: [JSON] = [], fresh: Bool = false) async -> JSON? {
         let key = "\(restaurant)|\(area)".lowercased(), d = UserDefaults.standard
-        var kept = (d.dictionary(forKey: "takeaway.menus") as? [String: JSON]) ?? [:]
+        let kept = (d.dictionary(forKey: "takeaway.menus") as? [String: JSON]) ?? [:]
         let wanted = dishes(want)
         let quoted = seen.map { "\(str($0["name"])) (\(Fmt.int(num($0["kj"]) ?? 0)) kJ)" }
         func matches(_ m: JSON) -> Bool {
@@ -626,9 +634,9 @@ enum Takeaway {
         guard var m = fetched != nil ? fetched : await Gemini.askClaude("lookup", schema: menuSchema, parts: ask, extra: country),
               m["found"] as? Bool == true, !items(m).isEmpty else { return fresh ? kept[key]?["menu"] as? JSON : nil }   // looked again, found nothing: the one kept
         if let was = kept[key]?["menu"] as? JSON { m = steady(m, was: was) }
-        kept = kept.filter { Date().timeIntervalSince1970 - (num($0.value["at"]) ?? 0) < 7 * 86400 }
-        kept[key] = ["at": Date().timeIntervalSince1970, "menu": m]
-        if let ok = try? JSONSerialization.data(withJSONObject: kept), ok.count < 400_000 { d.set(kept, forKey: "takeaway.menus") }
+        // (2 Jan) a dish nothing is published for takes our own usual serve of it, when we know one
+        m = await known(m)
+        keep(m, key: key)
         return m
     }
 
@@ -720,12 +728,17 @@ enum Takeaway {
         // every typed message is asked (no list of words to say first): it runs alongside the assistant's own answer
         guard let last = turns.last, last.me, last.images.isEmpty || photo != nil else { return nil }
         let earlier = turns.dropLast().suffix(6).map { t -> String in
-            if t.me { return "They asked: \(t.text)" }
+            if t.me { return "They asked: \(withoutLinks(t.text, named: true))" }
             if let ta = t.result?["takeaway"] as? JSON { return "You suggested from \(str(ta["restaurant"])): " + list(ta["combos"]).map { str($0["title"]) }.joined(separator: "; ") }
             if let pl = t.result?["places"] as? JSON { return "You suggested these places: " + list(pl["places"]).map { "\(str($0["name"])) (\(str($0["area"])))" }.joined(separator: ", ") }
+            if let op = t.result?["options"] as? JSON { return "You listed from \(str(op["restaurant"])): " + list(op["items"]).map { str($0["name"]) }.joined(separator: "; ") }
             return "You: \(t.text.prefix(200))"
         }.joined(separator: "\n")
-        let said = last.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // (2 Jan) a pasted link ("Check out Biang! Biang! on DoorDash! https://…"): the place it's for, and the words without it
+        let pasted: [Link] = photo == nil ? links(in: last.text) : []
+        let shops: [Link] = pasted.filter { (l: Link) -> Bool in !l.site.isEmpty }
+        let said: String = pasted.isEmpty ? last.text.trimmingCharacters(in: .whitespacesAndNewlines) : withoutLinks(last.text)
+        let asked: String = pasted.isEmpty ? last.text : withoutLinks(last.text, named: true)
         // "a burrito for under 700cals", then "find some places": still 700, not everything left (it became 1,021)
         let theirKcal = saidKcal(turns.filter { $0.me }.map { $0.text })
         let proteinTalk = turns.filter { $0.me }.contains { $0.text.lowercased().contains("protein") }
@@ -735,6 +748,14 @@ enum Takeaway {
             // goes to the router, which says whether it's choosing
             if let pl = shown, let p = list(pl["places"]).first(where: { str($0["name"]).lowercased() == said.lowercased() }) {
                 decided?.set(true); return await chosen(p, from: pl, store: store, step: step)
+            }
+            // a dish tapped on the list of what a menu has: the order with it
+            if let op = turns.dropLast().last(where: { (t: Assistant.Turn) -> Bool in t.result?["options"] != nil })?.result?["options"] as? JSON,
+               list(op["items"]).contains(where: { (i: JSON) -> Bool in str(i["name"]).lowercased() == said.lowercased() }) {
+                let l: Link? = asLink(["link": str(op["link"]), "name": str(op["restaurant"])])
+                var m: JSON?
+                if let l { m = await linkMenu(l, name: l.name) } else { m = await menu(str(op["restaurant"]), area: str(op["area"])) }
+                if let m, let r = ordered(said, from: op, menu: m, meal: aim(store, said: said).meal) { decided?.set(true); return r }
             }
             // "Whereabouts?" answered with a suburb: the search they asked for, there
             if let w = turns.dropLast().last(where: { !$0.me })?.result?["whereabouts"] as? JSON, said.split(separator: " ").count <= 5, !said.contains("?") {
@@ -751,11 +772,41 @@ enum Takeaway {
         let corrected: JSON? = photo == nil ? nil : correctedCard(turns)
         // (6 Dec) the quick look at the photo says what they're asking; the words only when it said nothing
         if let p = photo, corrected == nil, !(p.asking.isEmpty ? choosing(last.text) : ["choose", "numbers"].contains(p.asking)) { return nil }
-        let routed: JSON? = await Gemini.askClaude("quick", schema: routeSchema, parts: [["text": routeAsk(last.text, earlier: earlier, photo: page)]])
+        // beside it: two places to choose between, or what a menu has of something
+        let talking: Task<JSON?, Never>? = photo == nil ? Task { await talk(asked, earlier: earlier) } : nil
+        let routed: JSON? = await Gemini.askClaude("quick", schema: routeSchema, parts: [["text": routeAsk(asked, earlier: earlier, photo: page)]])
         read?.set(routed)
+        if let talking, let t = await talking.value, str(routed?["intent"]) != "log", routed?["table"] as? Bool != true {
+            let card: JSON? = turns.dropLast().reversed().compactMap { (x: Assistant.Turn) -> JSON? in x.result?["takeaway"] as? JSON ?? x.result?["options"] as? JSON ?? x.result?["places"] as? JSON }.first
+            let base = aim(store, said: said)
+            let kcals: [Double?] = [pos(routed?["kcal"]), theirKcal, pos(card?["kcal"]), room]
+            let proteins: [Double?] = [pos(routed?["protein"]), pos(card?["aim"]), pos(card?["protein"]), proteinLeft]
+            let toKcal: Double = kcals.compactMap { $0 }.first ?? base.kcal, toProtein: Double = proteins.compactMap { $0 }.first ?? base.protein
+            let saidArea: String = str(routed?["area"]), town: String = saidArea.isEmpty ? (UserDefaults.standard.string(forKey: "takeaway.area") ?? "") : saidArea
+            let before: [Assistant.Turn] = Array(turns.dropLast())
+            if str(t["kind"]) == "compare" {
+                let two: [Place] = places(t["places"] as? [String] ?? [], links: shops, turns: before, area: town)
+                if two.count > 1 {
+                    decided?.set(true)
+                    return await compare(two, want: dishes(routed?["want"] as? [String] ?? []), avoid: routed?["avoid"] as? [String] ?? [], kcal: toKcal, protein: toProtein, meal: base.meal, step: step)
+                }
+            }
+            if str(t["kind"]) == "options", !str(t["dishes"]).isEmpty {
+                // the place linked or named now, else the one being looked at
+                let now: String = str(routed?["restaurant"]), looking: String = str(card?["restaurant"])
+                var at: Place?
+                if let l = shops.first { at = Place(name: l.name, area: "", link: l) }
+                else if !now.isEmpty, !deliveryApp(now), !sameName(now, looking) { let l = linked(now, in: before); at = Place(name: l?.name ?? now, area: l == nil ? town : "", link: l) }
+                else if !looking.isEmpty { at = Place(name: looking, area: str(card?["area"]), link: asLink(["link": str(card?["link"]), "name": looking])) }
+                if let at {
+                    decided?.set(true)
+                    return await options(str(t["dishes"]), with: t["with"] as? [String] ?? [], place: at, kcal: toKcal, protein: toProtein, meal: base.meal, step: step)
+                }
+            }
+        }
         // (2 Jan) "izakaya tonight, high protein but tasty" went looking for restaurants nearby, and "Lanzhou noodle shop" was
         // looked up as a restaurant's name: what to order at a kind of place is the assistant's answer, with our guide to it
-        if photo == nil, let outing, await CuisineGuide.asked(outing.wait(3)) != nil { return nil }
+        if photo == nil, shops.isEmpty, let outing, await CuisineGuide.asked(outing.wait(3)) != nil { return nil }
         // a meal shared at the table is the meal chat's (Assistant.ask goes there), never an order planned from a place
         if photo == nil, routed?["table"] as? Bool == true { return nil }
         // (21 Dec) "What's the cals on hoyts popcorn?" was planned as a meal from Hoyts ("Hawaiian Pizza fits in 1,643
@@ -765,25 +816,27 @@ enum Takeaway {
         guard let route = routed,
               // choose; or a restaurant named in a question or a wish, nothing they had, in case it's called something
               // else (6 Dec: "nothing they had" is the router's log, not a list of words)
-              photo != nil || ["choose", "find"].contains(str(route["intent"])) || (!str(route["restaurant"]).isEmpty && str(route["intent"]) != "log" && !(planned && str(route["intent"]) == "other") && !asksNumbers) else { return nil }
-        if photo == nil && aboutPhotos(turns, intent: str(route["intent"]), restaurant: str(route["restaurant"])) { return nil }
+              photo != nil || (!shops.isEmpty && str(route["intent"]) != "log") || ["choose", "find"].contains(str(route["intent"])) || (!str(route["restaurant"]).isEmpty && str(route["intent"]) != "log" && !(planned && str(route["intent"]) == "other") && !asksNumbers) else { return nil }
+        if photo == nil && shops.isEmpty && aboutPhotos(turns, intent: str(route["intent"]), restaurant: str(route["restaurant"])) { return nil }
         // "any good lunch spots in South Yarra?": places found on the web, each with the dish that suits them. A delivery
         // app named is where they'd order, not a restaurant: "Some high protein meals on door dash?" looked for DoorDash's
         // own menu and said it couldn't find it (16 Nov).
-        if photo == nil, (str(route["intent"]) == "find" && str(route["restaurant"]).isEmpty) || deliveryApp(str(route["restaurant"])) {
+        if photo == nil, shops.isEmpty, (str(route["intent"]) == "find" && str(route["restaurant"]).isEmpty) || deliveryApp(str(route["restaurant"])) {
             decided?.set(true); return await find(area: str(route["area"]), want: route["want"] as? [String] ?? [], asked: last.text, kcal: pos(route["kcal"]) ?? theirKcal, protein: pos(route["protein"]),
                                                 proteinAsked: pos(route["protein"]) != nil || proteinTalk, store: store, step: step)
         }
         var named = str(route["restaurant"]).trimmingCharacters(in: .whitespaces)
         if let c = corrected { named = str(c["restaurant"]) }
+        // the place the link is for; any other website's only when they named the place (its own menu page)
+        if let l = shops.first { named = l.name.isEmpty ? (deliveryApp(named) ? "" : named) : l.name }
         // the last place planned in this chat, and what was asked of it
         let prevCard: JSON? = turns.dropLast().last { (t: Assistant.Turn) -> Bool in t.result?["takeaway"] != nil }?.result?["takeaway"] as? JSON
         // dishes alone after a card ("Bossam, jokbal?"): that same place, when the router named none (26 Nov)
-        if named.isEmpty, photo == nil, str(route["intent"]) == "choose", let pc = prevCard { named = str(pc["restaurant"]) }
+        if named.isEmpty, photo == nil, shops.isEmpty, str(route["intent"]) == "choose", let pc = prevCard { named = str(pc["restaurant"]) }
         // "the poke one": a place from the list, with its dish's kJ. Not once it's been planned: "Any other suggestions"
         // after Zambrero's card came back as that same card (22 Nov)
         var listed: JSON?
-        if photo == nil, let pl = shown, !named.isEmpty, let p = place(named, in: pl) {
+        if photo == nil, shops.isEmpty, let pl = shown, !named.isEmpty, let p = place(named, in: pl) {
             let placeName: String = str(p["name"])
             let been: Bool = turns.dropLast().contains { (t: Assistant.Turn) -> Bool in
                 guard let ta = t.result?["takeaway"] as? JSON else { return false }
@@ -795,7 +848,10 @@ enum Takeaway {
         }
         // "gami Windsor" as "Gami Windsor": a word typed all in lower case gets its capital
         let name = (named.isEmpty ? (photo?.shop ?? "") : named).split(separator: " ").map { w in w == w.lowercased() ? w.prefix(1).uppercased() + w.dropFirst() : String(w) }.joined(separator: " ")
-        guard !name.isEmpty else { return nil }
+        // its link, pasted now or earlier in this chat
+        var link: Link? = shops.first ?? linked(name, in: turns)
+        if link == nil, !name.isEmpty, str(route["intent"]) == "choose", let l = pasted.first { link = Link(url: l.url, name: name, site: "") }
+        guard !name.isEmpty || link != nil else { return nil }
         var seen = list(route["seen"]).filter { (num($0["kj"]) ?? 0) > 0 && !str($0["name"]).isEmpty }
         for l in photo?.listing ?? [] where !seen.contains(where: { str($0["name"]).lowercased() == str(l["name"]).lowercased() }) { seen.append(l) }
         var want = route["want"] as? [String] ?? []
@@ -821,7 +877,7 @@ enum Takeaway {
         // asked for again (said in an earlier message too): planned around it, without "isn't a great pick" every time
         let insisted: Bool = !dishes(want).isEmpty && dishes(want).flatMap { words($0) }.contains { w in theirTexts.contains { $0.contains(w) } }
         // "Check on DoorDash" after a card: its menu looked up again, not the same card from the one kept (21 Nov, PUBCHA)
-        let again = planned && (said.lowercased().range(of: #"\b(check|look|again|recheck|refresh)\b"#, options: .regularExpression) != nil
+        let again = planned && pasted.isEmpty && (said.lowercased().range(of: #"\b(check|look|again|recheck|refresh)\b"#, options: .regularExpression) != nil
                                 || ["doordash", "door dash", "uber", "menulog"].contains { said.lowercased().contains($0) })
         // their numbers from earlier in the chat too: "check on DoorDash" gave none, and the protein they asked for was lost
         let earlierProtein = turns.dropLast().reversed().compactMap { t -> Double? in (t.result?["takeaway"] as? JSON).flatMap { pos($0["aim"]) } }.first
@@ -869,11 +925,11 @@ enum Takeaway {
             if pl["proteinAsked"] as? Bool ?? true { toProtein = toProtein ?? pos(pl["protein"]) }
         }
         decided?.set(true)
-        var out: JSON = await choose(name, area: area, want: want, seen: seen, avoid: avoiding, said: last.text, earlier: earlier,
+        var out: JSON = await choose(name, area: area, want: want, seen: seen, avoid: avoiding, said: said, earlier: earlier,
                                      kcal: toKcal, protein: toProtein,
                                      meal: nil, store: store, step: step, fresh: again,
-                                     before: before, count: others ? 4 : 3, followUp: planned, near: near, keep: insisted)
-        if str(route["intent"]) == "choose" && typed(named, in: said) { out["named"] = true }
+                                     before: before, count: others ? 4 : 3, followUp: planned, near: near, keep: insisted, link: link)
+        if str(route["intent"]) == "choose" && typed(named, in: said) || !pasted.isEmpty { out["named"] = true }
         if var ta = out["takeaway"] as? JSON, !avoiding.isEmpty {
             ta["avoid"] = avoiding
             out["takeaway"] = ta
@@ -899,9 +955,10 @@ enum Takeaway {
     /// A place off the list, tapped or named: planned like naming it, the dish's kJ the search read going along as quoted.
     @MainActor static func chosen(_ p: JSON, from pl: JSON, store: Store, step: (@MainActor (String, String) -> Void)?) async -> JSON {
         let seen: [JSON] = (num(p["kj"]) ?? 0) > 0 ? [["name": str(p["dish"]), "kj": num(p["kj"]) ?? 0]] : []
-        return await choose(str(p["name"]), area: str(p["area"]), want: [], seen: seen, avoid: [], said: str(pl["asked"]), earlier: "",
+        let link: Link? = asLink(p)
+        return await choose(str(p["name"]), area: str(p["area"]), want: pl["want"] as? [String] ?? [], seen: seen, avoid: [], said: str(pl["asked"]), earlier: "",
                             // the protein only when they'd asked for it (a list for "a burrito under 700" didn't)
-                            kcal: pos(pl["kcal"]), protein: (pl["proteinAsked"] as? Bool ?? true) ? pos(pl["protein"]) : nil, meal: str(pl["meal"]).isEmpty ? nil : str(pl["meal"]), store: store, step: step)
+                            kcal: pos(pl["kcal"]), protein: (pl["proteinAsked"] as? Bool ?? true) ? pos(pl["protein"]) : nil, meal: str(pl["meal"]).isEmpty ? nil : str(pl["meal"]), store: store, step: step, link: link)
     }
 
     /// The place on a list of places that a message names: its whole name ("Zeus Street Greek", what a tap sends), or the
@@ -1013,8 +1070,9 @@ enum Takeaway {
     @MainActor static func choose(_ name: String, area: String, want: [String], seen: [JSON], avoid: [String], said text: String, earlier: String,
                                   kcal theirKcal: Double?, protein theirProtein: Double?, meal named: String?, store: Store,
                                   step: (@MainActor (String, String) -> Void)?, fresh: Bool = false,
-                                  before: Set<String> = [], count: Int = 3, followUp: Bool = false, near: String = "", keep: Bool = false) async -> JSON {
-        step?("Asked about \(name)", fresh ? "Looking at \(whose(name)) menu again…" : "Finding \(whose(name)) menu…")
+                                  before: Set<String> = [], count: Int = 3, followUp: Bool = false, near: String = "", keep: Bool = false, link: Link? = nil) async -> JSON {
+        let page: String = (link?.site ?? "").isEmpty ? "the link" : "the \(link?.site ?? "") link"
+        step?(name.isEmpty ? "Read your message" : "Asked about \(name)", link != nil ? "Opening \(page) and finding the rest of the menu…" : fresh ? "Looking at \(whose(name)) menu again…" : "Finding \(whose(name)) menu…")
         // what to aim for: their own numbers, else everything left at dinner, else this meal's share
         let a = aim(store, said: text, meal: named), meal = a.meal
         let kcal = theirKcal ?? a.kcal, protein = theirProtein ?? a.protein
@@ -1024,9 +1082,11 @@ enum Takeaway {
             let hasMain: Bool = items(m).contains { (i: Item) -> Bool in i.kind == "main" }
             return hasMain || !seen.isEmpty ? m : nil
         }
-        var got: JSON? = usable(await menu(name, area: area, want: want, seen: seen, fresh: fresh))
+        var got: JSON?
+        if let link { got = usable(await linkMenu(link, name: name, want: want, fresh: fresh)) }
+        else { got = usable(await menu(name, area: area, want: want, seen: seen, fresh: fresh)) }
         var foundNear = ""
-        if got == nil, area.isEmpty, !vague(near) {
+        if got == nil, link == nil, area.isEmpty, !vague(near) {
             step?("Nothing by that name alone", "Looking for \(name) in \(near)…")
             got = usable(await menu(name, area: near, want: want, seen: seen, fresh: fresh))
             if let g = got {
@@ -1037,10 +1097,10 @@ enum Takeaway {
         guard let m = got else {
             let target: String = "\(Int(protein)) g protein in about \(Fmt.int(kcal)) kcal"
             let searchedIn: String = !area.isEmpty ? " in \(area)" : vague(near) ? "" : " in \(near)"
-            let reply: String = "I couldn't find \(whose(name)) menu online\(searchedIn). Send a screenshot of it, or type a few of its dishes, and I'll pick for \(target)."
+            let reply: String = "I couldn't find \(name.isEmpty ? "that" : whose(name)) menu online\(searchedIn). Send a screenshot of it, or type a few of its dishes, and I'll pick for \(target)."
             return ["kind": "answer", "menuMissing": true, "reply": reply]
         }
-        let menuItems = withSeen(items(m), seen, want: want), shown = name   // their own name for it reads better than "Gami Chicken (Gami Chicken & Beer)"
+        let menuItems = withSeen(items(m), seen, want: want), shown = name.isEmpty ? plainName(str(m["restaurant"])) : name   // their own name for it reads better than "Gami Chicken (Gami Chicken & Beer)"
         let energyOnly = menuItems.filter { $0.tier == "energy" }.count * 2 >= menuItems.count, full = menuItems.allSatisfy { $0.tier == "full" }
         let every = menuItems.allSatisfy { $0.tier != "none" } ? "every item" : "most items"
         let found = full ? "Found \(whose(shown)) menu with its nutrition" : energyOnly ? "Found \(whose(shown)) menu: kJ on \(every)" : "Found \(whose(shown)) menu"
@@ -1057,7 +1117,17 @@ enum Takeaway {
         let talk = ([text, theirs] + want + avoid).joined(separator: " ")
         let homeToo = asksForHome(talk)
         // "What if I did a wrap?" at a place with no wraps: said, not the same card again as if it had been heard
-        let asked = onMenu(want, menuItems), missing = asked.missing
+        var sought: [String] = want
+        // a linked menu: a dish called something else there is found by what it is ("cumin beef roujiamo" is its "Pastry
+        // Stuffed with Cumin Beef"), and one that isn't there is said, never swapped for the nearest
+        if let link {
+            for d in onMenu(want, menuItems).missing {
+                guard let p = await picked(m, asked: d, with: []) else { continue }
+                if let i = p.options.first { sought = sought.map { (w: String) -> String in w == d ? i.name : w } }
+                else { return unseen("the \(d.lowercased())", partial: m["partial"] as? Bool ?? true, site: link.site, restaurant: shown) }
+            }
+        }
+        let asked = onMenu(sought, menuItems), missing = asked.missing
         // (20 Dec) the one thing they asked about isn't on the menu found ("the doom meal from KFC, what's the calories
         // and macros?"): said, and a screenshot asked for. It came back with a card of other dishes filled up to what
         // they had left ("Zinger Fillet Piece + ⅓ Delivery Feast"), none of them the meal they asked about. The
@@ -1095,7 +1165,7 @@ enum Takeaway {
         var out = result(p, home: homeToo ? home : [], tips: homeToo ? [] : home, menu: menuItems, shown: shown, kcal: kcal, protein: protein, meal: meal,
                          smallest: smallest, source: str(m["source"]), lead: foundNear + lead + verdict, proteinAsked: proteinAsked, advice: advice, others: !before.isEmpty)
         if !still.isEmpty, str(out["kind"]) == "takeaway" { out["reply"] = str(out["reply"]) + still }
-        return out
+        return stamped(out, link: link, menu: m)
     }
 
     /// A dish's name without its size or pieces: "Seafood Pancake" from "Seafood Pancake, large".
@@ -1111,7 +1181,7 @@ enum Takeaway {
     static func swaps(for dish: Item, in menu: [Item]) -> [JSON] {
         menu.filter { $0.kind == "main" && $0 != dish && !lowProtein($0) }
             .sorted { abs($0.kcal - dish.kcal) < abs($1.kcal - dish.kcal) }.prefix(6)
-            .map { ["name": $0.name, "tier": $0.tier, "kcal": $0.kcal.rounded(), "p": $0.p, "c": $0.c, "f": $0.f] as JSON }
+            .map { ["name": $0.name, "tier": $0.tier, "price": $0.price, "kcal": $0.kcal.rounded(), "p": $0.p, "c": $0.c, "f": $0.f] as JSON }
     }
 
     /// A dish short of the protein, with nothing from home asked for: one shake from home offered, the smallest scoop that
@@ -1135,7 +1205,7 @@ enum Takeaway {
             // "Chicken Burger, shake and ice cream" → "Original tenders, shake and ice cream"
             let was = short(str(lines[0]["name"]))
             if title.hasPrefix(was) { title = short(str(d["name"])) + title.dropFirst(was.count) }
-            lines[0] = ["name": str(d["name"]), "detail": "", "tag": str(d["tier"]), "dish": true, "share": 1.0, "kcal": num(d["kcal"]) ?? 0, "p": num(d["p"]) ?? 0,
+            lines[0] = ["name": str(d["name"]), "detail": str(d["price"]), "tag": str(d["tier"]), "dish": true, "share": 1.0, "kcal": num(d["kcal"]) ?? 0, "p": num(d["p"]) ?? 0,
                         "add": [["name": "\(restaurant) \(str(d["name"]))", "grams": 0, "unit": "g", "kcal": num(d["kcal"]) ?? 0, "p": num(d["p"]) ?? 0, "c": num(d["c"]) ?? 0, "f": num(d["f"]) ?? 0] as JSON]]
         }
         // a card from before dishes were marked: its first line is the dish
@@ -1152,7 +1222,7 @@ enum Takeaway {
         // where the numbers came from, and the range when a dish is guessed, for what's still on the card
         let kept = on.map { lines[$0] }
         out["source"] = source(dishes: kept.filter { $0["dish"] as? Bool == true }, homes: kept.filter { $0["dish"] as? Bool != true }, restaurant: restaurant)
-        out["warn"] = kept.contains { $0["dish"] as? Bool == true && str($0["tag"]) == "none" }
+        out["warn"] = kept.contains { $0["dish"] as? Bool == true && ["none", "served"].contains(str($0["tag"])) }
         for k in ["kcalLo", "kcalHi", "pLo", "pHi"] { out[k] = nil }
         for (k, v) in spread(kept) { out[k] = v }
         return out

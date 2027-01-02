@@ -372,6 +372,29 @@ final class TourUITests: XCTestCase {
         let e = XCTAttachment(screenshot: app.screenshot()); e.name = "takeaway-places"; e.lifetime = .keepAlways; add(e)
     }
 
+    /// A pasted link's cards (design/menu-link-mockup.html): the last of it first, then up to the two places compared.
+    func testMenuLinkCards() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest-menulink"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 8))
+        sleep(2)
+        func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+        // wherever the chat opens: to its top, then down through it
+        for _ in 0..<7 { app.swipeDown() }
+        func reach(_ e: XCUIElement) -> Bool {
+            for _ in 0..<9 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) }
+            return e.exists
+        }
+        XCTAssertTrue(reach(app.buttons["Plan Xi'an Noodle Yard"]), "a compared place to tap")
+        XCTAssertTrue(app.staticTexts["MY PICK"].exists)
+        shot("menulink-compare")
+        XCTAssertTrue(reach(app.buttons["Order Wide Noodles with Stewed Pork"]), "a noodle dish to tap")
+        shot("menulink-options")
+        XCTAssertTrue(reach(app.buttons["Add a screenshot"]), "a dish it couldn't see asks for a screenshot")
+        shot("menulink-missing")
+    }
+
     /// The template cards (design/template-cards-mockup.html, A): each in the app's own art, sharp, with the log's
     /// words and what it's for; scrolled, the last two; and a close-up of one at full resolution to check it's sharp.
     func testTemplateCards() {

@@ -1774,6 +1774,10 @@ enum Assistant {
                     out.append("    \(str(x["name"])): \(str(x["dish"])) · \(Int(num(x["kcal"]) ?? 0)) kcal · P\(Int(num(x["protein_g"]) ?? 0)) · \(str(x["published"]) == "none" ? "estimated" : "published")")
                 }
             }
+            if let op = t.result?["options"] as? JSON {
+                out.append("  [\(str(op["asked"])) at \(str(op["restaurant"]))\(((op["with"] as? [String]) ?? []).isEmpty ? "" : " with " + ((op["with"] as? [String]) ?? []).joined(separator: ", "))]")
+                for x in CheatDays.list(op["items"]) { out.append("    \(str(x["name"])) · \(Int(num(x["kcal"]) ?? 0)) kcal · P\(Int(num(x["p"]) ?? 0)) · \(str(x["tier"]))") }
+            }
             // (22 Dec) changes too, and the kind when it has no card: a calorie change that showed nothing left no trace here
             if let r = t.result, !t.me {
                 let acts: [JSON] = CheatDays.list(dict(r["edit"])["actions"])

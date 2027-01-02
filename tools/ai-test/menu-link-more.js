@@ -1,0 +1,12 @@
+// A pasted link plus the menu job's own search (three searches, three pages): how much of the menu comes back? node menu-link-more.js
+const fs = require('fs'), path = require('path'), Anthropic = require('@anthropic-ai/sdk').default;
+const places = [['https://www.doordash.com/store/1076445', 'RIA Ayam Penyet, South Melbourne', 50], ['https://www.doordash.com/store/30827925', 'Biang! Biang! Swanston Street, Melbourne', 51], ['https://www.doordash.com/store/38040661', "Sparrow's Philly Cheesesteaks, Fitzroy", 24]];
+(async () => { const client = new Anthropic({ baseURL: 'https://api.anthropic.com' }), f = path.join(__dirname, 'results/ledger.json'); let spent = 0;
+  await Promise.all(places.map(async ([url, name, full]) => { const t = Date.now(); try {
+    const r = await client.messages.create({ model: 'claude-haiku-5-5', max_tokens: 8000, output_config: { effort: 'low' }, tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3, user_location: { type: 'approximate', country: 'AU' } }, { type: 'web_fetch_20250910', name: 'web_fetch', max_uses: 3, max_content_tokens: 40000 }],
+      messages: [{ role: 'user', content: `The menu of ${name}: ${url}\nThat page may show only its featured dishes. Find the rest from its own website or another delivery app's page for the same branch. List each dish you actually saw on a page, one a line as "- dish | price | where you saw it". Nothing from memory.` }] });
+    const n = (r.usage.server_tool_use || {}).web_search_requests || 0; spent += (r.usage.input_tokens * 0.10 + r.usage.output_tokens * 0.50) / 1e6 + n * 0.01;
+    const said = r.content.filter(b => b.type === 'text').map(b => b.text).join(''), lines = said.split('\n').filter(l => /^- .*\|/.test(l));
+    console.log(`\n## ${name}: ${lines.length} dishes listed (the full page in a browser had about ${full}), ${Math.round((Date.now() - t) / 1000)} s, ${n} searches\n` + r.content.filter(b => b.type === 'web_fetch_tool_result').map(b => '  ' + (b.content.url || b.content.error_code)).join('\n') + '\n' + lines.slice(0, 45).join('\n') + '\n' + said.replace(/^- .*$/gm, '').trim().slice(0, 500));
+  } catch (e) { console.log('FAILED ' + name + ' ' + e.message.slice(0, 200)); } }));
+  const l = JSON.parse(fs.readFileSync(f)); l.spent = +(l.spent + spent).toFixed(6); l.calls += 3; fs.writeFileSync(f, JSON.stringify(l, null, 1)); console.log('\n$' + spent.toFixed(3)); })();

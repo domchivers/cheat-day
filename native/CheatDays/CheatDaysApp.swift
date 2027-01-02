@@ -46,6 +46,7 @@ struct RootView: View {
     var body: some View {
         if ProcessInfo.processInfo.arguments.contains("-uitest-assistant") { AssistantHarness() }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-takeaway") { TakeawayHarness() }
+        else if ProcessInfo.processInfo.arguments.contains("-uitest-menulink") { MenuLinkHarness() }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-session") { SessionHarness() }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-tour") { TourHarness() }
         else if ProcessInfo.processInfo.arguments.contains("-uitest-signin") { SignInView() }
@@ -224,6 +225,41 @@ private struct TakeawayHarness: View {
     var body: some View {
         Button("Open assistant") { open = true }.accessibilityIdentifier("openAssistant")
             .sheet(isPresented: $open) { AssistantView(meal: "Lunch", firstQuestion: "") }
+            .onAppear { open = true }
+    }
+}
+
+/// For the pasted-link screenshots only (no AI, no sign-in): two made-up places compared, what one has of a kind, a dish
+/// put on the order, and one that couldn't be seen.
+private struct MenuLinkHarness: View {
+    @State private var open = false
+    init() {
+        func dish(_ n: String, _ k: Double, _ p: Double, _ price: String, _ tier: String = "served") -> JSON {
+            ["name": n, "kind": "main", "published": tier, "kj": 0, "kcal": k, "protein_g": p, "carbs_g": 60, "fat_g": 25, "price": price]
+        }
+        let noodles: JSON = ["found": true, "opened": true, "partial": true, "restaurant": "Xi'an Noodle Yard", "items": [
+            dish("Wide Noodles with Spicy Beef", 1010, 58, "A$23.80"), dish("Sliced Beef in Chilli Oil", 560, 51, "Price on DoorDash"),
+            dish("Wide Noodles with Chicken and Potato", 1040, 50, "A$21.80"), dish("Wide Noodles with Stewed Pork", 1010, 39, "Price on DoorDash")]]
+        let grill: JSON = ["found": true, "opened": true, "partial": false, "restaurant": "Satay Corner", "items": [
+            dish("Grilled Chicken with Sambal", 700, 53, "A$17.50"), dish("Chicken Satay", 530, 41, "A$17.90"), dish("Beef Rendang Rice", 900, 35, "A$26.00")]]
+        func place(_ n: String, _ id: String) -> Takeaway.Place { Takeaway.Place(name: n, area: "", link: Takeaway.Link(url: "https://www.doordash.com/store/" + id, name: n, site: "DoorDash")) }
+        let yard = place("Xi'an Noodle Yard", "1"), corner = place("Satay Corner", "2")
+        let both = Takeaway.compared([(corner, grill), (yard, noodles)], kcal: 1900, protein: 140, meal: "Dinner")
+        let its = Takeaway.items(noodles), bowls = its.filter { $0.name.hasPrefix("Wide") }, beef = its.filter { $0.name.hasPrefix("Sliced") }
+        let listed = Takeaway.listed(bowls, with: beef, asked: "noodles", missingWith: [], place: yard, restaurant: yard.name, kcal: 1900, protein: 140, meal: "Dinner")
+        let order = Takeaway.ordered("Wide Noodles with Spicy Beef", from: dict(listed["options"]), menu: noodles, meal: "Dinner") ?? [:]
+        let gone = Takeaway.unseen("the cumin beef bun", partial: true, site: "DoorDash", restaurant: yard.name)
+        AssistantLive.shared.turns = [
+            Assistant.Turn(me: true, text: "Check out Satay Corner on DoorDash! https://www.doordash.com/store/2?utm=x\nCheck out Xi'an Noodle Yard on DoorDash! https://www.doordash.com/store/1?utm=x\nWhich one?"),
+            Assistant.Turn(me: false, text: str(both["reply"]), result: both),
+            Assistant.Turn(me: true, text: "Doing the sliced beef, what are my noodle options there?"), Assistant.Turn(me: false, text: str(listed["reply"]), result: listed),
+            Assistant.Turn(me: true, text: "Wide Noodles with Spicy Beef"), Assistant.Turn(me: false, text: str(order["reply"]), result: order),
+            Assistant.Turn(me: true, text: "What about the cumin beef bun?"), Assistant.Turn(me: false, text: str(gone["reply"]), result: gone)]
+        AssistantLive.shared.used = Date()
+    }
+    var body: some View {
+        Button("Open assistant") { open = true }.accessibilityIdentifier("openAssistant")
+            .sheet(isPresented: $open) { AssistantView(meal: "Dinner", firstQuestion: "") }
             .onAppear { open = true }
     }
 }
