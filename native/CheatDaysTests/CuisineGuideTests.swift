@@ -9,13 +9,13 @@ final class CuisineGuideTests: XCTestCase {
         let said: String = CuisineGuide.prompt(route) ?? ""
         XCTAssertTrue(said.contains("niu rou lamian"))
         XCTAssertTrue(said.hasSuffix(CuisineGuide.shape))
-        for c in ["korean", "japanese", "indian"] {
+        for c in ["korean", "japanese", "indian", "thai", "vietnamese", "malaysian"] {
             let other: JSON = ["cuisine": c]
             XCTAssertTrue((CuisineGuide.prompt(other) ?? "").hasPrefix(CuisineGuide.lead), c)
         }
         // a cuisine with no guide yet still gets the shape of the answer
-        let thai: JSON = ["cuisine": "other"]
-        XCTAssertEqual(CuisineGuide.prompt(thai), CuisineGuide.shape)
+        let lebanese: JSON = ["cuisine": "other"]
+        XCTAssertEqual(CuisineGuide.prompt(lebanese), CuisineGuide.shape)
     }
 
     func testNothingGoesAlongWhenTheyAreNotAskingThat() {

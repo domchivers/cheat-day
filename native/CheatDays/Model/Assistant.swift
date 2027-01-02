@@ -800,7 +800,7 @@ enum Assistant {
         // price); then the photos, then this person and this message
         var parts: [JSON] = [["text": "You are the assistant inside a cheat-day food diary app called Cheat Days.\n\(rules)", "cache": true]]
         parts += pics.prefix(maxPhotos).compactMap { Gemini.imagePart($0) }
-        parts.append(["text": "\(context(store, skip: turns.first { $0.me }?.text ?? "", asking: turns.last { $0.me }?.text ?? "", back: back))\(earlier.isEmpty ? "" : "Recent conversation:\n\(earlier)\n")They now say: \"\(last.text)\"\(last.images.isEmpty && !pics.isEmpty ? " (about the photos from earlier)" : "")\n\(ChatScan.prompt(last.scans))\(foodData(([last.text] + (seen?.foods ?? [])).joined(separator: ", ")))\(loggedBefore(store, text: ([last.text] + (seen?.foods ?? [])).joined(separator: " ")))\(corrections(CheatDays.list(store.doc["corrections"]), text: ([last.text] + (seen?.foods ?? [])).joined(separator: " ")))"])
+        parts.append(["text": "\(context(store, skip: turns.first { $0.me }?.text ?? "", asking: turns.last { $0.me }?.text ?? "", back: back))\(earlier.isEmpty ? "" : "Recent conversation:\n\(earlier)\n")They now say: \"\(last.text)\"\(last.images.isEmpty && !pics.isEmpty ? " (about the photos from earlier)" : "")\n\(ChatScan.prompt(last.scans))\(foodData(([last.text] + (seen?.foods ?? [])).joined(separator: ", ")))\(ServedDishes.prompt(([last.text] + (seen?.foods ?? [])).joined(separator: ", ")))\(loggedBefore(store, text: ([last.text] + (seen?.foods ?? [])).joined(separator: " ")))\(corrections(CheatDays.list(store.doc["corrections"]), text: ([last.text] + (seen?.foods ?? [])).joined(separator: " ")))"])
         if let guide = CuisineGuide.prompt(going) { parts.append(["text": guide]) }
         let cooking: Bool = turns.dropLast().last { !$0.me }.map { str($0.result?["kind"]) == "recipe" } ?? false
         let shape = format(photos: !pics.isEmpty, text: last.text, cooking: cooking)
@@ -2273,7 +2273,7 @@ enum Assistant {
                 let own = ["them", "label"].contains(str(o["numbers_from"])) || ["them", "label"].contains(str(o["src"]))
                 return own && abs((num(o["grams"]) ?? 0) - g) < 1 && proteins(str(o["name"])) == meats && soundsLike(str(o["name"]), words)
             }
-            let found = exact ?? old.first { o in
+            func alike(_ o: JSON) -> Bool {
                 // not another mix of meats ("beef rolls" after "beef and lamb rolls")
                 if proteins(str(o["name"])) != meats { return false }
                 let og = num(o["grams"]) ?? 1, per = (num(o["protein_g"]) ?? 0) / og
@@ -2286,6 +2286,12 @@ enum Assistant {
                 if own, !mine.isEmpty, mine == theirs, soundsLike(str(o["name"]), words) { return true }
                 return abs(pr / g - per) <= 0.03 * per && soundsLike(str(o["name"]), words)
             }
+            // (2 Jan) the one of the same name first, and never the name of another part on this card: with cubed and sliced beef
+            // braised both there, taking an egg off turned the sliced beef into a second "Beef, braised, cubed"
+            let called: String = str(p["name"]).lowercased()
+            let others: Set<String> = Set(CheatDays.list(e["parts"]).map { (q: JSON) -> String in str(q["name"]).lowercased() }.filter { $0 != called })
+            let found: JSON? = exact ?? old.first { (o: JSON) -> Bool in str(o["name"]).lowercased() == called && alike(o) }
+                ?? old.first { (o: JSON) -> Bool in !others.contains(str(o["name"]).lowercased()) && alike(o) }
             guard let o = found, let og = pos(o["grams"]) else { return p }
             let f = g / og, kcal = ((num(o["kcal"]) ?? 0) * f).rounded()
             let renamed = says(words, more: str(o["name"]))
@@ -2428,11 +2434,12 @@ enum Assistant {
     /// Changes to today's list checked the same way, and the reply never says they're done before they are.
     static func saneEdit(_ answer: JSON) -> JSON {
         // "Logging it now": an estimate isn't on the list until Add is tapped either
-        if str(answer["kind"]) == "estimate", saysDone(str(answer["reply"])) {
+        // (2 Jan) "Updated to one egg" is true of the card, and was dropped with the false ones, leaving only "Check it below"
+        if str(answer["kind"]) == "estimate", sentences(str(answer["reply"])).contains(where: claimsListed) {
             // Only the sentence that claims it goes, not the whole answer: "use all 159 g of the leftover and 87 g
             // of the new batch. I've logged it" lost its answer too, and all that showed was "Here's my estimate".
             var out = answer
-            let kept = sentences(str(answer["reply"])).filter { !claimsDone($0) }.joined(separator: " ")
+            let kept = sentences(str(answer["reply"])).filter { !claimsListed($0) }.joined(separator: " ")
             out["reply"] = kept.isEmpty ? "Here's my estimate: check it below and tap Add to put it on today's list."
                 : kept + (kept.lowercased().contains("tap") ? "" : " Check it below and tap Add to put it on today's list.")
             return out
@@ -2454,6 +2461,13 @@ enum Assistant {
     }
 
     private static func saysDone(_ reply: String) -> Bool { sentences(reply).contains(where: claimsDone) }
+
+    /// With an estimate: says it's on their list already. A change to the card itself ("updated to one egg") is no such claim.
+    static func claimsListed(_ sentence: String) -> Bool {
+        guard claimsDone(sentence) else { return false }
+        return sentence.range(of: #"\b(added|adding|logged|logging|list|diary|log|today)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+            || sentence.range(of: #"^\W*(all )?done\W*$"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
 
     /// A sentence saying it's been done. "I haven't logged anything yet", "once it's added" and "tap to add" say
     /// the opposite, and used to count: any answer with one of those lost everything else it said.

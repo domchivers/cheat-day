@@ -41,7 +41,7 @@ enum MealChat {
         let day: String = Assistant.context(store, skip: turns.first { $0.me }?.text ?? "", asking: last.text, leaving: leaving)
         let about: String = last.images.isEmpty && !pics.isEmpty ? " (about the photos from earlier)" : ""
         let scans: [JSON] = ChatScan.all(turns)
-        parts.append(["text": "\(day)\(said.isEmpty ? "" : "Recent conversation:\n\(said)\n")They now say: \"\(last.text)\"\(about)\n\(ChatScan.prompt(last.scans))"])
+        parts.append(["text": "\(day)\(said.isEmpty ? "" : "Recent conversation:\n\(said)\n")They now say: \"\(last.text)\"\(about)\n\(ChatScan.prompt(last.scans))\(ServedDishes.prompt(last.text))"])
         let answer = try await Gemini.ask(schema: Assistant.mealFormat, parts: parts, quick: false, job: pics.isEmpty ? "chat" : "photos", backup: false)
         var out = shaped(ChatScan.counted(answer: answer, scans, said: turns.filter { $0.me }.map { $0.text }), before: before, said: last.text, photos: !last.images.isEmpty, base: base(turns, store: store, leaving: leaving))
         out["mealPhotos"] = !pics.isEmpty

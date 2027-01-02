@@ -5,15 +5,17 @@ const swift = fs.readFileSync(path.join(__dirname, '../../native/CheatDays/Model
 const at = swift.indexOf('static func ask('), a = swift.indexOf('"""\n', at) + 4, z = swift.indexOf('\n        """', a);
 const tmpl = swift.slice(a, z).split('\n').map(l => l.replace(/^ {8}/, '')).join('\n');
 const ask = (message, earlier) => { const t = tmpl.replace(/\\\(earlier\.isEmpty[^\n]*?\\n"\)/, () => earlier ? 'The conversation so far:\n' + earlier + '\n' : '').replace('\\(message)', () => message); if (t.includes('\\(')) throw new Error('unfilled ' + t.slice(-300)); return t; };
-const schema = { type: 'object', additionalProperties: false, required: ['cuisine'], properties: { cuisine: { type: 'string', enum: ['chinese', 'korean', 'japanese', 'indian', 'other', 'none'] } } };
+const schema = { type: 'object', additionalProperties: false, required: ['cuisine'], properties: { cuisine: { type: 'string', enum: ['chinese', 'korean', 'japanese', 'indian', 'thai', 'vietnamese', 'malaysian', 'other', 'none'] } } };
 // [cuisine expected ('' = none), message, the chat before it]
 const cases = [
   ['korean', 'Going to a Korean BBQ place tonight, what should I order?'], ['chinese', 'At a Sichuan restaurant with friends, what is good here that is high protein?'],
   ['indian', 'Indian tonight, what would you get? Want it to actually taste good not just chicken tikka'], ['chinese', 'Having dim sum tomorrow morning with 4 people, what do I order'],
   ['chinese', 'hotpot tonight!! how do I do it without blowing my calories'], ['chinese', 'Going to a proper Cantonese roast meat place, what do I get'],
   ['indian', 'South Indian for lunch, dosa place. Ideas?'], ['korean', 'Korean fried chicken place tonight, about 1200 kcal to spend'],
-  ['other', 'What should I get at a Vietnamese place thats not pho'], ['japanese', 'Going for Japanese izakaya, want high protein but tasty'],
-  ['chinese', 'Lanzhou noodle shop for lunch, what to order'], ['other', 'Thai with my mum tonight, sharing dishes, what would you pick'],
+  ['vietnamese', 'What should I get at a Vietnamese place thats not pho'], ['japanese', 'Going for Japanese izakaya, want high protein but tasty'],
+  ['chinese', 'Lanzhou noodle shop for lunch, what to order'], ['thai', 'Thai with my mum tonight, sharing dishes, what would you pick'],
+  ['malaysian', 'Indonesian place for dinner, what should I order'], ['malaysian', 'off to a hawker style Malaysian spot, high protein ideas?'], ['other', 'Lebanese tonight, what would you get'],
+  ['none', 'had nasi lemak for lunch'], ['none', 'how many calories in a bowl of pho'],
   ['japanese', 'best thing to get at a ramen shop if i want protein'], ['korean', 'whats good to eat in a korean restaurant besides bbq'],
   ['', 'good Korean places near me in South Yarra?'], ['', 'Gami tonight?'], ['', 'had korean bbq last night, about 300g of beef'],
   ['', 'give me a recipe for butter chicken'], ['', 'how many calories in a masala dosa'], ['', 'thinking nandos for lunch'],

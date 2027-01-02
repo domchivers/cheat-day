@@ -1,0 +1,3779 @@
+[
+ {
+  "dish": "Biang biang noodles, spicy beef",
+  "cuisine": "Chinese",
+  "aka": [
+   "biang biang noodle with spicy beef",
+   "biangbiang beef noodles",
+   "youpo noodles with beef"
+  ],
+  "serving_g": 563,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Hand-pulled noodles, boiled",
+    "g": 380,
+    "table": "ing"
+   },
+   {
+    "food": "Beef, casserole meat, boneless or bone-in, shin, lean, casseroled, no added fat",
+    "g": 110,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 25,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Seed, sesame, unsalted",
+    "g": 3,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Biang biang noodles, tomato and egg",
+  "cuisine": "Chinese",
+  "aka": [
+   "biangbiang noodle with tomato and egg",
+   "tomato egg biang biang"
+  ],
+  "serving_g": 606,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Hand-pulled noodles, boiled",
+    "g": 380,
+    "table": "ing"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 70,
+    "table": "au"
+   },
+   {
+    "food": "Tomato, common, raw",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 22,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 10,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 4,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Biang biang noodles, five in one",
+  "cuisine": "Chinese",
+  "aka": [
+   "five in one biang biang",
+   "five in one biangbiang noodle"
+  ],
+  "serving_g": 650,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Hand-pulled noodles, boiled",
+    "g": 380,
+    "table": "ing"
+   },
+   {
+    "food": "Pork, mince, as purchased, fried, no added fat",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Tomato, common, raw",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Potato, pale skin, peeled, boiled, drained",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Carrot, mature, peeled, fresh, boiled, drained",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 25,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 15,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Biang biang noodles, big plate chicken",
+  "cuisine": "Chinese",
+  "aka": [
+   "biangbiang noodle with big plate chicken"
+  ],
+  "serving_g": 627,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Hand-pulled noodles, boiled",
+    "g": 380,
+    "table": "ing"
+   },
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 110,
+    "table": "au"
+   },
+   {
+    "food": "Potato, pale skin, peeled, boiled, drained",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Capsicum, red, fresh, raw",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 22,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 15,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Biang biang noodles, stewed pork",
+  "cuisine": "Chinese",
+  "aka": [
+   "biangbiang noodle with stewed pork",
+   "saozi biang biang"
+  ],
+  "serving_g": 560,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Hand-pulled noodles, boiled",
+    "g": 380,
+    "table": "ing"
+   },
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Carrot, mature, peeled, fresh, boiled, drained",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Potato, pale skin, peeled, boiled, drained",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 25,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 15,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Sliced beef in chilli oil",
+  "cuisine": "Chinese",
+  "aka": [
+   "signature sliced beef with chili oil",
+   "sliced beef in chili oil",
+   "sliced beef in chili sauce",
+   "sliced beef in chilli sauce",
+   "cold sliced beef",
+   "niu rou liang pian"
+  ],
+  "serving_g": 199,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, casserole meat, boneless or bone-in, shin, lean, casseroled, no added fat",
+    "g": 140,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Peanuts, all types, dry-roasted, without salt",
+    "g": 5,
+    "table": "us"
+   },
+   {
+    "food": "Seed, sesame, unsalted",
+    "g": 4,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Fuqi feipian",
+  "cuisine": "Chinese",
+  "aka": [
+   "husband and wife beef",
+   "sliced beef and ox tongue in chilli oil"
+  ],
+  "serving_g": 220,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, casserole meat, boneless or bone-in, shin, lean, casseroled, no added fat",
+    "g": 100,
+    "table": "au"
+   },
+   {
+    "food": "Beef, steak, no fat removed, boiled, casseroled, microwaved, poached, steamed or stewed, no added fat",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Peanuts, all types, dry-roasted, without salt",
+    "g": 10,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Mouthwatering chicken",
+  "cuisine": "Chinese",
+  "aka": [
+   "kou shui ji",
+   "saliva chicken",
+   "sichuan cold chicken"
+  ],
+  "serving_g": 246,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 180,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Seeds, sesame butter, tahini, from roasted and toasted kernels (most common type)",
+    "g": 8,
+    "table": "us"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Peanuts, all types, dry-roasted, without salt",
+    "g": 8,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Cumin beef roujiamo",
+  "cuisine": "Chinese",
+  "aka": [
+   "pastry stuffed with cumin beef",
+   "cumin lamb roujiamo",
+   "cumin beef burger"
+  ],
+  "serving_g": 190,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Bread, Naan, commercial",
+    "g": 100,
+    "table": "au"
+   },
+   {
+    "food": "Beef, strips, untrimmed, casseroled, no added fat",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 10,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Lamb paomo",
+  "cuisine": "Chinese",
+  "aka": [
+   "yang rou pao mo",
+   "pita bread soaked in lamb soup",
+   "pita bread soaked in beef and lamb soup"
+  ],
+  "serving_g": 685,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Bread, Naan, commercial",
+    "g": 130,
+    "table": "au"
+   },
+   {
+    "food": "Lamb, diced, untrimmed, casseroled, no added fat",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Noodles, chinese, cellophane or long rice (mung beans), dehydrated",
+    "g": 15,
+    "table": "us"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 450,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 10,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Big plate chicken",
+  "cuisine": "Chinese",
+  "aka": [
+   "da pan ji",
+   "dapanji"
+  ],
+  "serving_g": 535,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 180,
+    "table": "au"
+   },
+   {
+    "food": "Potato, pale skin, peeled, boiled, drained",
+    "g": 150,
+    "table": "au"
+   },
+   {
+    "food": "Capsicum, red, fresh, raw",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Hand-pulled noodles, boiled",
+    "g": 120,
+    "table": "ing"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 15,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Dumplings in chilli oil and vinegar",
+  "cuisine": "Chinese",
+  "aka": [
+   "suan tang shui jiao",
+   "beef dumplings in xi'an style",
+   "lamb dumplings in xi'an style",
+   "lamb dumplings in xian style",
+   "beef dumplings in xian style"
+  ],
+  "serving_g": 305,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Hand-pulled noodles, boiled",
+    "g": 150,
+    "table": "ing"
+   },
+   {
+    "food": "Lamb, mince, stir-fried, no added fat",
+    "g": 90,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 30,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Boiled pork and chive dumplings",
+  "cuisine": "Chinese",
+  "aka": [
+   "shui jiao",
+   "chives and pork dumplings"
+  ],
+  "serving_g": 300,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Hand-pulled noodles, boiled",
+    "g": 150,
+    "table": "ing"
+   },
+   {
+    "food": "Pork, mince, as purchased, fried, no added fat",
+    "g": 90,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 10,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Wontons in chilli oil",
+  "cuisine": "Chinese",
+  "aka": [
+   "hong you chao shou",
+   "red oil wontons",
+   "spicy wontons"
+  ],
+  "serving_g": 184,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Hand-pulled noodles, boiled",
+    "g": 90,
+    "table": "ing"
+   },
+   {
+    "food": "Pork, mince, as purchased, fried, no added fat",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 4,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Boiled beef in chilli oil",
+  "cuisine": "Chinese",
+  "aka": [
+   "shui zhu niu rou",
+   "water boiled beef"
+  ],
+  "serving_g": 303,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, strips, untrimmed, casseroled, no added fat",
+    "g": 150,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 25,
+    "table": "au"
+   },
+   {
+    "food": "Cornstarch",
+    "g": 8,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Fish with pickled mustard greens",
+  "cuisine": "Chinese",
+  "aka": [
+   "suan cai yu",
+   "sour cabbage fish"
+  ],
+  "serving_g": 573,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Bream, fillet, steamed, no added fat",
+    "g": 180,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 250,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Cornstarch",
+    "g": 8,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Mapo tofu",
+  "cuisine": "Chinese",
+  "aka": [
+   "ma po dou fu",
+   "mapo doufu"
+  ],
+  "serving_g": 325,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Tofu, firm",
+    "g": 250,
+    "table": "tw"
+   },
+   {
+    "food": "Pork, mince, as purchased, fried, no added fat",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Cornstarch",
+    "g": 5,
+    "table": "us"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 10,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Kung pao chicken",
+  "cuisine": "Chinese",
+  "aka": [
+   "gong bao ji ding",
+   "gongbao chicken"
+  ],
+  "serving_g": 289,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 160,
+    "table": "au"
+   },
+   {
+    "food": "Peanuts, all types, dry-roasted, without salt",
+    "g": 20,
+    "table": "us"
+   },
+   {
+    "food": "Capsicum, red, fresh, raw",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 8,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Cornstarch",
+    "g": 6,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Chongqing chilli chicken",
+  "cuisine": "Chinese",
+  "aka": [
+   "la zi ji",
+   "laziji"
+  ],
+  "serving_g": 215,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, skin & fat, baked, no added fat",
+    "g": 180,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Cornstarch",
+    "g": 15,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Dry pot",
+  "cuisine": "Chinese",
+  "aka": [
+   "mala xiang guo",
+   "ma la xiang guo",
+   "gan guo"
+  ],
+  "serving_g": 405,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, strips, untrimmed, casseroled, no added fat",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Prawn, black tiger, aquacultured, purchased cooked",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Potato, pale skin, peeled, boiled, drained",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Tofu, firm",
+    "g": 50,
+    "table": "tw"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 35,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Sweet and sour pork",
+  "cuisine": "Chinese",
+  "aka": [
+   "gu lao rou",
+   "guo bao rou"
+  ],
+  "serving_g": 272,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 130,
+    "table": "au"
+   },
+   {
+    "food": "Flour, wheat, white, plain",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 22,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Capsicum, red, fresh, raw",
+    "g": 60,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Xinjiang lamb noodles",
+  "cuisine": "Chinese",
+  "aka": [
+   "laghman",
+   "ban mian",
+   "guo you rou ban mian"
+  ],
+  "serving_g": 550,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Hand-pulled noodles, boiled",
+    "g": 330,
+    "table": "ing"
+   },
+   {
+    "food": "Lamb, diced, untrimmed, casseroled, no added fat",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Capsicum, red, fresh, raw",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Tomato, common, raw",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 20,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Yangzhou fried rice",
+  "cuisine": "Chinese",
+  "aka": [
+   "yeung chow fried rice",
+   "special fried rice"
+  ],
+  "serving_g": 488,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 330,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Prawn, black tiger, aquacultured, purchased cooked",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 18,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 20,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Roast duck rice",
+  "cuisine": "Chinese",
+  "aka": [
+   "siu aap faan",
+   "roast duck on rice"
+  ],
+  "serving_g": 508,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 300,
+    "table": "au"
+   },
+   {
+    "food": "Duck, young duckling, domesticated, White Pekin, leg, meat and skin, bone in, cooked, roasted",
+    "g": 130,
+    "table": "us"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 3,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Barbecue pork rice",
+  "cuisine": "Chinese",
+  "aka": [
+   "char siu rice",
+   "char siu faan",
+   "bbq pork on rice"
+  ],
+  "serving_g": 505,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 300,
+    "table": "au"
+   },
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 10,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 60,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Congee with pork and century egg",
+  "cuisine": "Chinese",
+  "aka": [
+   "pi dan shou rou zhou",
+   "jook"
+  ],
+  "serving_g": 503,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 180,
+    "table": "au"
+   },
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 3,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 250,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Korean barbecue, beef",
+  "cuisine": "Korean",
+  "aka": [
+   "galbi",
+   "korean bbq beef",
+   "wagyu bbq"
+  ],
+  "serving_g": 201,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, chuck, short ribs, boneless, separable lean and fat, trimmed to 0\" fat, choice, cooked, braised",
+    "g": 180,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 5,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 6,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 10,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Korean barbecue, pork belly",
+  "cuisine": "Korean",
+  "aka": [
+   "samgyeopsal",
+   "korean bbq pork"
+  ],
+  "serving_g": 184,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Pork, belly, rind removed, baked, no added fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 4,
+    "table": "au"
+   },
+   {
+    "food": "Gochujang",
+    "g": 10,
+    "table": "ing"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Bulgogi on rice",
+  "cuisine": "Korean",
+  "aka": [
+   "bulgogi deopbap",
+   "bulgogi rice bowl"
+  ],
+  "serving_g": 485,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 280,
+    "table": "au"
+   },
+   {
+    "food": "Beef, strips, untrimmed, casseroled, no added fat",
+    "g": 130,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 10,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 10,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 40,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Spicy pork on rice",
+  "cuisine": "Korean",
+  "aka": [
+   "jeyuk deopbap",
+   "jeyuk bokkeum",
+   "spicy pork bulgogi"
+  ],
+  "serving_g": 513,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 280,
+    "table": "au"
+   },
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 140,
+    "table": "au"
+   },
+   {
+    "food": "Gochujang",
+    "g": 25,
+    "table": "ing"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 6,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 12,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 50,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Dak galbi",
+  "cuisine": "Korean",
+  "aka": [
+   "dakgalbi",
+   "spicy stir fried chicken"
+  ],
+  "serving_g": 387,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 180,
+    "table": "au"
+   },
+   {
+    "food": "Tteok, rice cake",
+    "g": 60,
+    "table": "ing"
+   },
+   {
+    "food": "Gochujang",
+    "g": 30,
+    "table": "ing"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 100,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 12,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 5,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Army stew",
+  "cuisine": "Korean",
+  "aka": [
+   "budae jjigae",
+   "budae jigae"
+  ],
+  "serving_g": 664,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Luncheon meat, pork with ham, minced, canned, includes SPAM (Hormel)",
+    "g": 80,
+    "table": "us"
+   },
+   {
+    "food": "Meatballs, frozen, Italian style",
+    "g": 30,
+    "table": "us"
+   },
+   {
+    "food": "Kim chi (kimchi)",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Ramen noodles, boiled",
+    "g": 120,
+    "table": "jp"
+   },
+   {
+    "food": "Tofu, firm",
+    "g": 50,
+    "table": "tw"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 300,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 4,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Pork bone soup",
+  "cuisine": "Korean",
+  "aka": [
+   "gamjatang",
+   "gamja tang",
+   "haejangguk"
+  ],
+  "serving_g": 726,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Potato, pale skin, peeled, boiled, drained",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 350,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 6,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Spicy beef soup",
+  "cuisine": "Korean",
+  "aka": [
+   "yukgaejang"
+  ],
+  "serving_g": 617,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, strips, untrimmed, casseroled, no added fat",
+    "g": 90,
+    "table": "au"
+   },
+   {
+    "food": "Mung beans, mature seeds, sprouted, cooked, boiled, drained, without salt",
+    "g": 80,
+    "table": "us"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 25,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 12,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 350,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Ox bone soup",
+  "cuisine": "Korean",
+  "aka": [
+   "seolleongtang",
+   "sullungtang",
+   "gomtang"
+  ],
+  "serving_g": 604,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, brisket, whole, separable lean only, trimmed to 0\" fat, all grades, cooked, braised",
+    "g": 90,
+    "table": "us"
+   },
+   {
+    "food": "Noodle, wheat with egg, plain, boiled, no added fat",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 450,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 4,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Short rib soup",
+  "cuisine": "Korean",
+  "aka": [
+   "galbitang"
+  ],
+  "serving_g": 595,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, chuck, short ribs, boneless, separable lean and fat, trimmed to 0\" fat, choice, cooked, braised",
+    "g": 130,
+    "table": "us"
+   },
+   {
+    "food": "Noodles, chinese, cellophane or long rice (mung beans), dehydrated",
+    "g": 15,
+    "table": "us"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 450,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Ginseng chicken soup",
+  "cuisine": "Korean",
+  "aka": [
+   "samgyetang"
+  ],
+  "serving_g": 770,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, skin & fat, baked, no added fat",
+    "g": 250,
+    "table": "au"
+   },
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 400,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Jjamppong",
+  "cuisine": "Korean",
+  "aka": [
+   "spicy seafood noodle soup",
+   "champon korean"
+  ],
+  "serving_g": 905,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Noodle, wheat with egg, plain, boiled, no added fat",
+    "g": 300,
+    "table": "au"
+   },
+   {
+    "food": "Squid or calamari, fried, no added fat",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Mollusks, mussel, blue, cooked, moist heat",
+    "g": 30,
+    "table": "us"
+   },
+   {
+    "food": "Prawn, black tiger, aquacultured, purchased cooked",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 400,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Naengmyeon, bibim",
+  "cuisine": "Korean",
+  "aka": [
+   "bibim naengmyeon",
+   "spicy cold noodles"
+  ],
+  "serving_g": 446,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Noodle, soba, boiled, drained",
+    "g": 300,
+    "table": "au"
+   },
+   {
+    "food": "Gochujang",
+    "g": 35,
+    "table": "ing"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 12,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 28,
+    "table": "au"
+   },
+   {
+    "food": "Beef, strips, untrimmed, casseroled, no added fat",
+    "g": 25,
+    "table": "au"
+   },
+   {
+    "food": "Cucumber, peeled, raw",
+    "g": 40,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 6,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Korean fried chicken, plain",
+  "cuisine": "Korean",
+  "aka": [
+   "huraideu",
+   "original korean fried chicken",
+   "crispy korean fried chicken"
+  ],
+  "serving_g": 277,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, skin & fat, baked, no added fat",
+    "g": 220,
+    "table": "au"
+   },
+   {
+    "food": "Flour, wheat, white, plain",
+    "g": 35,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 22,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Tteokbokki",
+  "cuisine": "Korean",
+  "aka": [
+   "dukbokki",
+   "topokki",
+   "spicy rice cakes"
+  ],
+  "serving_g": 367,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Tteok, rice cake",
+    "g": 250,
+    "table": "ing"
+   },
+   {
+    "food": "Eomuk, Korean fish cake",
+    "g": 50,
+    "table": "ing"
+   },
+   {
+    "food": "Gochujang",
+    "g": 30,
+    "table": "ing"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 12,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 25,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Seafood pancake",
+  "cuisine": "Korean",
+  "aka": [
+   "haemul pajeon",
+   "pajeon"
+  ],
+  "serving_g": 300,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Flour, wheat, white, plain",
+    "g": 90,
+    "table": "au"
+   },
+   {
+    "food": "Prawn, black tiger, aquacultured, purchased cooked",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Squid or calamari, fried, no added fat",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 60,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Bossam",
+  "cuisine": "Korean",
+  "aka": [
+   "boiled pork wraps"
+  ],
+  "serving_g": 300,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Pork, belly, rind removed, baked, no added fat",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Kim chi (kimchi)",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 40,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Ramen, miso",
+  "cuisine": "Japanese",
+  "aka": [
+   "miso ramen",
+   "sapporo ramen"
+  ],
+  "serving_g": 775,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Ramen noodles, boiled",
+    "g": 230,
+    "table": "jp"
+   },
+   {
+    "food": "Pork, mince, as purchased, fried, no added fat",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Miso",
+    "g": 30,
+    "table": "us"
+   },
+   {
+    "food": "Mung beans, mature seeds, sprouted, cooked, boiled, drained, without salt",
+    "g": 60,
+    "table": "us"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 320,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 15,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Tantanmen",
+  "cuisine": "Japanese",
+  "aka": [
+   "tan tan men",
+   "tantan ramen"
+  ],
+  "serving_g": 693,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Ramen noodles, boiled",
+    "g": 230,
+    "table": "jp"
+   },
+   {
+    "food": "Pork, mince, as purchased, fried, no added fat",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Seeds, sesame butter, tahini, from roasted and toasted kernels (most common type)",
+    "g": 25,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 18,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 320,
+    "table": "us"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 40,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Tsukemen",
+  "cuisine": "Japanese",
+  "aka": [
+   "dipping ramen"
+  ],
+  "serving_g": 585,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Ramen noodles, boiled",
+    "g": 320,
+    "table": "jp"
+   },
+   {
+    "food": "Pork, belly, rind removed, baked, no added fat",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 150,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 15,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Cold soba",
+  "cuisine": "Japanese",
+  "aka": [
+   "zaru soba",
+   "mori soba"
+  ],
+  "serving_g": 329,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Noodle, soba, boiled, drained",
+    "g": 300,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 25,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 4,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Tonkatsu set",
+  "cuisine": "Japanese",
+  "aka": [
+   "tonkatsu teishoku",
+   "pork katsu set"
+  ],
+  "serving_g": 495,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Pork, medallion or loin steak, lean, fried, no added fat",
+    "g": 140,
+    "table": "au"
+   },
+   {
+    "food": "Flour, wheat, white, plain",
+    "g": 35,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 22,
+    "table": "au"
+   },
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 200,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Miso",
+    "g": 12,
+    "table": "us"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 6,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Chicken karaage don",
+  "cuisine": "Japanese",
+  "aka": [
+   "karaage don",
+   "karaage rice bowl"
+  ],
+  "serving_g": 478,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 280,
+    "table": "au"
+   },
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 140,
+    "table": "au"
+   },
+   {
+    "food": "Cornstarch",
+    "g": 25,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 18,
+    "table": "au"
+   },
+   {
+    "food": "Salad dressing, mayonnaise, regular",
+    "g": 15,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Teriyaki chicken don",
+  "cuisine": "Japanese",
+  "aka": [
+   "teriyaki chicken bowl",
+   "teriyaki don"
+  ],
+  "serving_g": 448,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 280,
+    "table": "au"
+   },
+   {
+    "food": "Chicken, thigh, lean flesh, skin & fat, baked, no added fat",
+    "g": 130,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 12,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 6,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Eel on rice",
+  "cuisine": "Japanese",
+  "aka": [
+   "unadon",
+   "unagi don",
+   "unaju"
+  ],
+  "serving_g": 418,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 280,
+    "table": "au"
+   },
+   {
+    "food": "Fish, eel, mixed species, cooked, dry heat",
+    "g": 120,
+    "table": "us"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 8,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 10,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Salmon don",
+  "cuisine": "Japanese",
+  "aka": [
+   "salmon donburi",
+   "salmon sashimi don"
+  ],
+  "serving_g": 412,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 280,
+    "table": "au"
+   },
+   {
+    "food": "Salmon, Atlantic, fillet, raw",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 12,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Okonomiyaki",
+  "cuisine": "Japanese",
+  "aka": [
+   "osaka pancake",
+   "savoury japanese pancake"
+  ],
+  "serving_g": 372,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Flour, wheat, white, plain",
+    "g": 70,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 150,
+    "table": "au"
+   },
+   {
+    "food": "Pork, belly, rind removed, baked, no added fat",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 12,
+    "table": "au"
+   },
+   {
+    "food": "Salad dressing, mayonnaise, regular",
+    "g": 20,
+    "table": "us"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 10,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Takoyaki",
+  "cuisine": "Japanese",
+  "aka": [],
+  "serving_g": 150,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Flour, wheat, white, plain",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Squid or calamari, fried, no added fat",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 25,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 14,
+    "table": "au"
+   },
+   {
+    "food": "Salad dressing, mayonnaise, regular",
+    "g": 15,
+    "table": "us"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 6,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Sukiyaki",
+  "cuisine": "Japanese",
+  "aka": [
+   "beef sukiyaki"
+  ],
+  "serving_g": 482,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, strips, untrimmed, casseroled, no added fat",
+    "g": 130,
+    "table": "au"
+   },
+   {
+    "food": "Tofu, firm",
+    "g": 80,
+    "table": "tw"
+   },
+   {
+    "food": "Noodles, chinese, cellophane or long rice (mung beans), dehydrated",
+    "g": 15,
+    "table": "us"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 150,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 12,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Chicken vindaloo",
+  "cuisine": "Indian",
+  "aka": [
+   "vindaloo",
+   "pork vindaloo"
+  ],
+  "serving_g": 318,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 160,
+    "table": "au"
+   },
+   {
+    "food": "Potato, pale skin, peeled, boiled, drained",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Tomato, common, raw",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 18,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Chicken chettinad",
+  "cuisine": "Indian",
+  "aka": [
+   "chettinad chicken",
+   "pepper chicken curry"
+  ],
+  "serving_g": 310,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Tomato, common, raw",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Coconut, milk, canned, regular fat",
+    "g": 20,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Lamb saag",
+  "cuisine": "Indian",
+  "aka": [
+   "saag gosht",
+   "saag lamb",
+   "palak gosht"
+  ],
+  "serving_g": 350,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Lamb, diced, untrimmed, casseroled, no added fat",
+    "g": 150,
+    "table": "au"
+   },
+   {
+    "food": "Spinach, cooked, boiled, drained, without salt",
+    "g": 130,
+    "table": "us"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Cream, thickened, regular fat (~35%)",
+    "g": 10,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Goat curry",
+  "cuisine": "Indian",
+  "aka": [
+   "mutton curry",
+   "goat masala",
+   "bhuna gosht"
+  ],
+  "serving_g": 292,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Lamb, diced, untrimmed, casseroled, no added fat",
+    "g": 150,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 70,
+    "table": "au"
+   },
+   {
+    "food": "Tomato, common, raw",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 22,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Nihari",
+  "cuisine": "Indian",
+  "aka": [
+   "nalli nihari",
+   "beef nihari"
+  ],
+  "serving_g": 408,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, casserole meat, boneless or bone-in, shin, lean, casseroled, no added fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 28,
+    "table": "au"
+   },
+   {
+    "food": "Flour, wheat, white, plain",
+    "g": 10,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 180,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Haleem",
+  "cuisine": "Indian",
+  "aka": [
+   "hyderabadi haleem"
+  ],
+  "serving_g": 290,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Lamb, diced, untrimmed, casseroled, no added fat",
+    "g": 100,
+    "table": "au"
+   },
+   {
+    "food": "Lentil, dried, boiled, drained",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Flour, wheat, white, plain",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 30,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Keema matar",
+  "cuisine": "Indian",
+  "aka": [
+   "minced lamb curry"
+  ],
+  "serving_g": 298,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Lamb, mince, stir-fried, no added fat",
+    "g": 160,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Tomato, common, raw",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 18,
+    "table": "au"
+   },
+   {
+    "food": "Chickpea, dried, boiled, drained",
+    "g": 30,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Fish curry, Indian",
+  "cuisine": "Indian",
+  "aka": [
+   "goan fish curry",
+   "kerala fish curry",
+   "meen curry"
+  ],
+  "serving_g": 332,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Bream, fillet, steamed, no added fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Coconut, milk, canned, regular fat",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Tomato, common, raw",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 12,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Paneer butter masala",
+  "cuisine": "Indian",
+  "aka": [
+   "paneer makhani",
+   "shahi paneer"
+  ],
+  "serving_g": 278,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Cheese, white, queso blanco",
+    "g": 120,
+    "table": "us"
+   },
+   {
+    "food": "Tomato, common, raw",
+    "g": 90,
+    "table": "au"
+   },
+   {
+    "food": "Cream, thickened, regular fat (~35%)",
+    "g": 35,
+    "table": "au"
+   },
+   {
+    "food": "Butter, plain, salted",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 8,
+    "table": "au"
+   },
+   {
+    "food": "Nuts, cashew nuts, raw",
+    "g": 10,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Chole bhature",
+  "cuisine": "Indian",
+  "aka": [
+   "chana bhatura",
+   "chole bhatura"
+  ],
+  "serving_g": 400,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chickpea, dried, boiled, drained",
+    "g": 180,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Tomato, common, raw",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 35,
+    "table": "au"
+   },
+   {
+    "food": "Flour, wheat, white, plain",
+    "g": 90,
+    "table": "au"
+   },
+   {
+    "food": "Yoghurt, natural, regular fat (~3%)",
+    "g": 15,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Tandoori chicken, half",
+  "cuisine": "Indian",
+  "aka": [
+   "tandoori chicken",
+   "tandoori murgh"
+  ],
+  "serving_g": 233,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, skin & fat, baked, no added fat",
+    "g": 200,
+    "table": "au"
+   },
+   {
+    "food": "Yoghurt, natural, regular fat (~3%)",
+    "g": 25,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 8,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Masala dosa",
+  "cuisine": "Indian",
+  "aka": [
+   "dosa, masala"
+  ],
+  "serving_g": 375,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Dosa batter",
+    "g": 160,
+    "table": "ing"
+   },
+   {
+    "food": "Potato, pale skin, peeled, boiled, drained",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Coconut chutney",
+    "g": 40,
+    "table": "ing"
+   },
+   {
+    "food": "Lentil, dried, boiled, drained",
+    "g": 40,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Uttapam",
+  "cuisine": "Indian",
+  "aka": [
+   "onion uttapam",
+   "oothappam"
+  ],
+  "serving_g": 332,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Dosa batter",
+    "g": 200,
+    "table": "ing"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 12,
+    "table": "au"
+   },
+   {
+    "food": "Coconut chutney",
+    "g": 40,
+    "table": "ing"
+   },
+   {
+    "food": "Lentil, dried, boiled, drained",
+    "g": 40,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Chicken 65",
+  "cuisine": "Indian",
+  "aka": [
+   "chilli chicken indian",
+   "chicken sixty five"
+  ],
+  "serving_g": 223,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Cornstarch",
+    "g": 18,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Yoghurt, natural, regular fat (~3%)",
+    "g": 15,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Pav bhaji",
+  "cuisine": "Indian",
+  "aka": [
+   "pau bhaji"
+  ],
+  "serving_g": 375,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Bread, Naan, commercial",
+    "g": 110,
+    "table": "au"
+   },
+   {
+    "food": "Potato, pale skin, peeled, boiled, drained",
+    "g": 150,
+    "table": "au"
+   },
+   {
+    "food": "Tomato, common, raw",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Butter, plain, salted",
+    "g": 25,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 30,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Red curry, Thai",
+  "cuisine": "Thai",
+  "aka": [
+   "thai red curry",
+   "gaeng daeng"
+  ],
+  "serving_g": 376,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Coconut, milk, canned, regular fat",
+    "g": 180,
+    "table": "au"
+   },
+   {
+    "food": "Capsicum, red, fresh, raw",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 6,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 8,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, fish, commercial",
+    "g": 12,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Panang curry",
+  "cuisine": "Thai",
+  "aka": [
+   "phanaeng",
+   "penang curry thai"
+  ],
+  "serving_g": 298,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, strips, untrimmed, casseroled, no added fat",
+    "g": 130,
+    "table": "au"
+   },
+   {
+    "food": "Coconut, milk, canned, regular fat",
+    "g": 130,
+    "table": "au"
+   },
+   {
+    "food": "Peanuts, all types, dry-roasted, without salt",
+    "g": 12,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 6,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 10,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, fish, commercial",
+    "g": 10,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Khao soi",
+  "cuisine": "Thai",
+  "aka": [
+   "chiang mai curry noodles",
+   "northern thai curry noodles"
+  ],
+  "serving_g": 551,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Noodle, wheat with egg, plain, boiled, no added fat",
+    "g": 230,
+    "table": "au"
+   },
+   {
+    "food": "Chicken, thigh, lean flesh, skin & fat, baked, no added fat",
+    "g": 110,
+    "table": "au"
+   },
+   {
+    "food": "Coconut, milk, canned, regular fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 6,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 20,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Thai boat noodles",
+  "cuisine": "Thai",
+  "aka": [
+   "boat noodles",
+   "kuay teow reua"
+  ],
+  "serving_g": 520,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Noodle, rice stick, boiled, drained",
+    "g": 180,
+    "table": "au"
+   },
+   {
+    "food": "Beef, strips, untrimmed, casseroled, no added fat",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Meatballs, frozen, Italian style",
+    "g": 30,
+    "table": "us"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 250,
+    "table": "us"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 4,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 6,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Tom kha gai",
+  "cuisine": "Thai",
+  "aka": [
+   "tom kha",
+   "chicken coconut soup"
+  ],
+  "serving_g": 496,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 90,
+    "table": "au"
+   },
+   {
+    "food": "Coconut, milk, canned, regular fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 180,
+    "table": "us"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, fish, commercial",
+    "g": 12,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 4,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Larb",
+  "cuisine": "Thai",
+  "aka": [
+   "laab",
+   "larb gai",
+   "larb moo"
+  ],
+  "serving_g": 268,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Pork, mince, as purchased, fried, no added fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 25,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, fish, commercial",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 3,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Crying tiger",
+  "cuisine": "Thai",
+  "aka": [
+   "thai grilled beef",
+   "suea rong hai"
+  ],
+  "serving_g": 209,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, steak, no fat removed, boiled, casseroled, microwaved, poached, steamed or stewed, no added fat",
+    "g": 180,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 5,
+    "table": "au"
+   },
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 5,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, fish, commercial",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 4,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Thai grilled chicken",
+  "cuisine": "Thai",
+  "aka": [
+   "gai yang",
+   "kai yang"
+  ],
+  "serving_g": 242,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, skin & fat, baked, no added fat",
+    "g": 220,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 8,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, fish, commercial",
+    "g": 10,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 4,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Thai beef salad",
+  "cuisine": "Thai",
+  "aka": [
+   "yum nua",
+   "yam neua"
+  ],
+  "serving_g": 291,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, steak, no fat removed, boiled, casseroled, microwaved, poached, steamed or stewed, no added fat",
+    "g": 140,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Cucumber, peeled, raw",
+    "g": 50,
+    "table": "us"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, fish, commercial",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 6,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Thai fried rice",
+  "cuisine": "Thai",
+  "aka": [
+   "khao pad",
+   "pineapple fried rice"
+  ],
+  "serving_g": 505,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 320,
+    "table": "au"
+   },
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 80,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 45,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, fish, commercial",
+    "g": 10,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Pho, chicken",
+  "cuisine": "Vietnamese",
+  "aka": [
+   "pho ga",
+   "chicken pho"
+  ],
+  "serving_g": 914,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Noodle, rice stick, boiled, drained",
+    "g": 260,
+    "table": "au"
+   },
+   {
+    "food": "Chicken, thigh, lean flesh, casseroled, no added fat",
+    "g": 90,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 500,
+    "table": "us"
+   },
+   {
+    "food": "Mung beans, mature seeds, sprouted, cooked, boiled, drained, without salt",
+    "g": 40,
+    "table": "us"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 20,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 4,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Beef stew, Vietnamese",
+  "cuisine": "Vietnamese",
+  "aka": [
+   "bo kho",
+   "banh mi bo kho"
+  ],
+  "serving_g": 485,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, brisket, whole, separable lean only, trimmed to 0\" fat, all grades, cooked, braised",
+    "g": 150,
+    "table": "us"
+   },
+   {
+    "food": "Carrot, mature, peeled, fresh, boiled, drained",
+    "g": 70,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 250,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 10,
+    "table": "au"
+   },
+   {
+    "food": "Cornstarch",
+    "g": 5,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Vermicelli with grilled pork",
+  "cuisine": "Vietnamese",
+  "aka": [
+   "bun thit nuong",
+   "vermicelli bowl",
+   "bun thit nuong cha gio"
+  ],
+  "serving_g": 536,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Noodle, rice stick, boiled, drained",
+    "g": 250,
+    "table": "au"
+   },
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 110,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Cucumber, peeled, raw",
+    "g": 30,
+    "table": "us"
+   },
+   {
+    "food": "Peanuts, all types, dry-roasted, without salt",
+    "g": 10,
+    "table": "us"
+   },
+   {
+    "food": "Nuoc cham",
+    "g": 60,
+    "table": "ing"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 6,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 10,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Shaking beef",
+  "cuisine": "Vietnamese",
+  "aka": [
+   "bo luc lac",
+   "shaken beef"
+  ],
+  "serving_g": 298,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, steak, no fat removed, boiled, casseroled, microwaved, poached, steamed or stewed, no added fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 18,
+    "table": "au"
+   },
+   {
+    "food": "Onion, mature, brown skinned, peeled, fresh, fried, no added fat",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Sugar, white, granulated or lump",
+    "g": 5,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Banh xeo",
+  "cuisine": "Vietnamese",
+  "aka": [
+   "vietnamese crepe",
+   "crispy pancake vietnamese"
+  ],
+  "serving_g": 380,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Flour, wheat, white, plain",
+    "g": 70,
+    "table": "au"
+   },
+   {
+    "food": "Coconut, milk, canned, regular fat",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Prawn, black tiger, aquacultured, purchased cooked",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Mung beans, mature seeds, sprouted, cooked, boiled, drained, without salt",
+    "g": 100,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Nuoc cham",
+    "g": 30,
+    "table": "ing"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Salt and pepper squid",
+  "cuisine": "Vietnamese",
+  "aka": [
+   "muc rang muoi",
+   "salt pepper calamari"
+  ],
+  "serving_g": 215,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Squid or calamari, fried, no added fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Cornstarch",
+    "g": 25,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 20,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Ayam penyet",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "smashed fried chicken",
+   "ayam goreng penyet",
+   "nasi ayam penyet"
+  ],
+  "serving_g": 335,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, skin & fat, baked, no added fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Atsuage, thick deep-fried tofu",
+    "g": 50,
+    "table": "jp"
+   },
+   {
+    "food": "Tempeh",
+    "g": 45,
+    "table": "jp"
+   },
+   {
+    "food": "Sambal belacan",
+    "g": 25,
+    "table": "ing"
+   },
+   {
+    "food": "Cucumber, peeled, raw",
+    "g": 30,
+    "table": "us"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Ayam bakar",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "indonesian grilled chicken"
+  ],
+  "serving_g": 313,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Chicken, thigh, lean flesh, skin & fat, baked, no added fat",
+    "g": 170,
+    "table": "au"
+   },
+   {
+    "food": "Jaggery",
+    "g": 15,
+    "table": "ing"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 8,
+    "table": "au"
+   },
+   {
+    "food": "Atsuage, thick deep-fried tofu",
+    "g": 50,
+    "table": "jp"
+   },
+   {
+    "food": "Tempeh",
+    "g": 45,
+    "table": "jp"
+   },
+   {
+    "food": "Sambal belacan",
+    "g": 25,
+    "table": "ing"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Bebek penyet",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "smashed fried duck",
+   "bebek goreng",
+   "indonesian fried duck"
+  ],
+  "serving_g": 295,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Duck, young duckling, domesticated, White Pekin, leg, meat and skin, bone in, cooked, roasted",
+    "g": 160,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Atsuage, thick deep-fried tofu",
+    "g": 50,
+    "table": "jp"
+   },
+   {
+    "food": "Tempeh",
+    "g": 45,
+    "table": "jp"
+   },
+   {
+    "food": "Sambal belacan",
+    "g": 25,
+    "table": "ing"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Iga bakar",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "grilled beef ribs indonesian",
+   "iga penyet"
+  ],
+  "serving_g": 291,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, chuck, short ribs, boneless, separable lean and fat, trimmed to 0\" fat, choice, cooked, braised",
+    "g": 150,
+    "table": "us"
+   },
+   {
+    "food": "Jaggery",
+    "g": 15,
+    "table": "ing"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 6,
+    "table": "au"
+   },
+   {
+    "food": "Atsuage, thick deep-fried tofu",
+    "g": 50,
+    "table": "jp"
+   },
+   {
+    "food": "Tempeh",
+    "g": 45,
+    "table": "jp"
+   },
+   {
+    "food": "Sambal belacan",
+    "g": 25,
+    "table": "ing"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Nasi padang with rendang",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "nasi padang",
+   "nasi kapau rendang",
+   "rendang rice plate"
+  ],
+  "serving_g": 595,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Rice, white, boiled or rice cooker, no added salt",
+    "g": 280,
+    "table": "au"
+   },
+   {
+    "food": "Beef, brisket, whole, separable lean only, trimmed to 0\" fat, all grades, cooked, braised",
+    "g": 110,
+    "table": "us"
+   },
+   {
+    "food": "Coconut, milk, canned, regular fat",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Egg, chicken, whole, hard-boiled",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Spinach, cooked, boiled, drained, without salt",
+    "g": 60,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 15,
+    "table": "au"
+   },
+   {
+    "food": "Sambal belacan",
+    "g": 20,
+    "table": "ing"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Bakso",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "bakso malang",
+   "indonesian meatball soup"
+  ],
+  "serving_g": 684,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Meatballs, frozen, Italian style",
+    "g": 130,
+    "table": "us"
+   },
+   {
+    "food": "Noodle, wheat with egg, plain, boiled, no added fat",
+    "g": 120,
+    "table": "au"
+   },
+   {
+    "food": "Tofu, firm",
+    "g": 30,
+    "table": "tw"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 400,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 4,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Soto betawi",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "coconut beef soup",
+   "jakarta beef soup"
+  ],
+  "serving_g": 536,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Beef, strips, untrimmed, casseroled, no added fat",
+    "g": 110,
+    "table": "au"
+   },
+   {
+    "food": "Coconut, milk, canned, regular fat",
+    "g": 130,
+    "table": "au"
+   },
+   {
+    "food": "Potato, pale skin, peeled, boiled, drained",
+    "g": 60,
+    "table": "au"
+   },
+   {
+    "food": "Tomato, common, raw",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 200,
+    "table": "us"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 6,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Hokkien mee, KL style",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "kl hokkien mee",
+   "dark hokkien noodles"
+  ],
+  "serving_g": 510,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Noodle, wheat with egg, plain, boiled, no added fat",
+    "g": 320,
+    "table": "au"
+   },
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Prawn, black tiger, aquacultured, purchased cooked",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 50,
+    "table": "au"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 30,
+    "table": "au"
+   },
+   {
+    "food": "Sauce, soy, commercial",
+    "g": 20,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ },
+ {
+  "dish": "Bak kut teh",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [],
+  "serving_g": 605,
+  "served": true,
+  "ingredients": [
+   {
+    "food": "Pork, forequarter shoulder roast, untrimmed, BBQ'd, no added fat",
+    "g": 180,
+    "table": "au"
+   },
+   {
+    "food": "Soup, beef broth or bouillon canned, ready-to-serve",
+    "g": 350,
+    "table": "us"
+   },
+   {
+    "food": "Cabbage, Chinese, boiled, drained",
+    "g": 40,
+    "table": "au"
+   },
+   {
+    "food": "Tofu, firm",
+    "g": 30,
+    "table": "tw"
+   },
+   {
+    "food": "Oil, canola",
+    "g": 5,
+    "table": "au"
+   }
+  ],
+  "notes": "as served: tools/food-data/served-dishes.js"
+ }
+]

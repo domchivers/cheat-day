@@ -8,7 +8,10 @@ const T = {}; for (const [k, f] of Object.entries({ b: 'built', t: 'tw', j: 'jp'
 }
 const same = s => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const missing = [];
-const sum = (parts) => parts.reduce((t, [k, name, g]) => {
+// ['s', a dish in served-dishes.js]: its own serve and numbers (run build-served-dishes.js first)
+const served = JSON.parse(fs.readFileSync(path.join(res, 'served-dishes.json'), 'utf8'));
+const s = (what, dish) => { const d = served.find(x => x.n === dish); if (!d) { missing.push('served: ' + dish); return [what, '', { kcal: 0, p: 0 }]; } return [what, 'about ' + d.g + ' g', { kcal: d.k, p: d.p }]; };
+const sum = (parts) => !Array.isArray(parts) ? parts : parts.reduce((t, [k, name, g]) => {
   const e = T[k].find(x => same(x.name) === same(name)); if (!e) { missing.push(k + ': ' + name); return t; }
   return { kcal: t.kcal + e.kcal * g / 100, p: t.p + e.p * g / 100 };
 }, { kcal: 0, p: 0 });
@@ -34,6 +37,10 @@ const guides = {
       ['yang rou chuan, charcoal lamb skewers with cumin', '5 skewers, 125 g', [['b', 'Lamb skewers, cumin', 125]]],
       ['roujiamo, chopped braised pork in flatbread', 'one, 180 g', [['b', 'Roujiamo', 180]]],
       ['biang biang mian, wide belt noodles with chilli and garlic', 'a bowl, 450 g', [['b', 'Biangbiang noodles', 450]]],
+      s('biang biang mian with spicy braised beef', 'Biang biang noodles, spicy beef'),
+      s('liang ban niu rou, cold sliced beef shin in chilli oil', 'Sliced beef in chilli oil'),
+      s('da pan ji, big plate chicken with potato and wide noodles', 'Big plate chicken'),
+      s('suan tang shui jiao, lamb dumplings in sour chilli soup', 'Dumplings in chilli oil and vinegar'),
       ['pai huang gua, smashed garlic cucumber', 'a plate, 150 g', [['b', 'Smashed cucumber salad', 150]]]],
     'Cantonese roast meats and noodles': [
       ['see yau gai, soy sauce chicken, skin on', '150 g', [skinChicken(150)]],
@@ -126,6 +133,18 @@ const guides = {
       ['masala dosa with sambar and coconut chutney', 'one, 250 g, with 150 g sambar', [['b', 'Dosa, masala', 250], ['b', 'Sambar', 150]]],
       ['idli with sambar', '3, with 200 g sambar', [['b', 'Idli', 150], ['b', 'Sambar', 200]]],
       ['chicken chettinad, black pepper and roasted coconut', '180 g chicken in gravy', [thigh(180), oil(15)]]] } },
+  thai: { how: 'Dishes go in the middle with jasmine rice: about one a person, with one salad and one curry or soup among them. Noodles and fried rice are a plate each.', places: {
+    'From the grill and salads': [s('gai yang, charcoal chicken with jaew', 'Thai grilled chicken'), s('suea rong hai (crying tiger), grilled beef with jaew', 'Crying tiger'), s('larb moo, warm pork mince salad with lime and toasted rice', 'Larb'), s('yum nua, grilled beef salad', 'Thai beef salad'), s('som tam, pounded green papaya salad', 'Som tam')],
+    'Curries and soups': [s('gaeng keow wan gai, green curry with chicken', 'Green curry, chicken'), s('panang neua, thick beef curry with lime leaf', 'Panang curry'), s('massaman neua, slow-cooked beef with potato and peanut', 'Massaman curry, beef'), s('tom yum goong, hot and sour prawn soup', 'Tom yum goong'), s('tom kha gai, chicken in coconut and galangal', 'Tom kha gai')],
+    'Noodles and rice, one each': [s('pad kra pao gai kai dao, holy basil chicken on rice with a fried egg', 'Pad kra pao, chicken, with rice'), s('khao soi gai, Chiang Mai curry noodles', 'Khao soi'), s('pad see ew gai', 'Pad see ew, chicken'), s('pad thai', 'Pad thai, chicken'), s('kuay teow reua, boat noodles, a small bowl or two', 'Thai boat noodles'), ['jasmine rice', 'a bowl, 180 g', [rice(180)]]] } },
+  vietnamese: { how: 'A bowl or a plate each at most places; at a bigger table, a few plates in the middle with rice, herbs and nuoc cham.', places: {
+    'Soups': [s('pho bo tai, rare beef pho', 'Pho, beef'), s('pho ga, chicken pho', 'Pho, chicken'), s('bun bo Hue, spicy lemongrass beef and pork noodle soup', 'Bun bo Hue'), s('bo kho, lemongrass beef stew', 'Beef stew, Vietnamese')],
+    'Grilled, with noodles or rice': [s('bun thit nuong, chargrilled pork on cold vermicelli', 'Vermicelli with grilled pork'), s('bun cha, Hanoi pork patties and belly with dipping broth', 'Bun cha'), s('com tam suon, broken rice with a grilled pork chop and egg', 'Com tam, grilled pork chop')],
+    'To share': [s('bo luc lac, shaking beef', 'Shaking beef'), s('banh xeo, crisp turmeric crepe with pork and prawn', 'Banh xeo'), s('muc rang muoi, salt and pepper squid', 'Salt and pepper squid')],
+    'Rolls': [s('banh mi thit, pork roll', 'Banh mi, pork')] } },
+  malaysian: { how: 'Mostly a plate or bowl each. Penyet and bakar plates come with tofu, tempeh and sambal, with rice ordered on top; satay and roti are for the table.', places: {
+    'Indonesian': [s('ayam penyet, smashed fried chicken with sambal, rice not counted', 'Ayam penyet'), s('ayam bakar, grilled chicken in sweet soy, rice not counted', 'Ayam bakar'), s('bebek penyet, crisp fried duck, rice not counted', 'Bebek penyet'), s('iga bakar, grilled beef ribs, rice not counted', 'Iga bakar'), s('nasi padang with beef rendang', 'Nasi padang with rendang'), s('sate ayam with peanut sauce', 'Satay, chicken, with peanut sauce'), s('soto betawi, Jakarta beef and coconut soup', 'Soto betawi'), s('bakso, meatball noodle soup', 'Bakso'), s('gado-gado', 'Gado-gado'), ['steamed rice', 'a bowl, 180 g', [rice(180)]]],
+    'Malaysian and Singaporean': [s('nasi lemak ayam', 'Nasi lemak'), s('Hainanese chicken rice', 'Hainanese chicken rice'), s('curry laksa', 'Laksa, curry'), s('char kway teow', 'Char kway teow'), s('bak kut teh, pork rib and garlic broth', 'Bak kut teh'), s('roti canai with dal', 'Roti canai')] } },
 };
 const out = {};
 for (const [k, g] of Object.entries(guides)) {

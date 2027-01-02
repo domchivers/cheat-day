@@ -42,8 +42,9 @@ const cases = [
   ['indian', 'South Indian for lunch, dosa place. Ideas?'], ['korean', 'Korean fried chicken place tonight, about 1200 kcal to spend'],
   ['japanese', 'Going for Japanese izakaya, want high protein but tasty'], ['chinese', 'Lanzhou noodle shop for lunch, what to order'],
   ['japanese', 'best thing to get at a ramen shop if i want protein'], ['korean', 'whats good to eat in a korean restaurant besides bbq'],
-  ['other', 'What should I get at a Vietnamese place thats not pho'], ['other', 'Thai with my mum tonight, sharing dishes, what would you pick'],
-].map(([cuisine, say]) => ({ cuisine, say, ctx }));
+  ['vietnamese', 'What should I get at a Vietnamese place thats not pho'], ['thai', 'Thai with my mum tonight, sharing dishes, what would you pick'],
+  ['malaysian', 'Indonesian place for dinner, high protein but tasty'], ['chinese', 'xian noodle place tonight, got 1900 kcal and 140 protein left'],
+].map(([cuisine, say]) => ({ cuisine, say, ctx })).slice(Number(process.env.FROM) || 0);
 // words the rule rules out
 const scold = /\b(skip(?! nothing)|avoid|go easy|another night|in moderation|steer clear|leave the|costs the most|costliest)\b[^.\n]{0,60}/gi;
 (async () => {

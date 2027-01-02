@@ -2741,6 +2741,1443 @@
   "missing": []
  },
  {
+  "name": "Biang biang noodles, spicy beef",
+  "cuisine": "Chinese",
+  "aka": [
+   "biang biang noodle with spicy beef",
+   "biangbiang beef noodles",
+   "youpo noodles with beef"
+  ],
+  "serving_g": 563,
+  "kcal": 180,
+  "p": 10.3,
+  "c": 19.7,
+  "f": 6.3,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Biang biang noodles, tomato and egg",
+  "cuisine": "Chinese",
+  "aka": [
+   "biangbiang noodle with tomato and egg",
+   "tomato egg biang biang"
+  ],
+  "serving_g": 606,
+  "kcal": 150,
+  "p": 4.7,
+  "c": 19.6,
+  "f": 5.7,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Biang biang noodles, five in one",
+  "cuisine": "Chinese",
+  "aka": [
+   "five in one biang biang",
+   "five in one biangbiang noodle"
+  ],
+  "serving_g": 650,
+  "kcal": 172,
+  "p": 7.7,
+  "c": 18,
+  "f": 7.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Biang biang noodles, big plate chicken",
+  "cuisine": "Chinese",
+  "aka": [
+   "biangbiang noodle with big plate chicken"
+  ],
+  "serving_g": 627,
+  "kcal": 167,
+  "p": 8,
+  "c": 19.1,
+  "f": 6.2,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Biang biang noodles, stewed pork",
+  "cuisine": "Chinese",
+  "aka": [
+   "biangbiang noodle with stewed pork",
+   "saozi biang biang"
+  ],
+  "serving_g": 560,
+  "kcal": 180,
+  "p": 6.9,
+  "c": 20.7,
+  "f": 7.5,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Sliced beef in chilli oil",
+  "cuisine": "Chinese",
+  "aka": [
+   "signature sliced beef with chili oil",
+   "sliced beef in chili oil",
+   "sliced beef in chili sauce",
+   "sliced beef in chilli sauce",
+   "cold sliced beef",
+   "niu rou liang pian"
+  ],
+  "serving_g": 199,
+  "kcal": 280,
+  "p": 25.5,
+  "c": 1,
+  "f": 19.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Fuqi feipian",
+  "cuisine": "Chinese",
+  "aka": [
+   "husband and wife beef",
+   "sliced beef and ox tongue in chilli oil"
+  ],
+  "serving_g": 220,
+  "kcal": 278,
+  "p": 24.3,
+  "c": 1.3,
+  "f": 19.8,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Mouthwatering chicken",
+  "cuisine": "Chinese",
+  "aka": [
+   "kou shui ji",
+   "saliva chicken",
+   "sichuan cold chicken"
+  ],
+  "serving_g": 246,
+  "kcal": 292,
+  "p": 21.1,
+  "c": 1.6,
+  "f": 22.7,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Cumin beef roujiamo",
+  "cuisine": "Chinese",
+  "aka": [
+   "pastry stuffed with cumin beef",
+   "cumin lamb roujiamo",
+   "cumin beef burger"
+  ],
+  "serving_g": 190,
+  "kcal": 277,
+  "p": 19.9,
+  "c": 25.2,
+  "f": 10.3,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Lamb paomo",
+  "cuisine": "Chinese",
+  "aka": [
+   "yang rou pao mo",
+   "pita bread soaked in lamb soup",
+   "pita bread soaked in beef and lamb soup"
+  ],
+  "serving_g": 685,
+  "kcal": 103,
+  "p": 6,
+  "c": 11,
+  "f": 3.8,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Big plate chicken",
+  "cuisine": "Chinese",
+  "aka": [
+   "da pan ji",
+   "dapanji"
+  ],
+  "serving_g": 535,
+  "kcal": 154,
+  "p": 10.7,
+  "c": 10.4,
+  "f": 7.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Dumplings in chilli oil and vinegar",
+  "cuisine": "Chinese",
+  "aka": [
+   "suan tang shui jiao",
+   "beef dumplings in xi'an style",
+   "lamb dumplings in xi'an style",
+   "lamb dumplings in xian style",
+   "beef dumplings in xian style"
+  ],
+  "serving_g": 305,
+  "kcal": 174,
+  "p": 10.2,
+  "c": 14.6,
+  "f": 8.2,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Boiled pork and chive dumplings",
+  "cuisine": "Chinese",
+  "aka": [
+   "shui jiao",
+   "chives and pork dumplings"
+  ],
+  "serving_g": 300,
+  "kcal": 147,
+  "p": 10.6,
+  "c": 14.8,
+  "f": 4.7,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Wontons in chilli oil",
+  "cuisine": "Chinese",
+  "aka": [
+   "hong you chao shou",
+   "red oil wontons",
+   "spicy wontons"
+  ],
+  "serving_g": 184,
+  "kcal": 232,
+  "p": 11.4,
+  "c": 16.6,
+  "f": 13.2,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Boiled beef in chilli oil",
+  "cuisine": "Chinese",
+  "aka": [
+   "shui zhu niu rou",
+   "water boiled beef"
+  ],
+  "serving_g": 303,
+  "kcal": 176,
+  "p": 18.9,
+  "c": 2.8,
+  "f": 9.8,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Fish with pickled mustard greens",
+  "cuisine": "Chinese",
+  "aka": [
+   "suan cai yu",
+   "sour cabbage fish"
+  ],
+  "serving_g": 573,
+  "kcal": 77,
+  "p": 7.8,
+  "c": 1.5,
+  "f": 4.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Mapo tofu",
+  "cuisine": "Chinese",
+  "aka": [
+   "ma po dou fu",
+   "mapo doufu"
+  ],
+  "serving_g": 325,
+  "kcal": 161,
+  "p": 10.8,
+  "c": 3,
+  "f": 12,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Kung pao chicken",
+  "cuisine": "Chinese",
+  "aka": [
+   "gong bao ji ding",
+   "gongbao chicken"
+  ],
+  "serving_g": 289,
+  "kcal": 236,
+  "p": 16.8,
+  "c": 7.2,
+  "f": 15.9,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Chongqing chilli chicken",
+  "cuisine": "Chinese",
+  "aka": [
+   "la zi ji",
+   "laziji"
+  ],
+  "serving_g": 215,
+  "kcal": 306,
+  "p": 19.4,
+  "c": 6.4,
+  "f": 22.8,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Dry pot",
+  "cuisine": "Chinese",
+  "aka": [
+   "mala xiang guo",
+   "ma la xiang guo",
+   "gan guo"
+  ],
+  "serving_g": 405,
+  "kcal": 148,
+  "p": 11.2,
+  "c": 2.9,
+  "f": 10.1,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Sweet and sour pork",
+  "cuisine": "Chinese",
+  "aka": [
+   "gu lao rou",
+   "guo bao rou"
+  ],
+  "serving_g": 272,
+  "kcal": 261,
+  "p": 12.1,
+  "c": 20.1,
+  "f": 15,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Xinjiang lamb noodles",
+  "cuisine": "Chinese",
+  "aka": [
+   "laghman",
+   "ban mian",
+   "guo you rou ban mian"
+  ],
+  "serving_g": 550,
+  "kcal": 157,
+  "p": 7.8,
+  "c": 18.2,
+  "f": 5.6,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Yangzhou fried rice",
+  "cuisine": "Chinese",
+  "aka": [
+   "yeung chow fried rice",
+   "special fried rice"
+  ],
+  "serving_g": 488,
+  "kcal": 175,
+  "p": 6.3,
+  "c": 23.6,
+  "f": 5.9,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Roast duck rice",
+  "cuisine": "Chinese",
+  "aka": [
+   "siu aap faan",
+   "roast duck on rice"
+  ],
+  "serving_g": 508,
+  "kcal": 154,
+  "p": 9,
+  "c": 21.3,
+  "f": 3,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Barbecue pork rice",
+  "cuisine": "Chinese",
+  "aka": [
+   "char siu rice",
+   "char siu faan",
+   "bbq pork on rice"
+  ],
+  "serving_g": 505,
+  "kcal": 155,
+  "p": 7.5,
+  "c": 22.8,
+  "f": 3.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Congee with pork and century egg",
+  "cuisine": "Chinese",
+  "aka": [
+   "pi dan shou rou zhou",
+   "jook"
+  ],
+  "serving_g": 503,
+  "kcal": 91,
+  "p": 4.2,
+  "c": 12.5,
+  "f": 2.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Korean barbecue, beef",
+  "cuisine": "Korean",
+  "aka": [
+   "galbi",
+   "korean bbq beef",
+   "wagyu bbq"
+  ],
+  "serving_g": 201,
+  "kcal": 320,
+  "p": 23,
+  "c": 3.1,
+  "f": 24.1,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Korean barbecue, pork belly",
+  "cuisine": "Korean",
+  "aka": [
+   "samgyeopsal",
+   "korean bbq pork"
+  ],
+  "serving_g": 184,
+  "kcal": 385,
+  "p": 25.6,
+  "c": 2.1,
+  "f": 30.8,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Bulgogi on rice",
+  "cuisine": "Korean",
+  "aka": [
+   "bulgogi deopbap",
+   "bulgogi rice bowl"
+  ],
+  "serving_g": 485,
+  "kcal": 171,
+  "p": 12.2,
+  "c": 23,
+  "f": 3,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Spicy pork on rice",
+  "cuisine": "Korean",
+  "aka": [
+   "jeyuk deopbap",
+   "jeyuk bokkeum",
+   "spicy pork bulgogi"
+  ],
+  "serving_g": 513,
+  "kcal": 185,
+  "p": 8.3,
+  "c": 22.9,
+  "f": 6.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Dak galbi",
+  "cuisine": "Korean",
+  "aka": [
+   "dakgalbi",
+   "spicy stir fried chicken"
+  ],
+  "serving_g": 387,
+  "kcal": 179,
+  "p": 13.5,
+  "c": 12.4,
+  "f": 8.1,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Army stew",
+  "cuisine": "Korean",
+  "aka": [
+   "budae jjigae",
+   "budae jigae"
+  ],
+  "serving_g": 664,
+  "kcal": 94,
+  "p": 4.7,
+  "c": 6.8,
+  "f": 5.5,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Pork bone soup",
+  "cuisine": "Korean",
+  "aka": [
+   "gamjatang",
+   "gamja tang",
+   "haejangguk"
+  ],
+  "serving_g": 726,
+  "kcal": 72,
+  "p": 6.2,
+  "c": 2.1,
+  "f": 4.2,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Spicy beef soup",
+  "cuisine": "Korean",
+  "aka": [
+   "yukgaejang"
+  ],
+  "serving_g": 617,
+  "kcal": 57,
+  "p": 6.9,
+  "c": 0.7,
+  "f": 2.9,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Ox bone soup",
+  "cuisine": "Korean",
+  "aka": [
+   "seolleongtang",
+   "sullungtang",
+   "gomtang"
+  ],
+  "serving_g": 604,
+  "kcal": 60,
+  "p": 6,
+  "c": 2.9,
+  "f": 2.5,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Short rib soup",
+  "cuisine": "Korean",
+  "aka": [
+   "galbitang"
+  ],
+  "serving_g": 595,
+  "kcal": 83,
+  "p": 6.4,
+  "c": 2.2,
+  "f": 5.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Ginseng chicken soup",
+  "cuisine": "Korean",
+  "aka": [
+   "samgyetang"
+  ],
+  "serving_g": 770,
+  "kcal": 105,
+  "p": 8.6,
+  "c": 5.4,
+  "f": 5.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Jjamppong",
+  "cuisine": "Korean",
+  "aka": [
+   "spicy seafood noodle soup",
+   "champon korean"
+  ],
+  "serving_g": 905,
+  "kcal": 88,
+  "p": 5.7,
+  "c": 10,
+  "f": 2.5,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Naengmyeon, bibim",
+  "cuisine": "Korean",
+  "aka": [
+   "bibim naengmyeon",
+   "spicy cold noodles"
+  ],
+  "serving_g": 446,
+  "kcal": 131,
+  "p": 5.7,
+  "c": 20.4,
+  "f": 2.7,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Korean fried chicken, plain",
+  "cuisine": "Korean",
+  "aka": [
+   "huraideu",
+   "original korean fried chicken",
+   "crispy korean fried chicken"
+  ],
+  "serving_g": 277,
+  "kcal": 302,
+  "p": 19.6,
+  "c": 9.2,
+  "f": 20.9,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Tteokbokki",
+  "cuisine": "Korean",
+  "aka": [
+   "dukbokki",
+   "topokki",
+   "spicy rice cakes"
+  ],
+  "serving_g": 367,
+  "kcal": 226,
+  "p": 5.1,
+  "c": 44.6,
+  "f": 2.5,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Seafood pancake",
+  "cuisine": "Korean",
+  "aka": [
+   "haemul pajeon",
+   "pajeon"
+  ],
+  "serving_g": 300,
+  "kcal": 240,
+  "p": 10.4,
+  "c": 22.2,
+  "f": 12,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Bossam",
+  "cuisine": "Korean",
+  "aka": [
+   "boiled pork wraps"
+  ],
+  "serving_g": 300,
+  "kcal": 207,
+  "p": 16.3,
+  "c": 1.2,
+  "f": 15.3,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Ramen, miso",
+  "cuisine": "Japanese",
+  "aka": [
+   "miso ramen",
+   "sapporo ramen"
+  ],
+  "serving_g": 775,
+  "kcal": 97,
+  "p": 5.6,
+  "c": 10,
+  "f": 4.3,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Tantanmen",
+  "cuisine": "Japanese",
+  "aka": [
+   "tan tan men",
+   "tantan ramen"
+  ],
+  "serving_g": 693,
+  "kcal": 112,
+  "p": 5.1,
+  "c": 10.5,
+  "f": 6,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Tsukemen",
+  "cuisine": "Japanese",
+  "aka": [
+   "dipping ramen"
+  ],
+  "serving_g": 585,
+  "kcal": 142,
+  "p": 6.4,
+  "c": 16,
+  "f": 6.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Cold soba",
+  "cuisine": "Japanese",
+  "aka": [
+   "zaru soba",
+   "mori soba"
+  ],
+  "serving_g": 329,
+  "kcal": 108,
+  "p": 3.8,
+  "c": 21.1,
+  "f": 0.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Tonkatsu set",
+  "cuisine": "Japanese",
+  "aka": [
+   "tonkatsu teishoku",
+   "pork katsu set"
+  ],
+  "serving_g": 495,
+  "kcal": 182,
+  "p": 10.8,
+  "c": 21.2,
+  "f": 5.8,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Chicken karaage don",
+  "cuisine": "Japanese",
+  "aka": [
+   "karaage don",
+   "karaage rice bowl"
+  ],
+  "serving_g": 478,
+  "kcal": 224,
+  "p": 9.6,
+  "c": 25.1,
+  "f": 9.1,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Teriyaki chicken don",
+  "cuisine": "Japanese",
+  "aka": [
+   "teriyaki chicken bowl",
+   "teriyaki don"
+  ],
+  "serving_g": 448,
+  "kcal": 192,
+  "p": 8.9,
+  "c": 24.5,
+  "f": 6.1,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Eel on rice",
+  "cuisine": "Japanese",
+  "aka": [
+   "unadon",
+   "unagi don",
+   "unaju"
+  ],
+  "serving_g": 418,
+  "kcal": 182,
+  "p": 9,
+  "c": 25.2,
+  "f": 4.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Salmon don",
+  "cuisine": "Japanese",
+  "aka": [
+   "salmon donburi",
+   "salmon sashimi don"
+  ],
+  "serving_g": 412,
+  "kcal": 176,
+  "p": 8.3,
+  "c": 23.7,
+  "f": 5,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Okonomiyaki",
+  "cuisine": "Japanese",
+  "aka": [
+   "osaka pancake",
+   "savoury japanese pancake"
+  ],
+  "serving_g": 372,
+  "kcal": 220,
+  "p": 8.1,
+  "c": 17,
+  "f": 13.2,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Takoyaki",
+  "cuisine": "Japanese",
+  "aka": [],
+  "serving_g": 150,
+  "kcal": 332,
+  "p": 11.1,
+  "c": 28.6,
+  "f": 19.2,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Sukiyaki",
+  "cuisine": "Japanese",
+  "aka": [
+   "beef sukiyaki"
+  ],
+  "serving_g": 482,
+  "kcal": 129,
+  "p": 13.7,
+  "c": 6.7,
+  "f": 5.2,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Chicken vindaloo",
+  "cuisine": "Indian",
+  "aka": [
+   "vindaloo",
+   "pork vindaloo"
+  ],
+  "serving_g": 318,
+  "kcal": 167,
+  "p": 13.9,
+  "c": 3.7,
+  "f": 10.6,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Chicken chettinad",
+  "cuisine": "Indian",
+  "aka": [
+   "chettinad chicken",
+   "pepper chicken curry"
+  ],
+  "serving_g": 310,
+  "kcal": 185,
+  "p": 15,
+  "c": 2.3,
+  "f": 12.8,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Lamb saag",
+  "cuisine": "Indian",
+  "aka": [
+   "saag gosht",
+   "saag lamb",
+   "palak gosht"
+  ],
+  "serving_g": 350,
+  "kcal": 157,
+  "p": 15,
+  "c": 2.6,
+  "f": 10,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Goat curry",
+  "cuisine": "Indian",
+  "aka": [
+   "mutton curry",
+   "goat masala",
+   "bhuna gosht"
+  ],
+  "serving_g": 292,
+  "kcal": 181,
+  "p": 16.9,
+  "c": 2.8,
+  "f": 11.2,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Nihari",
+  "cuisine": "Indian",
+  "aka": [
+   "nalli nihari",
+   "beef nihari"
+  ],
+  "serving_g": 408,
+  "kcal": 143,
+  "p": 14.9,
+  "c": 2.3,
+  "f": 8.1,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Haleem",
+  "cuisine": "Indian",
+  "aka": [
+   "hyderabadi haleem"
+  ],
+  "serving_g": 290,
+  "kcal": 195,
+  "p": 14.9,
+  "c": 10.9,
+  "f": 9.7,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Keema matar",
+  "cuisine": "Indian",
+  "aka": [
+   "minced lamb curry"
+  ],
+  "serving_g": 298,
+  "kcal": 170,
+  "p": 14.3,
+  "c": 3.4,
+  "f": 10.8,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Fish curry, Indian",
+  "cuisine": "Indian",
+  "aka": [
+   "goan fish curry",
+   "kerala fish curry",
+   "meen curry"
+  ],
+  "serving_g": 332,
+  "kcal": 147,
+  "p": 12.1,
+  "c": 1.8,
+  "f": 10.1,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Paneer butter masala",
+  "cuisine": "Indian",
+  "aka": [
+   "paneer makhani",
+   "shahi paneer"
+  ],
+  "serving_g": 278,
+  "kcal": 267,
+  "p": 10,
+  "c": 3.5,
+  "f": 24,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Chole bhature",
+  "cuisine": "Indian",
+  "aka": [
+   "chana bhatura",
+   "chole bhatura"
+  ],
+  "serving_g": 400,
+  "kcal": 220,
+  "p": 6,
+  "c": 24.2,
+  "f": 10.1,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Tandoori chicken, half",
+  "cuisine": "Indian",
+  "aka": [
+   "tandoori chicken",
+   "tandoori murgh"
+  ],
+  "serving_g": 233,
+  "kcal": 241,
+  "p": 20.4,
+  "c": 0.5,
+  "f": 17.6,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Masala dosa",
+  "cuisine": "Indian",
+  "aka": [
+   "dosa, masala"
+  ],
+  "serving_g": 375,
+  "kcal": 156,
+  "p": 4,
+  "c": 19.7,
+  "f": 6.3,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Uttapam",
+  "cuisine": "Indian",
+  "aka": [
+   "onion uttapam",
+   "oothappam"
+  ],
+  "serving_g": 332,
+  "kcal": 172,
+  "p": 4.9,
+  "c": 22.9,
+  "f": 6.2,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Chicken 65",
+  "cuisine": "Indian",
+  "aka": [
+   "chilli chicken indian",
+   "chicken sixty five"
+  ],
+  "serving_g": 223,
+  "kcal": 263,
+  "p": 20.4,
+  "c": 7.7,
+  "f": 16.7,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Pav bhaji",
+  "cuisine": "Indian",
+  "aka": [
+   "pau bhaji"
+  ],
+  "serving_g": 375,
+  "kcal": 167,
+  "p": 3.3,
+  "c": 20.1,
+  "f": 7.6,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Red curry, Thai",
+  "cuisine": "Thai",
+  "aka": [
+   "thai red curry",
+   "gaeng daeng"
+  ],
+  "serving_g": 376,
+  "kcal": 160,
+  "p": 9.4,
+  "c": 3.7,
+  "f": 12.2,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Panang curry",
+  "cuisine": "Thai",
+  "aka": [
+   "phanaeng",
+   "penang curry thai"
+  ],
+  "serving_g": 298,
+  "kcal": 199,
+  "p": 18.1,
+  "c": 5.1,
+  "f": 12.1,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Khao soi",
+  "cuisine": "Thai",
+  "aka": [
+   "chiang mai curry noodles",
+   "northern thai curry noodles"
+  ],
+  "serving_g": 551,
+  "kcal": 192,
+  "p": 8.3,
+  "c": 14.1,
+  "f": 11.3,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Thai boat noodles",
+  "cuisine": "Thai",
+  "aka": [
+   "boat noodles",
+   "kuay teow reua"
+  ],
+  "serving_g": 520,
+  "kcal": 92,
+  "p": 5.8,
+  "c": 10.3,
+  "f": 2.8,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Tom kha gai",
+  "cuisine": "Thai",
+  "aka": [
+   "tom kha",
+   "chicken coconut soup"
+  ],
+  "serving_g": 496,
+  "kcal": 94,
+  "p": 5.9,
+  "c": 1.6,
+  "f": 7.1,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Larb",
+  "cuisine": "Thai",
+  "aka": [
+   "laab",
+   "larb gai",
+   "larb moo"
+  ],
+  "serving_g": 268,
+  "kcal": 163,
+  "p": 17.3,
+  "c": 4.3,
+  "f": 8.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Crying tiger",
+  "cuisine": "Thai",
+  "aka": [
+   "thai grilled beef",
+   "suea rong hai"
+  ],
+  "serving_g": 209,
+  "kcal": 201,
+  "p": 23.4,
+  "c": 3.1,
+  "f": 10.6,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Thai grilled chicken",
+  "cuisine": "Thai",
+  "aka": [
+   "gai yang",
+   "kai yang"
+  ],
+  "serving_g": 242,
+  "kcal": 244,
+  "p": 21.3,
+  "c": 3.5,
+  "f": 16.3,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Thai beef salad",
+  "cuisine": "Thai",
+  "aka": [
+   "yum nua",
+   "yam neua"
+  ],
+  "serving_g": 291,
+  "kcal": 110,
+  "p": 13.6,
+  "c": 3.5,
+  "f": 4.6,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Thai fried rice",
+  "cuisine": "Thai",
+  "aka": [
+   "khao pad",
+   "pineapple fried rice"
+  ],
+  "serving_g": 505,
+  "kcal": 180,
+  "p": 7.4,
+  "c": 22.2,
+  "f": 6.5,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Pho, chicken",
+  "cuisine": "Vietnamese",
+  "aka": [
+   "pho ga",
+   "chicken pho"
+  ],
+  "serving_g": 914,
+  "kcal": 62,
+  "p": 4,
+  "c": 7.6,
+  "f": 1.5,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Beef stew, Vietnamese",
+  "cuisine": "Vietnamese",
+  "aka": [
+   "bo kho",
+   "banh mi bo kho"
+  ],
+  "serving_g": 485,
+  "kcal": 98,
+  "p": 9.9,
+  "c": 1.7,
+  "f": 5.3,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Vermicelli with grilled pork",
+  "cuisine": "Vietnamese",
+  "aka": [
+   "bun thit nuong",
+   "vermicelli bowl",
+   "bun thit nuong cha gio"
+  ],
+  "serving_g": 536,
+  "kcal": 143,
+  "p": 6.6,
+  "c": 16.2,
+  "f": 5.7,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Shaking beef",
+  "cuisine": "Vietnamese",
+  "aka": [
+   "bo luc lac",
+   "shaken beef"
+  ],
+  "serving_g": 298,
+  "kcal": 181,
+  "p": 15.9,
+  "c": 3.3,
+  "f": 11.5,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Banh xeo",
+  "cuisine": "Vietnamese",
+  "aka": [
+   "vietnamese crepe",
+   "crispy pancake vietnamese"
+  ],
+  "serving_g": 380,
+  "kcal": 207,
+  "p": 8.3,
+  "c": 16.4,
+  "f": 12.2,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Salt and pepper squid",
+  "cuisine": "Vietnamese",
+  "aka": [
+   "muc rang muoi",
+   "salt pepper calamari"
+  ],
+  "serving_g": 215,
+  "kcal": 204,
+  "p": 16.6,
+  "c": 10.6,
+  "f": 10.5,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Ayam penyet",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "smashed fried chicken",
+   "ayam goreng penyet",
+   "nasi ayam penyet"
+  ],
+  "serving_g": 335,
+  "kcal": 210,
+  "p": 15.8,
+  "c": 2.9,
+  "f": 15.6,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Ayam bakar",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "indonesian grilled chicken"
+  ],
+  "serving_g": 313,
+  "kcal": 222,
+  "p": 16.8,
+  "c": 7.2,
+  "f": 14.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Bebek penyet",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "smashed fried duck",
+   "bebek goreng",
+   "indonesian fried duck"
+  ],
+  "serving_g": 295,
+  "kcal": 220,
+  "p": 19.1,
+  "c": 3.1,
+  "f": 14.6,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Iga bakar",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "grilled beef ribs indonesian",
+   "iga penyet"
+  ],
+  "serving_g": 291,
+  "kcal": 258,
+  "p": 17.7,
+  "c": 7.7,
+  "f": 17.9,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Nasi padang with rendang",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "nasi padang",
+   "nasi kapau rendang",
+   "rendang rice plate"
+  ],
+  "serving_g": 595,
+  "kcal": 168,
+  "p": 8.6,
+  "c": 17.2,
+  "f": 6.9,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Bakso",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "bakso malang",
+   "indonesian meatball soup"
+  ],
+  "serving_g": 684,
+  "kcal": 97,
+  "p": 5.1,
+  "c": 6.7,
+  "f": 5.4,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Soto betawi",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "coconut beef soup",
+   "jakarta beef soup"
+  ],
+  "serving_g": 536,
+  "kcal": 93,
+  "p": 8.6,
+  "c": 1.9,
+  "f": 5.6,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Hokkien mee, KL style",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [
+   "kl hokkien mee",
+   "dark hokkien noodles"
+  ],
+  "serving_g": 510,
+  "kcal": 187,
+  "p": 8.9,
+  "c": 18.5,
+  "f": 8.2,
+  "source": "built",
+  "missing": []
+ },
+ {
+  "name": "Bak kut teh",
+  "cuisine": "Malaysian, Indonesian and Singaporean",
+  "aka": [],
+  "serving_g": 605,
+  "kcal": 81,
+  "p": 7.9,
+  "c": 0.2,
+  "f": 5.4,
+  "source": "built",
+  "missing": []
+ },
+ {
   "name": "Pad thai, chicken",
   "cuisine": "Thai",
   "aka": [

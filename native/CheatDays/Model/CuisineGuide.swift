@@ -11,15 +11,15 @@ enum CuisineGuide {
     }()
 
     static let schema: JSON = ["type": "object", "required": ["cuisine"], "properties": [
-        "cuisine": ["type": "string", "enum": ["chinese", "korean", "japanese", "indian", "other", "none"]] as JSON] as JSON]
+        "cuisine": ["type": "string", "enum": ["chinese", "korean", "japanese", "indian", "thai", "vietnamese", "malaysian", "other", "none"]] as JSON] as JSON]
 
     /// Tested word for word in tools/ai-test/eat-out-route-check.js.
     static func ask(_ message: String, earlier: String) -> String {
         """
         A message to the assistant in a food diary app. Are they asking what to order, or how to go about it, at a KIND of place to eat?
         Yes only when all of this is so: they are going out or ordering in; they name or mean a kind of food or place, not one particular restaurant; they want to know what to have there; and nothing is ordered or eaten yet ("Korean BBQ tonight, what should I get?", "what's good at a Sichuan place?", "dosa place for lunch, ideas?", "off to a noodle shop", "sushi tonight, 800 kcal to spend", "what's worth getting at a Thai place?", "hotpot tonight, how do I do it on 900 kcal?"). Hotpot, Korean barbecue, yum cha and the like are places to eat unless they say they're doing it at home. Carrying on that same talk is yes too ("something spicier?", "what about the noodles?"), until they've ordered or eaten.
-        Then cuisine is chinese (also dim sum, hotpot, Cantonese, Sichuan, Lanzhou, Taiwanese), korean, japanese (also ramen, sushi, izakaya, udon), indian (also South Indian, Pakistani), or other for any other kind.
-        Otherwise cuisine is none, whatever food it is about: a particular restaurant or chain by its name or nickname ("Gami tonight?", "White Tomato, what should I order?", "heading to Maccas, what should I get"); wanting to know where to go ("good Korean places near me?", "any nice Thai spots in Richmond?"); anything cooked at home, or a recipe ("how do I cook bulgogi at home", "something Korean to make for dinner"); what a food has in it ("how many calories in a masala dosa"); food they ate or are eating ("had Korean BBQ last night", "shared a hotpot with Sam"); dishes already ordered or a menu in front of them; what to eat with no kind of place in it ("what should I have for dinner?"); and anything else.
+        Then cuisine is chinese (also dim sum, hotpot, Cantonese, Sichuan, Lanzhou, Taiwanese), korean, japanese (also ramen, sushi, izakaya, udon), indian (also South Indian, Pakistani), thai, vietnamese, malaysian (also Indonesian, Singaporean), or other for any other kind.
+        Otherwise cuisine is none, whatever food it is about: a particular restaurant or chain by its name or nickname ("Gami tonight?", "White Tomato, what should I order?", "heading to Maccas, what should I get"); wanting to know WHERE to go, whatever dish or kind they name ("good Korean places near me?", "any nice Thai spots in Richmond?", "where's good for dumplings in town?"); anything cooked at home, or a recipe ("how do I cook bulgogi at home", "something Korean to make for dinner"); what a food has in it ("how many calories in a masala dosa"); food they ate or are eating ("had Korean BBQ last night", "shared a hotpot with Sam"); dishes already ordered or a menu in front of them; what to eat with no kind of place in it ("what should I have for dinner?"); and anything else.
         \(earlier.isEmpty ? "" : "The conversation so far:\n\(earlier)\n")Their message: "\(message)"
         """
     }
