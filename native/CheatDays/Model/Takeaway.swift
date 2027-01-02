@@ -714,7 +714,7 @@ enum Takeaway {
     /// \`room\` and \`proteinLeft\`: what's free for it when it isn't everything left today (the cheat day planner: the
     /// rest of the day's plan taken off), used when they don't give their own numbers.
     static func answer(_ turns: [Assistant.Turn], store: Store, step: (@MainActor (String, String) -> Void)?, photo: Assistant.Spotted? = nil,
-                       decided: Decision? = nil, read: Reading? = nil, room: Double? = nil, proteinLeft: Double? = nil) async -> JSON? {
+                       decided: Decision? = nil, read: Reading? = nil, outing: Reading? = nil, room: Double? = nil, proteinLeft: Double? = nil) async -> JSON? {
         // whatever happens below, the assistant isn't kept waiting for a reading that won't come
         defer { read?.set(nil) }
         // every typed message is asked (no list of words to say first): it runs alongside the assistant's own answer
@@ -753,6 +753,9 @@ enum Takeaway {
         if let p = photo, corrected == nil, !(p.asking.isEmpty ? choosing(last.text) : ["choose", "numbers"].contains(p.asking)) { return nil }
         let routed: JSON? = await Gemini.askClaude("quick", schema: routeSchema, parts: [["text": routeAsk(last.text, earlier: earlier, photo: page)]])
         read?.set(routed)
+        // (2 Jan) "izakaya tonight, high protein but tasty" went looking for restaurants nearby, and "Lanzhou noodle shop" was
+        // looked up as a restaurant's name: what to order at a kind of place is the assistant's answer, with our guide to it
+        if photo == nil, let outing, await CuisineGuide.asked(outing.wait(3)) != nil { return nil }
         // a meal shared at the table is the meal chat's (Assistant.ask goes there), never an order planned from a place
         if photo == nil, routed?["table"] as? Bool == true { return nil }
         // (21 Dec) "What's the cals on hoyts popcorn?" was planned as a meal from Hoyts ("Hawaiian Pizza fits in 1,643
